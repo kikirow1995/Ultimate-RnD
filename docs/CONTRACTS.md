@@ -30,7 +30,9 @@ There is no backend.
 
 React 19 · TypeScript (strict) · Vite 8 · Tailwind CSS v4 · Dexie 4 (IndexedDB) ·
 zustand 5 · wouter 3 (hash routing) · `@anthropic-ai/sdk` 1.23 · ECharts 6 · Mermaid 13 ·
-react-markdown 10 + remark-gfm + remark-math + rehype-katex + rehype-highlight · MiniSearch ·
+react-markdown 10 + remark-gfm + remark-math + rehype-katex + rehype-highlight (plus unified,
+remark-parse, remark-rehype, rehype-stringify, unist-util-visit, mdast-util-to-string for
+custom pipelines such as HTML export) · MiniSearch ·
 motion 15 (`motion/react`) · lucide-react icons · zod 4 · fflate · vite-plugin-pwa (Workbox).
 
 All dependencies are installed. **Do not run `npm install`** (agents share one
