@@ -1,0 +1,122 @@
+/**
+ * Transient UI state: toasts, confirmation dialogs, the command palette, and
+ * "prefill" handed to the research composer from anywhere in the app.
+ */
+import { create } from 'zustand';
+import type { Depth, Destination, ID } from '@/types';
+import { uid } from '@/lib/utils';
+
+export type ToastTone = 'neutral' | 'success' | 'warning' | 'danger' | 'accent';
+
+export interface Toast {
+  id: string;
+  title: string;
+  description?: string;
+  tone: ToastTone;
+  action?: { label: string; onClick: () => void };
+  /** ms; 0 = sticky until dismissed. */
+  duration: number;
+}
+
+export interface ConfirmOptions {
+  title: string;
+  message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
+}
+
+interface PendingConfirm extends ConfirmOptions {
+  resolve: (ok: boolean) => void;
+}
+
+export interface PromptOptions {
+  title: string;
+  message?: string;
+  label?: string;
+  placeholder?: string;
+  initialValue?: string;
+  confirmLabel?: string;
+}
+
+interface PendingPrompt extends PromptOptions {
+  resolve: (value: string | null) => void;
+}
+
+/** Data to pre-fill the research composer with. */
+export interface ComposerPrefill {
+  topic?: string;
+  instructions?: string;
+  templateId?: string;
+  depth?: Depth;
+  destination?: Destination;
+  appendToDocId?: ID;
+}
+
+interface UIStore {
+  toasts: Toast[];
+  confirm: PendingConfirm | null;
+  prompt: PendingPrompt | null;
+  paletteOpen: boolean;
+  composerPrefill: ComposerPrefill | null;
+  /** Desktop sidebar collapsed. */
+  sidebarCollapsed: boolean;
+  pushToast: (t: Omit<Toast, 'id' | 'tone' | 'duration'> & Partial<Pick<Toast, 'tone' | 'duration'>>) => string;
+  dismissToast: (id: string) => void;
+  setPaletteOpen: (open: boolean) => void;
+  setComposerPrefill: (p: ComposerPrefill | null) => void;
+  setSidebarCollapsed: (v: boolean) => void;
+}
+
+export const useUI = create<UIStore>()((set) => ({
+  toasts: [],
+  confirm: null,
+  prompt: null,
+  paletteOpen: false,
+  composerPrefill: null,
+  sidebarCollapsed: false,
+  pushToast: (t) => {
+    const id = uid('t_');
+    const toast: Toast = { tone: 'neutral', duration: t.action ? 6000 : 3800, ...t, id };
+    set((s) => ({ toasts: [...s.toasts.slice(-3), toast] }));
+    if (toast.duration > 0) setTimeout(() => useUI.getState().dismissToast(id), toast.duration);
+    return id;
+  },
+  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+  setComposerPrefill: (composerPrefill) => set({ composerPrefill }),
+  setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+}));
+
+/** Show a toast from anywhere. */
+export const toast = (t: Parameters<UIStore['pushToast']>[0]) => useUI.getState().pushToast(t);
+
+/** Promise-based confirmation dialog: `if (await confirmDialog({...})) ...` */
+export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
+  return new Promise((resolve) => {
+    useUI.setState({
+      confirm: {
+        ...opts,
+        resolve: (ok) => {
+          useUI.setState({ confirm: null });
+          resolve(ok);
+        },
+      },
+    });
+  });
+}
+
+/** Promise-based text prompt: resolves to the entered text, or null if cancelled. */
+export function promptDialog(opts: PromptOptions): Promise<string | null> {
+  return new Promise((resolve) => {
+    useUI.setState({
+      prompt: {
+        ...opts,
+        resolve: (value) => {
+          useUI.setState({ prompt: null });
+          resolve(value);
+        },
+      },
+    });
+  });
+}
