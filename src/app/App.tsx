@@ -174,12 +174,23 @@ function Shell() {
   return (
     <>
       <div className="app-backdrop" aria-hidden />
+      <a
+        href="#main"
+        onClick={(e) => {
+          // Hash routing owns the URL fragment, so move focus by hand instead of navigating.
+          e.preventDefault();
+          document.getElementById('main')?.focus();
+        }}
+        className="fixed top-2 left-2 z-[100] -translate-y-16 rounded-[10px] bg-surface px-4 py-2 text-[14px] font-semibold text-fg shadow-lg ring-1 ring-line transition-transform focus:translate-y-0"
+      >
+        Skip to content
+      </a>
       {!chromeless && (
         <ErrorBoundary inline>
           <Sidebar />
         </ErrorBoundary>
       )}
-      <main id="main" className="relative min-h-dvh lg:pl-[var(--sidebar-w)]">
+      <main id="main" tabIndex={-1} className="relative min-h-dvh outline-none lg:pl-[var(--sidebar-w)]">
         <ErrorBoundary resetKey={location}>
           <Suspense fallback={<RouteFallback />}>
             <div key={location} className="animate-fade-in">

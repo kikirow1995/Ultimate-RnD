@@ -1,0 +1,139 @@
+/**
+ * FINALIZE for "Go deeper" runs: the new sections are appended to the existing document.
+ * A version snapshot is taken first, the new sources are merged into the document's list
+ * (the new sections' citation numbers are rewritten to match), the summary and takeaways
+ * are refreshed and the job id is recorded in meta.followUpJobIds, all in one transaction.
+ */
+import { callStructured } from '@/ai/call';
+import { db } from '@/db/db';
+import { mergeSources, snapshotVersion, updateDoc } from '@/db/repo';
+import { addUsage, emptyUsage } from '@/lib/models';
+import { truncate } from '@/lib/utils';
+import type { Doc } from '@/types';
+import { removeCitations, rewriteCitations, stripUnknownCitations } from '../citations';
+import { attemptTwice, type JobContext } from '../context';
+import { isStop, toFriendly } from '../errors';
+import { findAppendTarget } from '../existing';
+import { FINALIZE_SYSTEM, summaryUpdateUserContent } from '../prompts/finalize';
+import { normalizeList, normalizeTags, oneLine, summaryUpdateSchema, type SummaryUpdate } from '../schemas';
+import { renumberForDocument } from '../sources';
+import { capEffort, completeJob, finalizePhase } from './finalize';
+
+const MAX_NEW_TAGS = 2;
+
+/** Up to two suggested tags the document doesn't have yet (its own tags are left as they are). */
+function newTags(current: string[], suggested: string[]): string[] {
+  const have = new Set(current.map((t) => t.toLowerCase()));
+  return normalizeTags(suggested, 6)
+    .filter((t) => !have.has(t))
+    .slice(0, MAX_NEW_TAGS);
+}
+
+/** Ask the utility model to bring the summary and takeaways up to date. Never fails the run. */
+async function refreshSummary(ctx: JobContext, doc: Doc, newContent: string): Promise<SummaryUpdate | null> {
+  const { request } = ctx;
+  ctx.detail('Updating the summary');
+  try {
+    const { data, result } = await attemptTwice(ctx, 'Updating the summary', () =>
+      callStructured({
+        kind: 'finalize',
+        jobId: ctx.id,
+        docId: doc.id,
+        model: request.models.utility,
+        effort: capEffort(request.effort, 'medium'),
+        maxTokens: 8000,
+        system: FINALIZE_SYSTEM,
+        messages: [
+          {
+            role: 'user',
+            content: summaryUpdateUserContent({
+              title: doc.title,
+              summary: doc.summary,
+              takeaways: doc.takeaways,
+              tags: doc.tags,
+              followUp: [request.topic, request.instructions?.trim()].filter(Boolean).join('\n\n'),
+              newContent: removeCitations(newContent),
+            }),
+          },
+        ],
+        schema: summaryUpdateSchema,
+        schemaName: 'summary_update',
+        signal: ctx.signal,
+        ...ctx.notices('The librarian'),
+      }),
+    );
+    ctx.addUsage(result.usage);
+    return data;
+  } catch (err) {
+    if (isStop(err, ctx.signal)) throw err;
+    ctx.log('warn', `Kept the existing summary (${toFriendly(err).message}).`);
+    return null;
+  }
+}
+
+const countSections = (markdown: string) => markdown.match(/^##[ \t]/gm)?.length ?? 0;
+
+export async function deepenFinalizePhase(ctx: JobContext): Promise<void> {
+  const { job, request } = ctx;
+  ctx.enter('finalizing', 'finalize');
+  const target = await findAppendTarget(request.append?.docId);
+  if (!target) {
+    ctx.log('warn', 'The document this research was extending has been deleted, so the new sections were saved as a separate document.');
+    await finalizePhase(ctx);
+    return;
+  }
+  if (target.meta?.followUpJobIds?.includes(job.id)) {
+    await completeJob(ctx, target, `Added the new sections to "${target.title}"`);
+    return;
+  }
+  await ctx.save();
+
+  // The new sections numbered on their own, with only the sources they cite.
+  const local = renumberForDocument(job.draft ?? '', job.sources, { evidence: new Set(), maxUncited: 0 });
+  const update = await refreshSummary(ctx, target, local.content);
+  ctx.checkpoint();
+  ctx.detail('Adding the new sections');
+
+  const outcome = await db.transaction('rw', [db.docs, db.versions], async () => {
+    const doc = await db.docs.get(target.id);
+    if (!doc || doc.deletedAt) return null;
+    if (doc.meta?.followUpJobIds?.includes(job.id)) return { doc, sections: 0, newSources: 0 };
+    await snapshotVersion(doc.id, `Before follow-up research: ${truncate(request.topic, 100)}`);
+    const { merged, renumber } = mergeSources(doc.sources, local.sources);
+    const nowCited = new Set(renumber.values());
+    const sources = merged.map((s) => (nowCited.has(s.n) && !s.cited ? { ...s, cited: true } : s));
+    const appended = rewriteCitations(local.content, renumber).trim();
+    const cited = new Set(sources.filter((s) => s.cited).map((s) => s.n));
+    const takeaways = normalizeList(update?.takeaways ?? [], 6)
+      .map((t) => stripUnknownCitations(t, cited).trim())
+      .filter(Boolean);
+    const patch: Partial<Doc> = {
+      content: `${doc.content.trimEnd()}\n\n${appended}\n`,
+      sources,
+      summary: oneLine(update?.summary, 600) || doc.summary,
+      takeaways: takeaways.length ? takeaways : doc.takeaways,
+      tags: [...doc.tags, ...newTags(doc.tags, update?.newTags ?? [])],
+      meta: {
+        ...doc.meta,
+        usage: addUsage(doc.meta?.usage ?? emptyUsage(), job.usage),
+        followUpJobIds: [...(doc.meta?.followUpJobIds ?? []), job.id],
+      },
+    };
+    await updateDoc(doc.id, patch);
+    return { doc: { ...doc, ...patch }, sections: countSections(appended), newSources: sources.length - doc.sources.length };
+  });
+
+  if (!outcome) {
+    ctx.log('warn', 'The document this research was extending has been deleted, so the new sections were saved as a separate document.');
+    await finalizePhase(ctx);
+    return;
+  }
+  const { doc, sections, newSources } = outcome;
+  const added = [
+    sections ? `${sections} new ${sections === 1 ? 'section' : 'sections'}` : 'the new sections',
+    newSources ? `${newSources} new ${newSources === 1 ? 'source' : 'sources'}` : '',
+  ]
+    .filter(Boolean)
+    .join(' and ');
+  await completeJob(ctx, doc, `Added ${added} to "${doc.title}"`);
+}

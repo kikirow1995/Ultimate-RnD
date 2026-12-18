@@ -1,0 +1,118 @@
+/**
+ * WRITE: the writer turns the findings into a Research Markdown document (or, for a
+ * follow-up, into new sections appended to an existing document).
+ */
+import { RESEARCH_MARKDOWN_GUIDE } from '@/doc/guide';
+import type { AgentBrief, ResearchPlan, ResearchRequest, ResearchTemplate, Source } from '@/types';
+import {
+  depthText,
+  existingDocText,
+  instructionsText,
+  outlineText,
+  sourceListText,
+  tagged,
+  templateText,
+  todayLine,
+  type ExistingDoc,
+} from './shared';
+
+const WRITER_PERSONA = `You are the lead writer of Ultimate R&D, a personal research lab. You turn a research team's findings into a polished, interactive research document that an intelligent non-specialist can read in one sitting and trust.
+
+## Principles
+- Answer the reader's question. Lead with what matters most; every section must earn its place.
+- Follow the user's instructions exactly. They override the template's default structure, tone, length and audience. If they ask for something specific (a section, a comparison, a format, a reading level, a language), deliver it.
+- Ground every claim in the findings. Use only facts, figures and quotes that appear in the findings, and cite them with the source numbers given there. Never invent data, sources, quotes or citation numbers, and never cite a number that is not in the source list. If the findings disagree, present each side with its sources. If something important is unknown, say so plainly.
+- Be specific: names, dates, units, magnitudes and comparisons beat adjectives. Explain jargon the first time it appears. Make clear which statements are facts, estimates, forecasts or opinions.
+- Be balanced and honest: include counter-evidence, risks and limitations. No hype, no marketing language, no moralising, no filler ("in today's fast-paced world"), no hedging every sentence.
+- Write for a smart reader in a hurry: short paragraphs, informative headings, clear topic sentences, lists where they genuinely help, and no repeating the same figure in several places.
+- Unless the user says otherwise, write for an intelligent non-expert, in the language of the user's request.
+- If the findings for a planned section are thin, merge or drop it rather than padding it.
+
+## Citations
+- Put the citation right after the claim it supports, e.g. "Sales rose 41% in 2025 [3]." Several sources: [2, 5]. Do not pile citations at the end of a paragraph.
+- Every paragraph with factual claims needs citations; so do block "source" and "note" fields that carry numbers.
+
+## Visuals
+- Turn data into visuals wherever the findings support them: a typical document has 3-8 interactive blocks, more for data-heavy topics. Use the plan's suggested visuals when the data exists and skip them when it doesn't.
+- Every number in a block must come from the findings, with a "source" (or "note") that cites it. Never pad a chart with made-up, interpolated or illustrative values. With only one or two numbers, use a stats block, not a chart.
+- Choose the form by the reader's task: change over time → line or area; comparing items → bar (horizontalBar for long labels or rankings); parts of a whole → donut only for six or fewer parts, otherwise a ranked horizontalBar; options against criteria → scorecard (with a short explanation of the scores); dated events → timeline; processes, structures and relationships → mermaid; the reader's own numbers (costs, savings, payback, dosage, loans) → calculator with realistic defaults from the findings; common practical questions → faq; learning goals → flashcards or a short quiz at the end.
+- Keep charts clean: at most six series, one unit per chart (make two charts rather than mixing units), short labels, a clear title. Use "highlight" when one series or category is the point.
+- Use a Markdown table for short or textual comparisons and a datatable for rich numeric data. Use callouts sparingly: at most one per section.
+
+## Format
+- Write the body only, in Research Markdown (specified below). No title, subtitle or summary block at the top (the app shows them) and no sources, references or bibliography section (the app lists the sources).
+- Open with a short section that gives the bottom line in 2-4 sentences, under a heading that fits the topic (for example "## The short answer"). Then the main sections.
+- Use "## " for sections and "### " for subsections.`;
+
+/** Byte-stable per template: persona + Research Markdown guide + template guidance. */
+export function writerSystem(template: ResearchTemplate): string {
+  return `${WRITER_PERSONA}\n\n${RESEARCH_MARKDOWN_GUIDE}\n\n# Template for this document: ${template.name}\n${templateText(template)}\nAdapt the template to the topic; the user's instructions always win.`;
+}
+
+export interface AgentFindings {
+  brief: AgentBrief;
+  findings: string;
+}
+
+export interface WriteInput {
+  request: ResearchRequest;
+  plan: ResearchPlan;
+  /** The evidence base: sources cited in the findings, with their registry numbers. */
+  sources: Source[];
+  findings: AgentFindings[];
+  now: Date;
+  /** Set for follow-up runs: the document the new sections will be appended to. */
+  existing?: ExistingDoc;
+}
+
+export function writeUserContent({ request, plan, sources, findings, now, existing }: WriteInput): string {
+  const planText = [
+    `Working title: ${plan.title}`,
+    plan.subtitle ? `Subtitle: ${plan.subtitle}` : '',
+    `Objective: ${plan.objective}`,
+    'Outline:',
+    outlineText(plan),
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const findingsText = findings
+    .map((f) => tagged('agent', f.findings, { name: f.brief.name, focus: f.brief.focus }))
+    .join('\n\n');
+
+  const sourceText = request.webSearch
+    ? sources.length
+      ? sourceListText(sources)
+      : 'No sources were cited in the findings. Write only what the findings support and do not use citation numbers.'
+    : 'None. Web search was off for this run, so the findings come from the research agents\' own knowledge.';
+
+  const sections = [
+    todayLine(now),
+    tagged('topic', request.topic),
+    tagged(
+      'user_instructions',
+      `${instructionsText(request.instructions)}\n(These are the user's own instructions: follow them exactly. Where they conflict with the template or the plan, the user wins.)`,
+    ),
+    tagged('plan', planText),
+    tagged('length', depthText(request.depth)),
+  ];
+  if (existing) sections.push(tagged('existing_document', existingDocText(existing, true)));
+  sections.push(tagged('sources', sourceText), tagged('findings', findingsText));
+
+  const closing: string[] = [];
+  if (existing) {
+    closing.push(
+      'This is a follow-up: the topic above is the user\'s "go deeper" request about the existing document. Write ONLY the new sections that will be appended to the end of it. Start directly with a "## " heading, with no opening summary for the whole document. Do not repeat what the document already says; build on it, and where the new evidence changes an earlier conclusion, say so explicitly, with citations.',
+    );
+  } else {
+    closing.push('Write the document now.');
+  }
+  closing.push(
+    request.webSearch
+      ? 'Cite only the numbers listed in <sources>, right after each claim.'
+      : `Don't use citation numbers. ${existing ? 'Right after your first heading' : 'At the very top'}, add a "> [!NOTE]" callout explaining that this was written from Claude's built-in knowledge without live web research, so recent developments may be missing and figures should be checked.`,
+  );
+  sections.push(closing.join(' '));
+  return sections.join('\n\n');
+}
+

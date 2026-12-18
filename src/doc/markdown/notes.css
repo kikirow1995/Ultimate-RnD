@@ -1,0 +1,91 @@
+/* Footnotes and maths inside .urnd-prose. */
+@layer components {
+  /* ───────── Footnotes ───────── */
+  .urnd-prose .md-footnotes {
+    max-width: min(100%, var(--measure));
+    margin: 3em auto 0;
+    padding-top: 1.1em;
+    border-top: 1px solid var(--line);
+    font-size: 0.86em;
+    line-height: 1.6;
+    color: var(--fg-muted);
+  }
+  .md-footnotes-title {
+    margin: 0 0 0.6em;
+    font-family: var(--prose-sans);
+    font-size: 11.5px;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-subtle);
+  }
+  .md-footnotes ol {
+    margin: 0;
+    padding-left: 1.4em;
+    list-style: decimal;
+  }
+  .md-footnotes li {
+    margin-block: 0.4em;
+    scroll-margin-top: 16px;
+    border-radius: 6px;
+  }
+  .md-footnotes li::marker {
+    font-family: var(--prose-sans);
+    font-weight: 600;
+    color: var(--fg-subtle);
+  }
+  .md-fn-back {
+    display: inline-grid;
+    place-items: center;
+    width: 1.6em;
+    height: 1.6em;
+    margin-left: 0.25em;
+    vertical-align: middle;
+    border-radius: 6px;
+    color: var(--fg-subtle);
+  }
+  .md-fn-back svg {
+    width: 0.9em;
+    height: 0.9em;
+  }
+  .md-fn-back:hover {
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+  }
+
+  /* ───────── Maths ───────── */
+  .urnd-prose .katex {
+    font-size: 1.08em;
+  }
+  .urnd-prose .katex-display {
+    display: block;
+    margin-block: 1.3em;
+    padding: 0.35em 0.2em;
+    overflow-x: auto;
+    overflow-y: hidden;
+    text-align: center;
+  }
+  .urnd-prose .katex-display > .katex {
+    font-size: 1.14em;
+  }
+  .urnd-prose .katex-error {
+    color: var(--fg-muted) !important;
+    font-family: var(--prose-mono);
+    font-size: 0.85em;
+  }
+  .md-math-raw {
+    margin-block: 1.3em;
+    padding: 0.6em 0;
+    font-family: var(--prose-mono);
+    font-size: 0.85em;
+    color: var(--fg-subtle);
+    text-align: center;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .md-math-raw-inline {
+    font-family: var(--prose-mono);
+    font-size: 0.85em;
+    color: var(--fg-subtle);
+  }
+}

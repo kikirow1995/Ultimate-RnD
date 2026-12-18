@@ -59,6 +59,17 @@ describe('Research Markdown spec', () => {
     expect([...citedNumbers('A [1] B [2,3] link [x](http://a) [4–5] arr[0]')].sort()).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
+  it('counts citations in prose and block strings but not in data arrays or code', () => {
+    const doc = [
+      'Prose [1] and `inline [9]` code.',
+      '```chart\n{"type":"bar","title":"Sales [2]","x":["a","b"],"series":[{"name":"S","data":[8,12]}],"source":"Agency [3, 4]"}\n```',
+      '```python\nxs = [5, 6]\n```',
+      '```mermaid\ngraph TD; A[7] --> B\n```',
+      '$$x_[8]$$ done [10]',
+    ].join('\n\n');
+    expect([...citedNumbers(doc)].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 10]);
+  });
+
   it('builds a TOC that skips code fences and de-duplicates ids', () => {
     const toc = extractToc('## Intro [1]\n\n```ts\n## not a heading\n```\n\n## Intro\n\n### Deep *dive*\n');
     expect(toc).toEqual([

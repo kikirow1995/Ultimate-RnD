@@ -1,0 +1,227 @@
+import { useMemo, type ReactNode } from 'react';
+import { Link } from 'wouter';
+import { motion, useReducedMotion } from 'motion/react';
+import { BookOpenText, CirclePause, Coins, FileText, FolderOpen, Globe, KeyRound, Play, RotateCcw, SquarePen, Timer, TriangleAlert, type LucideIcon } from 'lucide-react';
+import type { Job } from '@/types';
+import { Button } from '@/components/ui';
+import { useDoc, useFolderPath } from '@/db/hooks';
+import { paths } from '@/app/paths';
+import { cn, formatUsd } from '@/lib/utils';
+import { approxWords } from '../lib/progress';
+import { formatClock } from '../lib/estimate';
+import { classifyJobError } from '../lib/errors';
+
+/* ───────────── Celebration ───────────── */
+
+/** One soft burst of particles. Nothing at all with reduced motion. */
+export function Celebration() {
+  const reduce = useReducedMotion();
+  const particles = useMemo(() => {
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    return Array.from({ length: 22 }, (_, i) => {
+      const angle = (i / 22) * Math.PI * 2 + rand() * 0.4;
+      const dist = 70 + rand() * 80;
+      return {
+        x: Math.cos(angle) * dist,
+        y: Math.sin(angle) * dist * 0.8,
+        size: 4 + rand() * 6,
+        color: ['var(--accent)', 'var(--accent-2)', 'var(--success)', 'var(--warning)'][i % 4],
+        delay: rand() * 0.12,
+        round: i % 3 !== 0,
+      };
+    });
+  }, []);
+  if (reduce) return null;
+  return (
+    <div aria-hidden className="pointer-events-none absolute top-[64px] left-1/2 z-0 size-0">
+      <motion.span
+        className="absolute -top-16 -left-16 size-32 rounded-full border-2 border-accent/50"
+        initial={{ scale: 0.3, opacity: 0.9 }}
+        animate={{ scale: 2.4, opacity: 0 }}
+        transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+      />
+      {particles.map((p, i) => (
+        <motion.span
+          key={i}
+          className={cn('absolute', p.round ? 'rounded-full' : 'rounded-[2px]')}
+          style={{ width: p.size, height: p.size, background: p.color, marginLeft: -p.size / 2, marginTop: -p.size / 2 }}
+          initial={{ x: 0, y: 0, opacity: 1, scale: 0.4, rotate: 0 }}
+          animate={{ x: p.x, y: p.y + 30, opacity: 0, scale: 1, rotate: p.round ? 0 : 160 }}
+          transition={{ duration: 1.25, delay: p.delay, ease: [0.16, 1, 0.3, 1] }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/* ───────────── Shared shell ───────────── */
+
+function Panel({ tone, icon: Icon, title, children, actions }: { tone: 'danger' | 'warning' | 'neutral'; icon: LucideIcon; title: string; children: ReactNode; actions: ReactNode }) {
+  return (
+    <section
+      className={cn(
+        'animate-fade-up rounded-[24px] border p-5 sm:p-6',
+        tone === 'danger' && 'border-danger/30 bg-danger-soft/40',
+        tone === 'warning' && 'border-warning/30 bg-warning-soft/40',
+        tone === 'neutral' && 'border-line bg-surface',
+      )}
+      role={tone === 'danger' ? 'alert' : undefined}
+    >
+      <div className="flex items-start gap-3.5">
+        <span
+          className={cn(
+            'grid size-10 shrink-0 place-items-center rounded-[12px]',
+            tone === 'danger' && 'bg-danger/15 text-danger',
+            tone === 'warning' && 'bg-warning/15 text-warning',
+            tone === 'neutral' && 'bg-surface-2 text-fg-muted',
+          )}
+          aria-hidden
+        >
+          <Icon size={20} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[17px] font-semibold text-fg">{title}</h2>
+          <div className="mt-1 text-[14px] leading-relaxed text-fg-muted">{children}</div>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2 sm:pl-[54px]">{actions}</div>
+    </section>
+  );
+}
+
+/* ───────────── Done ───────────── */
+
+function Stat({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
+  return (
+    <div className="rounded-[16px] bg-surface-2/80 px-3 py-3 ring-1 ring-line">
+      <dt className="flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-fg-subtle">
+        <Icon size={13} aria-hidden />
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-[18px] font-semibold text-fg tabular">{value}</dd>
+    </div>
+  );
+}
+
+export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elapsed: number; celebrate: boolean; onOpen: () => void }) {
+  const doc = useDoc(job.docId);
+  const path = useFolderPath(doc ? doc.folderId : undefined);
+  const missing = doc === null || !!doc?.deletedAt;
+  const words = doc?.wordCount ?? approxWords(job.draft?.length ?? 0);
+  const deepen = job.kind === 'deepen';
+  return (
+    <section className="relative isolate animate-fade-up overflow-hidden rounded-[28px] border border-success/25 bg-surface px-5 pt-7 pb-6 text-center shadow-card sm:px-8">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-48 bg-[radial-gradient(60%_100%_at_50%_0%,color-mix(in_oklab,var(--success)_16%,transparent),transparent)]" />
+      {celebrate && <Celebration />}
+      <span className="relative z-10 mx-auto grid size-16 place-items-center rounded-[20px] bg-surface-2 text-[34px] shadow-card ring-1 ring-line" aria-hidden>
+        {job.emoji ?? '📄'}
+      </span>
+      <h2 className="mt-4 font-display text-[28px] leading-tight font-medium tracking-[-0.02em] text-fg sm:text-[32px]">
+        {deepen ? 'New sections added' : 'Your document is ready'}
+      </h2>
+      {missing ? (
+        <p className="mt-1.5 text-[14px] text-fg-muted">The document has since been deleted. Look in the trash if you want it back.</p>
+      ) : (
+        <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-1.5 text-[14px] text-fg-muted">
+          <FolderOpen size={15} className="text-fg-subtle" aria-hidden />
+          Filed in
+          {doc && path ? (
+            <Link href={paths.library(doc.folderId)} className="font-semibold text-fg underline-offset-4 hover:underline">
+              {path.length ? path.map((f) => f.name).join(' › ') : 'Library'}
+            </Link>
+          ) : (
+            <span className="text-fg-subtle">…</span>
+          )}
+        </p>
+      )}
+      <dl className="mx-auto mt-5 grid max-w-[560px] grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat icon={Globe} label="Sources" value={job.sources.length} />
+        <Stat icon={FileText} label="Words" value={words ? words.toLocaleString() : '—'} />
+        <Stat icon={Timer} label="Took" value={formatClock(elapsed)} />
+        <Stat icon={Coins} label="Cost" value={formatUsd(job.usage.costUsd)} />
+      </dl>
+      {!missing && (
+        <Button variant="primary" size="lg" icon={BookOpenText} onClick={onOpen} className="mt-6 w-full sm:w-auto sm:min-w-[260px]" disabled={!job.docId}>
+          Open document
+        </Button>
+      )}
+    </section>
+  );
+}
+
+/* ───────────── Failed, paused, stopped ───────────── */
+
+export function ErrorPanel({ job, onRetry, onStartOver, onSettings }: { job: Job; onRetry: () => void; onStartOver: () => void; onSettings: () => void }) {
+  const info = classifyJobError(job.error);
+  return (
+    <Panel
+      tone="danger"
+      icon={TriangleAlert}
+      title={info.title}
+      actions={
+        <>
+          {info.needsSettings && (
+            <Button variant="primary" icon={KeyRound} onClick={onSettings}>
+              Open settings
+            </Button>
+          )}
+          <Button variant={info.needsSettings ? 'secondary' : 'primary'} icon={RotateCcw} onClick={onRetry}>
+            Try again
+          </Button>
+          <Button variant="ghost" onClick={onStartOver}>
+            Start over
+          </Button>
+        </>
+      }
+    >
+      <p>{info.hint}</p>
+      {job.error && <p className="mt-2 rounded-[12px] bg-surface/70 px-3 py-2 text-[13px] text-fg-muted ring-1 ring-line">{job.error}</p>}
+      <p className="mt-2 text-[13px] text-fg-subtle">Try again keeps the work the agents already finished.</p>
+    </Panel>
+  );
+}
+
+export function InterruptedPanel({ onResume, onStartOver }: { onResume: () => void; onStartOver: () => void }) {
+  return (
+    <Panel
+      tone="warning"
+      icon={CirclePause}
+      title="Paused when the app closed"
+      actions={
+        <>
+          <Button variant="primary" icon={Play} onClick={onResume}>
+            Resume
+          </Button>
+          <Button variant="ghost" onClick={onStartOver}>
+            Start over
+          </Button>
+        </>
+      }
+    >
+      Research runs inside the app, so closing it pauses the run. Everything the agents finished is saved, and resuming picks up from there.
+    </Panel>
+  );
+}
+
+export function CancelledPanel({ deepen, onRunAgain, onEdit }: { deepen: boolean; onRunAgain: () => void; onEdit: () => void }) {
+  return (
+    <Panel
+      tone="neutral"
+      icon={CirclePause}
+      title="You stopped this research"
+      actions={
+        <>
+          <Button variant="primary" icon={RotateCcw} onClick={onRunAgain}>
+            Run it again
+          </Button>
+          <Button variant="secondary" icon={SquarePen} onClick={onEdit}>
+            Edit and run again
+          </Button>
+        </>
+      }
+    >
+      {deepen ? 'The document was left as it was.' : 'Nothing was filed.'} You can run the same request again, or change it first.
+    </Panel>
+  );
+}

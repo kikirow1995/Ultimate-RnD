@@ -1,0 +1,252 @@
+/* Citation pills and the source card, popover and sheet. */
+@layer components {
+  /* ───────── Citation pills ───────── */
+  sup.cite {
+    position: relative;
+    top: -0.42em;
+    vertical-align: baseline;
+    line-height: 0;
+    font-size: 100%;
+    white-space: nowrap;
+    margin-left: 0.12em;
+    margin-right: 0.04em;
+  }
+  .cite-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75em;
+    height: 1.6em;
+    padding: 0 0.45em;
+    margin-left: 0.15em;
+    border-radius: 999px;
+    font-family: var(--prose-sans, var(--font-sans));
+    font-size: max(10.5px, 0.6em);
+    font-weight: 650;
+    line-height: 1;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    font-style: normal;
+    color: var(--fg-muted);
+    background: color-mix(in oklab, var(--fg) 8%, transparent);
+    vertical-align: baseline;
+    transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .cite-pill:first-child {
+    margin-left: 0;
+  }
+  .cite-pill::after {
+    /* Larger touch target than the pill itself */
+    content: '';
+    position: absolute;
+    inset: -9px -3px;
+  }
+  .cite-pill:hover,
+  .cite-pill[data-open] {
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+  }
+  .cite-pill:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-radius: 999px;
+  }
+  .cite-missing {
+    color: var(--fg-subtle);
+  }
+
+  /* ───────── Source card (hover / pinned) ───────── */
+  .cite-card {
+    position: fixed;
+    z-index: 90;
+    left: 0;
+    top: 0;
+    width: min(352px, calc(100vw - 16px));
+    padding: 14px 16px 12px;
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: var(--shadow-pop);
+    color: var(--fg);
+    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    font-size: 14px;
+    line-height: 1.45;
+    text-align: left;
+    animation: urnd-card-in 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+    outline: none;
+  }
+  [data-theme='dark'] .cite-card,
+  :root:not([data-theme]) .cite-card {
+    background: var(--surface-2);
+  }
+  .cite-card[data-side='top'] {
+    animation-name: urnd-card-in-up;
+  }
+  .cite-card:has(.src-rows) {
+    padding: 6px;
+  }
+  .cite-sheet {
+    padding-bottom: 8px;
+  }
+
+  .src-avatar {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: 7px;
+    font-weight: 700;
+    color: #fff;
+    background: hsl(var(--src-hue, 210) 52% 46%);
+    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  }
+  .src-meta {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    font-size: 12.5px;
+    color: var(--fg-muted);
+  }
+  .src-site {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 560;
+  }
+  .src-dot {
+    color: var(--fg-faint);
+  }
+  .src-age {
+    flex-shrink: 0;
+    color: var(--fg-subtle);
+    white-space: nowrap;
+  }
+  .src-num {
+    margin-left: auto;
+    flex-shrink: 0;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-subtle);
+    background: color-mix(in oklab, var(--fg) 7%, transparent);
+  }
+  .src-title {
+    margin: 9px 0 0;
+    font-size: 14.5px;
+    font-weight: 620;
+    line-height: 1.38;
+    color: var(--fg);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .src-snippet {
+    margin: 5px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--fg-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .src-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+  }
+  .src-domain {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--fg-subtle);
+  }
+  .src-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    padding: 4px 8px;
+    margin-right: -8px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent-ink);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .src-open:hover {
+    background: var(--accent-soft);
+  }
+  .src-open svg {
+    width: 14px;
+    height: 14px;
+  }
+  .src-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .src-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 11px;
+    color: inherit;
+    text-decoration: none;
+  }
+  a.src-row:hover {
+    background: color-mix(in oklab, var(--fg) 6%, transparent);
+  }
+  .src-row-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+  .src-row-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .src-row-meta {
+    font-size: 12px;
+    color: var(--fg-subtle);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@keyframes urnd-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@keyframes urnd-card-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}

@@ -1,0 +1,176 @@
+/* Rich block wrapper: placeholders while streaming, skeletons and the error card. */
+@layer components {
+  /* ───────── Rich blocks: wrapper, placeholder, skeleton, error ───────── */
+  .urnd-prose .urnd-block {
+    margin-block: 1.9em;
+    font-family: var(--prose-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--fg);
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-align: left;
+  }
+  .urnd-prose.is-compact .urnd-block {
+    font-size: 14px;
+  }
+  .md-block-pending {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: 20px;
+    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    font-size: 13.5px;
+    font-weight: 550;
+    color: var(--fg-subtle);
+    background-color: color-mix(in oklab, var(--surface) 70%, transparent);
+    background-image: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--accent) 9%, transparent) 50%, transparent 70%);
+    background-size: 220% 100%;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 0 0 1px var(--line);
+    animation: urnd-sweep 1.8s ease-in-out infinite;
+  }
+  .md-block-pending-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 99px;
+    background: var(--accent);
+    animation: urnd-pulse 1.4s ease-in-out infinite;
+  }
+  .md-block-skeleton {
+    border-radius: 20px;
+    background-color: var(--surface);
+    background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--fg) 5%, transparent), transparent);
+    background-size: 480px 100%;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 0 0 1px var(--line);
+    animation: urnd-skeleton 1.6s linear infinite;
+  }
+  .md-block-error {
+    padding: 14px 16px;
+    border-radius: 18px;
+    border: 1px dashed var(--line-strong);
+    background: color-mix(in oklab, var(--surface) 60%, transparent);
+    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  }
+  .md-block-error-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .md-block-error-icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    color: var(--fg-muted);
+    background: color-mix(in oklab, var(--fg) 6%, transparent);
+  }
+  .md-block-error-title {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 620;
+    color: var(--fg);
+  }
+  .md-block-error-text {
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--fg-subtle);
+  }
+  .md-block-error-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+    padding-left: 44px;
+  }
+  .md-chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 560;
+    color: var(--fg-muted);
+    background: color-mix(in oklab, var(--fg) 6%, transparent);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .md-chip-btn:hover {
+    color: var(--fg);
+    background: color-mix(in oklab, var(--fg) 10%, transparent);
+  }
+  .md-block-error-details {
+    margin-top: 12px;
+  }
+  .md-block-error-msg {
+    margin: 0 0 8px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--danger);
+    background: var(--danger-soft);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .md-block-error-src {
+    position: relative;
+    border-radius: 12px;
+    background: color-mix(in oklab, var(--bg) 50%, var(--surface));
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .md-block-error-src .md-code-copy {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 1;
+    background: var(--surface);
+  }
+  .md-block-error-src pre {
+    margin: 0;
+    max-height: 280px;
+    overflow: auto;
+    padding: 12px 14px;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--fg-muted);
+  }
+  .urnd-block > :not(.md-block-pending, .md-block-skeleton, .md-block-error) {
+    animation: urnd-fade-in 0.3s ease both;
+  }
+}
+
+@keyframes urnd-sweep {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -30% 0;
+  }
+}
+@keyframes urnd-skeleton {
+  from {
+    background-position: -480px 0;
+  }
+  to {
+    background-position: 480px 0;
+  }
+}
+@keyframes urnd-pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+@keyframes urnd-fade-in {
+  from {
+    opacity: 0;
+  }
+}

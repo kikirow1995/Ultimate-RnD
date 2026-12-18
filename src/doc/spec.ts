@@ -591,9 +591,34 @@ export function expandCitationGroup(group: string): number[] {
   return out;
 }
 
-/** All citation numbers used in a document (including inside rich blocks). */
+const JSON_STRING_RE = /"(?:[^"\\\n]|\\.)*"/g;
+const PROSE_SKIP_RE = /\$\$[\s\S]*?\$\$|`[^`\n]+`/g;
+
+/**
+ * The stretches of a document where citations can appear: prose (without inline code or
+ * display maths) and the JSON strings of rich blocks. Code blocks, Mermaid diagrams and
+ * numeric JSON arrays ("data":[8,12,19] looks like a citation group) are left out.
+ */
+export function citableText(markdown: string): string[] {
+  const parts: string[] = [];
+  const prose = (text: string) => parts.push(text.replace(PROSE_SKIP_RE, ' '));
+  let cursor = 0;
+  for (const block of scanFencedBlocks(markdown)) {
+    prose(markdown.slice(cursor, block.start));
+    if (isBlockLang(block.lang) && block.lang !== 'mermaid') {
+      for (const m of markdown.slice(block.start, block.end).matchAll(JSON_STRING_RE)) parts.push(m[0]);
+    }
+    cursor = block.end;
+  }
+  prose(markdown.slice(cursor));
+  return parts;
+}
+
+/** All citation numbers used in a document (prose and the text inside rich blocks). */
 export function citedNumbers(markdown: string): Set<number> {
   const set = new Set<number>();
-  for (const m of markdown.matchAll(CITATION_RE)) for (const n of expandCitationGroup(m[1])) set.add(n);
+  for (const text of citableText(markdown)) {
+    for (const m of text.matchAll(CITATION_RE)) for (const n of expandCitationGroup(m[1])) set.add(n);
+  }
   return set;
 }

@@ -1,0 +1,68 @@
+/*
+ * Home hero backdrop: three soft blobs of the accent colours drifting slowly behind the
+ * greeting and the research box. Plain CSS animations, so the app's reduced-motion
+ * rules (OS setting or in-app switch) freeze them.
+ */
+.home-aurora {
+  position: absolute;
+  inset: -36px -24px -8px;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 40px;
+  -webkit-mask-image: radial-gradient(110% 80% at 40% 30%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(110% 80% at 40% 30%, #000 35%, transparent 100%);
+}
+
+.home-aurora > span {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(64px);
+  opacity: 0.34;
+  will-change: transform;
+  animation: home-aurora-drift 22s ease-in-out infinite alternate;
+}
+
+.home-aurora > span:nth-child(1) {
+  width: 46%;
+  height: 64%;
+  left: -6%;
+  top: -4%;
+  background: color-mix(in oklab, var(--accent) 60%, transparent);
+}
+
+.home-aurora > span:nth-child(2) {
+  width: 38%;
+  height: 58%;
+  right: 2%;
+  top: -18%;
+  background: color-mix(in oklab, var(--accent-2) 55%, transparent);
+  animation-duration: 27s;
+  animation-delay: -9s;
+}
+
+.home-aurora > span:nth-child(3) {
+  width: 30%;
+  height: 46%;
+  left: 30%;
+  top: 34%;
+  background: color-mix(in oklab, var(--info) 40%, transparent);
+  animation-duration: 31s;
+  animation-delay: -17s;
+}
+
+[data-theme='light'] .home-aurora > span {
+  opacity: 0.22;
+}
+
+@keyframes home-aurora-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(7%, -6%, 0) scale(1.1);
+  }
+  100% {
+    transform: translate3d(-6%, 5%, 0) scale(0.94);
+  }
+}

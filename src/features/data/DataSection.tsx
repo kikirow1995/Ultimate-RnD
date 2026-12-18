@@ -1,5 +1,22 @@
-// STUB — to be replaced by the PWA/data agent (G). Keep the export name.
-/** Settings → Data: storage usage, backup, restore, import files, erase everything. */
-export function DataSection() {
-  return null;
+/**
+ * Settings → Data: storage use and protection, backup and restore, imports and the danger zone.
+ * Rendered by the settings page (E2) inside its Data section.
+ */
+import { BackupGroup } from './BackupGroup';
+import { EraseGroup } from './EraseGroup';
+import { ImportGroup } from './ImportGroup';
+import { StorageCard } from './StorageCard';
+
+/** The "Erase everything" danger zone on its own, for hosts that want it last on the page. */
+export { EraseGroup as DataDangerZone } from './EraseGroup';
+
+export function DataSection({ dangerZone = true }: { /** Render the "Erase everything" group (default true). */ dangerZone?: boolean } = {}) {
+  return (
+    <div className="flex flex-col gap-7">
+      <StorageCard />
+      <BackupGroup />
+      <ImportGroup />
+      {dangerZone && <EraseGroup />}
+    </div>
+  );
 }

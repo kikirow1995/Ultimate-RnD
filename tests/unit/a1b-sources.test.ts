@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import type { CallResult } from '@/ai/call';
+import { evidenceNumbers, extractFindings, renumberForDocument, SourceRegistry } from '@/ai/research/sources';
+import { emptyUsage } from '@/lib/models';
+import type { AgentState, Source } from '@/types';
+
+const result = (content: Record<string, unknown>[], extra: Partial<CallResult> = {}): CallResult => ({
+  text: content
+    .filter((b) => b.type === 'text')
+    .map((b) => String(b.text))
+    .join(''),
+  content,
+  citations: [],
+  searchResults: [],
+  stopReason: 'end_turn',
+  refused: false,
+  model: 'claude-opus-5-5',
+  usage: emptyUsage(),
+  ...extra,
+});
+
+const searchUse = (query: string) => ({ type: 'server_tool_use', id: `srv_${query}`, name: 'web_search', input: { query } });
+const searchResults = (...pages: { url: string; title: string }[]) => ({
+  type: 'web_search_tool_result',
+  tool_use_id: 'srv',
+  content: pages.map((p) => ({ type: 'web_search_result', url: p.url, title: p.title, page_age: 'May 2, 2026', encrypted_content: 'x' })),
+});
+const cite = (url: string, title: string, cited = 'quoted text') => ({
+  type: 'web_search_result_location',
+  url,
+  title,
+  cited_text: cited,
+  encrypted_index: 'e',
+});
+const text = (t: string, citations?: Record<string, unknown>[]) => ({ type: 'text', text: t, ...(citations ? { citations } : {}) });
+
+const LONG = 'Background notes that explain the market in some detail. '.repeat(9);
+
+describe('SourceRegistry', () => {
+  it('numbers pages stably, de-duplicates URLs and merges what it learns', () => {
+    const list: Source[] = [];
+    const reg = new SourceRegistry(list);
+    const a = reg.add({ url: 'https://www.example.com/a?utm_source=x', title: '' }, 'a1');
+    const b = reg.add({ url: 'https://example.com/b', title: 'Page B', snippet: 'Snippet B' }, 'a2');
+    const again = reg.add({ url: 'https://example.com/a', title: 'Page A', pageAge: 'June 1, 2026' }, 'a2');
+    expect(a?.n).toBe(1);
+    expect(b?.n).toBe(2);
+    expect(again).toBe(a);
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ title: 'Page A', site: 'example.com', pageAge: 'June 1, 2026', agentIds: ['a1', 'a2'] });
+    expect(list[1].snippet).toBe('Snippet B');
+    expect(reg.add({ url: 'javascript:alert(1)', title: 'x' })).toBeUndefined();
+  });
+
+  it('continues numbering after an existing list (resumed jobs)', () => {
+    const list: Source[] = [{ n: 7, url: 'https://x.example/1', title: 'X', site: 'x.example' }];
+    const reg = new SourceRegistry(list);
+    expect(reg.add({ url: 'https://x.example/2', title: 'Y' })?.n).toBe(8);
+    expect(reg.add({ url: 'https://x.example/1/', title: 'X again' })?.n).toBe(7);
+  });
+});
+
+describe('extractFindings', () => {
+  it('turns cited text blocks into [n] markers that point at the registry', () => {
+    const reg = new SourceRegistry([]);
+    const res = result([
+      searchUse('battery prices'),
+      searchResults({ url: 'https://data.example/prices', title: 'Prices 2026' }, { url: 'https://news.example/story', title: 'Story' }),
+      text('## Findings report\n\n### Key findings\n- '),
+      text('Pack prices fell 20% in 2025.', [cite('https://data.example/prices', 'Prices 2026')]),
+      text('\n- '),
+      text('Demand rose [5] sharply', [cite('https://news.example/story', 'Story'), cite('https://data.example/prices', 'Prices 2026')]),
+      text('\n### Open questions\n- How fast will recycling scale?'),
+    ]);
+    const findings = extractFindings(res, reg, 'a1');
+    expect(findings.text.startsWith('### Key findings')).toBe(true);
+    expect(findings.text).toContain('- Pack prices fell 20% in 2025 [1].');
+    expect(findings.text).toContain('- Demand rose sharply [1, 2]');
+    expect(findings.text).not.toContain('[5]');
+    expect(findings.urls.sort()).toEqual(['https://data.example/prices', 'https://news.example/story']);
+    expect(reg.list.map((s) => s.n)).toEqual([1, 2]);
+  });
+
+  it('maps citations of fetched pages (char_location) back to their URL', () => {
+    const reg = new SourceRegistry([]);
+    const res = result([
+      { type: 'server_tool_use', id: 'f1', name: 'web_fetch', input: { url: 'https://report.example/full' } },
+      {
+        type: 'web_fetch_tool_result',
+        tool_use_id: 'f1',
+        content: { type: 'web_fetch_result', url: 'https://report.example/full', content: { type: 'document', title: 'Full report' } },
+      },
+      text(LONG),
+      text('Output doubled.', [{ type: 'char_location', document_title: 'Full report', document_index: 0, cited_text: 'doubled' }]),
+    ]);
+    const findings = extractFindings(res, reg, 'a1');
+    expect(findings.text).toContain('Output doubled [1].');
+    expect(reg.list[0]).toMatchObject({ url: 'https://report.example/full', title: 'Full report' });
+  });
+
+  it('keeps only the text after the last tool call when there is no report heading', () => {
+    const reg = new SourceRegistry([]);
+    const res = result([text('Let me search first.'), searchUse('q'), searchResults({ url: 'https://a.example', title: 'A' }), text(LONG)]);
+    expect(extractFindings(res, reg, 'a1').text).toBe(LONG.trim());
+  });
+
+  it('registers search results and citations listed on the result itself', () => {
+    const reg = new SourceRegistry([]);
+    const res = result([text(LONG)], {
+      searchResults: [{ url: 'https://one.example/page', title: 'One' }],
+      citations: [{ url: 'https://two.example/page', title: 'Two' }],
+    });
+    extractFindings(res, reg, 'a1');
+    expect(reg.list.map((s) => s.url)).toEqual(['https://one.example/page', 'https://two.example/page']);
+  });
+});
+
+describe('evidence and renumbering', () => {
+  const sources: Source[] = [1, 2, 3, 4, 5].map((n) => ({
+    n,
+    url: `https://s${n}.example`,
+    title: `S${n}`,
+    site: `s${n}.example`,
+    agentIds: n === 5 ? ['a1', 'a2'] : ['a1'],
+  }));
+
+  it('evidenceNumbers lists the known numbers the findings cite', () => {
+    const agents: AgentState[] = [
+      { id: 'a1', status: 'done', searches: [], sourceUrls: [], findings: 'X [3]. Y [1, 99].' },
+      { id: 'a2', status: 'error', searches: [], sourceUrls: [] },
+    ];
+    expect([...evidenceNumbers(agents, sources)].sort()).toEqual([1, 3]);
+  });
+
+  it('makes the first citation [1], cited sources first, then a capped list of others', () => {
+    const fence = '```';
+    const content = ['First [4]. Then [2, 4].', '', `${fence}stats`, '{"items":[{"label":"A","value":"1","note":"[3]"}]}', fence, ''].join('\n');
+    const out = renumberForDocument(content, sources, { evidence: new Set([1]), maxUncited: 1 });
+    expect(out.content).toContain('First [1]. Then [1, 2].');
+    expect(out.content).toContain('"note":"[3]"');
+    expect(out.sources.map((s) => [s.url, s.n, s.cited])).toEqual([
+      ['https://s4.example', 1, true],
+      ['https://s2.example', 2, true],
+      ['https://s3.example', 3, true],
+      ['https://s1.example', 4, false],
+    ]);
+  });
+
+  it('ranks uncited sources by evidence, then by how many agents found them', () => {
+    const out = renumberForDocument('No citations here.', sources, { evidence: new Set([2]), maxUncited: 3 });
+    expect(out.sources.map((s) => s.url)).toEqual(['https://s2.example', 'https://s5.example', 'https://s1.example']);
+    expect(out.sources.every((s) => s.cited === false)).toBe(true);
+  });
+});

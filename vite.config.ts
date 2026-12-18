@@ -60,9 +60,14 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['icons/*.png', 'icons/*.svg', 'favicon.svg'],
+      // public/ is copied into the build, so workbox.globPatterns already covers the icons
+      // (listing them again would precache each one twice).
+      includeAssets: [],
+      includeManifestIcons: false,
       manifest: {
-        id: './',
+        // Resolved against the origin: a stable identity even when hosted in a sub-folder
+        // (e.g. GitHub Pages), and distinct from other apps on the same origin.
+        id: 'ultimate-rnd',
         name: 'Ultimate R&D',
         short_name: 'Ultimate R&D',
         description:
@@ -72,7 +77,6 @@ export default defineConfig({
         start_url: './',
         scope: './',
         display: 'standalone',
-        display_override: ['window-controls-overlay', 'standalone'],
         orientation: 'any',
         theme_color: '#0a0b0e',
         background_color: '#0a0b0e',
@@ -83,15 +87,71 @@ export default defineConfig({
           { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
         shortcuts: [
-          { name: 'New research', short_name: 'Research', url: './#/new', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
-          { name: 'Library', short_name: 'Library', url: './#/library', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
+          {
+            name: 'New research',
+            short_name: 'Research',
+            description: 'Start a research run',
+            url: './#/new',
+            icons: [
+              { src: 'icons/shortcut-new-96.png', sizes: '96x96', type: 'image/png' },
+              { src: 'icons/shortcut-new-192.png', sizes: '192x192', type: 'image/png' },
+            ],
+          },
+          {
+            name: 'Library',
+            short_name: 'Library',
+            description: 'Your folders and documents',
+            url: './#/library',
+            icons: [
+              { src: 'icons/shortcut-library-96.png', sizes: '96x96', type: 'image/png' },
+              { src: 'icons/shortcut-library-192.png', sizes: '192x192', type: 'image/png' },
+            ],
+          },
+          {
+            name: 'Search',
+            short_name: 'Search',
+            description: 'Search everything you have researched',
+            url: './#/search',
+            icons: [
+              { src: 'icons/shortcut-search-96.png', sizes: '96x96', type: 'image/png' },
+              { src: 'icons/shortcut-search-192.png', sizes: '192x192', type: 'image/png' },
+            ],
+          },
         ],
+        // Share a page or text to the installed app (Android, desktop Chrome/Edge) to research it.
+        // PwaHost reads ?title=&text=&url= on start-up and opens the composer.
+        share_target: {
+          action: './',
+          method: 'GET',
+          params: { title: 'title', text: 'text', url: 'url' },
+        },
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+        // The web manifest is added by the plugin itself.
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: [
+          // Precache the Latin font subsets only; other scripts' subsets are cached the first time they're used.
+          '**/*-{cyrillic,greek,vietnamese}-*.woff2',
+          // iOS reads launch images when the app is added to the Home Screen, not from this cache.
+          'splash/**',
+          // Loaded by the service worker itself (importScripts below).
+          'sw-notifications.js',
+        ],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        // Notification clicks focus the app and open the notification's page.
+        importScripts: ['sw-notifications.js'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ request, sameOrigin }) => sameOrigin && request.destination === 'font',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'urnd-fonts',
+              expiration: { maxEntries: 80, maxAgeSeconds: 365 * 24 * 60 * 60 },
+            },
+          },
+        ],
       },
       devOptions: { enabled: false },
     }),

@@ -84,7 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
     webFetch: true,
     searchesPerAgent: 6,
     factCheck: false,
-    templateId: 'deep-dive',
+    templateId: 'auto',
     autoFile: true,
   },
   maxParallel: 4,

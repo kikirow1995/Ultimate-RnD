@@ -52,8 +52,8 @@
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --animate-fade-up: fade-up 0.45s var(--ease-out-expo) both;
-  --animate-fade-in: fade-in 0.3s ease both;
+  --animate-fade-up: fade-up 0.45s var(--ease-out-expo) backwards;
+  --animate-fade-in: fade-in 0.3s ease backwards;
   --animate-shimmer: shimmer 1.6s linear infinite;
   --animate-breathe: breathe 2.4s ease-in-out infinite;
   --animate-spin-slow: spin 9s linear infinite;

@@ -140,22 +140,24 @@ export function Sidebar() {
             ) : null
           }
         />
-        <NavItem href={paths.favorites} icon={Star} label="Favorites" navKey="favorites" collapsed={collapsed} />
+        <NavItem href={paths.favorites} icon={Star} label="Favourites" navKey="favorites" collapsed={collapsed} />
         <NavItem href={paths.trash} icon={Trash2} label="Trash" navKey="trash" collapsed={collapsed} />
       </nav>
 
-      <div className={cn('mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3', collapsed ? 'px-2' : 'px-3')}>
+      <div className="mt-4 flex min-h-0 flex-1 flex-col">
         {!collapsed && (
-          <div className="mb-1 flex h-7 items-center justify-between pl-2.5">
+          <div className="mb-1 flex h-7 shrink-0 items-center justify-between pr-3 pl-[22px]">
             <span className="text-[11px] font-semibold tracking-[0.08em] text-fg-faint uppercase">Folders</span>
             <IconButton icon={FolderPlus} label="New folder" size="xs" onClick={newTopLevelFolder} />
           </div>
         )}
-        <ErrorBoundary inline>
-          <Suspense fallback={null}>
-            <SidebarFolderTree collapsed={collapsed} />
-          </Suspense>
-        </ErrorBoundary>
+        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3', collapsed ? 'px-2' : 'px-3')}>
+          <ErrorBoundary inline>
+            <Suspense fallback={null}>
+              <SidebarFolderTree collapsed={collapsed} />
+            </Suspense>
+          </ErrorBoundary>
+        </div>
       </div>
 
       <ErrorBoundary inline>

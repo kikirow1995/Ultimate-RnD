@@ -79,6 +79,36 @@ final report and implement a fallback without it.
 - User-facing text: short, plain English, sentence case, friendly, no jargon. Errors say what
   happened and what to do next.
 
+### Conventions learned during the build (read these)
+
+- **British English** in all user-facing text, to match the user: organise, favourites,
+  colour, customise, summarise, analyse. Code identifiers stay as they are (`FavoritesPage`,
+  `paths.favorites`, `organize.ts`).
+- **`cn()` is `clsx` without tailwind-merge.** A `className` passed to a UI component does
+  not override the component's own conflicting utility (e.g. `hidden` vs Button's
+  `inline-flex`, `h-5` vs Badge's `h-6`): the winner is decided by stylesheet order, not
+  class order. Use a wrapper element (`<span className="hidden sm:contents">`), a prop, or
+  Tailwind's trailing `!` modifier.
+- **Reuse finished modules instead of re-implementing them:**
+  - `src/features/library/ops.ts`: `moveItems`, `trashItems({confirm})`, `setFavorite`,
+    `renameDoc`, `duplicate`, `exportDocAs(docId, 'md'|'html'|'json')`, `canShare`,
+    `shareDoc`, `newResearchIn`, `goDeeper`, `addSample`, `undoOrganisation`, `renameTag`,
+    `removeTag`. Each shows its own toast (with Undo where it makes sense) and
+    never throws.
+  - `src/features/library/sheets.ts`: also `openExport(docId)`; `openOrganizer` accepts
+    optional `docIds`, `folderIds`, `selectionLabel`. `<LibraryHost/>` is mounted app-wide.
+  - `src/features/library/actions.tsx`: `docMenuItems(doc, ctx)` / `folderMenuItems` with
+    exported `DocMenuContext` (`onOpen`, `hideOpen`, `onTrashed`) and `FolderMenuContext`.
+  - `DocCard` is memoised; optional `menuItems`, `hoverSelect`, `dragPayload`, `enterDelay`.
+  - `src/features/research/actions.ts`: `launchResearch(request)` → `{ ok, jobId }` or
+    `{ ok: false, reason: 'no-key' | 'error' }` (call it straight from the click handler: it
+    asks for notification permission first), `resumeJobs`, `retryJob`, `cancelJob`,
+    `deleteJobs`, `markJobSeen`.
+  - `JobCard` has an optional `actions?: ReactNode`; `pickers.tsx` also exports `ModelGlyph`.
+- The route wrapper and `animate-fade-*` utilities use `animation-fill-mode: backwards`, so
+  `glass` / `backdrop-blur` bars inside pages blur correctly once the entrance ends. Don't
+  add `both`/`forwards` fills to ancestors of fixed or blurred elements.
+
 ## Checking your work
 
 ```bash

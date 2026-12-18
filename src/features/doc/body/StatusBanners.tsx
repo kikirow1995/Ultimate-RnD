@@ -1,0 +1,90 @@
+import type { ReactNode } from 'react';
+import { Link } from 'wouter';
+import { ArrowRight, CircleAlert, PauseCircle, Telescope } from 'lucide-react';
+import { Spinner } from '@/components/ui';
+import { paths } from '@/app/paths';
+import { ACTIVE_JOB_STATUSES, useActiveJobs, useJob } from '@/db/hooks';
+import { cn, truncate } from '@/lib/utils';
+import type { Doc, Job } from '@/types';
+
+type Tone = 'accent' | 'danger' | 'warning';
+
+const TONES: Record<Tone, string> = {
+  accent: 'border-accent/25 bg-accent-soft/60',
+  danger: 'border-danger/25 bg-danger-soft',
+  warning: 'border-warning/25 bg-warning-soft',
+};
+
+const ICON_TONES: Record<Tone, string> = { accent: 'text-accent-ink', danger: 'text-danger', warning: 'text-warning' };
+
+function Banner({ tone, icon, title, children, href, cta }: { tone: Tone; icon: ReactNode; title: string; children?: ReactNode; href?: string; cta?: string }) {
+  return (
+    <div role="status" className={cn('flex items-start gap-3 rounded-[18px] border px-4 py-3.5 animate-fade-up', TONES[tone])}>
+      <span className={cn('mt-0.5 grid size-5 shrink-0 place-items-center', ICON_TONES[tone])}>{icon}</span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[14.5px] font-semibold text-fg">{title}</p>
+        {children && <p className="mt-0.5 text-[13.5px] leading-snug text-fg-muted">{children}</p>}
+      </div>
+      {href && cta && (
+        <Link
+          href={href}
+          className="-my-1 inline-flex h-9 shrink-0 items-center gap-1 self-center rounded-full bg-surface px-3.5 text-[13px] font-semibold text-fg shadow-card ring-1 ring-line hover:bg-surface-2"
+        >
+          {cta}
+          <ArrowRight size={14} aria-hidden />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+const PHASE: Partial<Record<Job['status'], string>> = {
+  queued: 'Waiting to start',
+  planning: 'Planning the research',
+  researching: 'Agents are researching',
+  writing: 'Writing it up',
+  reviewing: 'Checking the facts',
+  finalizing: 'Finishing off',
+};
+
+/** Live state around the document: still being written, failed, or a "Go deeper" run in progress. */
+export function StatusBanners({ doc }: { doc: Doc }) {
+  const ownJob = useJob(doc.status !== 'ready' ? doc.meta?.jobId : undefined);
+  const active = useActiveJobs();
+  const followUps = (active ?? []).filter((j) => j.kind === 'deepen' && j.request.append?.docId === doc.id);
+  const banners: ReactNode[] = [];
+
+  if (doc.status === 'generating') {
+    const jobId = doc.meta?.jobId;
+    banners.push(
+      <Banner key="gen" tone="accent" icon={<Spinner size={17} />} title="This document is still being written" href={jobId ? paths.job(jobId) : undefined} cta="Watch live">
+        {ownJob?.status && PHASE[ownJob.status] ? `${PHASE[ownJob.status]}. ` : ''}It updates here as soon as it is ready.
+      </Banner>,
+    );
+  } else if (doc.status === 'error') {
+    const jobId = doc.meta?.jobId;
+    banners.push(
+      <Banner key="err" tone="danger" icon={<CircleAlert size={18} />} title="The research stopped before it finished" href={jobId ? paths.job(jobId) : undefined} cta="Open the run">
+        {ownJob?.error ? truncate(ownJob.error, 200) : jobId ? 'What was written so far is below. Open the run to resume or retry it.' : 'What was written so far is below.'}
+      </Banner>,
+    );
+  }
+
+  for (const job of followUps) {
+    const running = ACTIVE_JOB_STATUSES.includes(job.status);
+    banners.push(
+      running ? (
+        <Banner key={job.id} tone="accent" icon={<Telescope size={18} />} title={`Going deeper: ${job.request.topic}`} href={paths.job(job.id)} cta="Watch">
+          {PHASE[job.status] ?? 'Working'}. New sections will appear at the end.
+        </Banner>
+      ) : (
+        <Banner key={job.id} tone="warning" icon={<PauseCircle size={18} />} title={`Follow-up paused: ${job.request.topic}`} href={paths.job(job.id)} cta="Open">
+          The app was closed while it ran. Open it to resume.
+        </Banner>
+      ),
+    );
+  }
+
+  if (!banners.length) return null;
+  return <div className="doc-print-hide urnd-measure mt-7 flex flex-col gap-2.5">{banners}</div>;
+}

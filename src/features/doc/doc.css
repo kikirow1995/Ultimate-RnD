@@ -1,0 +1,160 @@
+/* Document page: highlight for jump targets, the drawer push, and the print layout. */
+
+.doc-flash {
+  animation: doc-flash 1.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes doc-flash {
+  0%,
+  30% {
+    background-color: color-mix(in oklab, var(--accent) 16%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 22%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+
+/* The side panel pushes the page over on wide screens (no transition: re-flowing a long document every frame stutters). */
+@media (min-width: 1024px) {
+  .doc-shift {
+    padding-right: var(--doc-push, 0px);
+  }
+}
+
+/* Typing caret at the end of a streaming answer (after its last paragraph or list item). */
+.doc-caret .urnd-chunk:last-child > :last-child:not(ul, ol, table, pre)::after,
+.doc-caret .urnd-chunk:last-child > :is(ul, ol) > li:last-child::after {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.85;
+  animation: doc-caret 1s steps(2, start) infinite;
+}
+@keyframes doc-caret {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* Three pulsing dots ("thinking"). */
+.doc-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.doc-dots > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: currentColor;
+  animation: doc-dot 1.2s ease-in-out infinite;
+}
+.doc-dots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.doc-dots > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes doc-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+/* ───────── Print / Save as PDF: just the document, on white paper ───────── */
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-elev: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f4f3ef;
+    --surface-3: #e8e6e0;
+    --line: rgba(24, 20, 12, 0.12);
+    --line-strong: rgba(24, 20, 12, 0.2);
+    --fg: #111214;
+    --fg-muted: #3d4149;
+    --fg-subtle: #5d626c;
+    --fg-faint: #8b8f97;
+    --chart-surface: #ffffff;
+    --chart-ink: #191919;
+    --chart-ink-2: #555555;
+    --chart-grid: #e6e6e6;
+    --chart-axis: #bdbdbd;
+    --shadow-card-v: none;
+    --sidebar-w: 0px;
+  }
+  html,
+  body {
+    background: #fff !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  /* Paper gets the document only: no app sidebar, tab bar, sheets or toasts. */
+  body:has(.doc-article) > :not(#root),
+  body:has(.doc-article) #root > :not(main),
+  .doc-chrome,
+  .doc-print-hide {
+    display: none !important;
+  }
+  main#main {
+    padding: 0 !important;
+  }
+  .doc-shift {
+    padding: 0 !important;
+  }
+  .doc-cover-wrap {
+    padding: 0 !important;
+  }
+  .doc-cover {
+    height: 120px !important;
+    border-radius: 14px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .doc-grid {
+    display: block !important;
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .doc-article {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .doc-glance,
+  .doc-source-row {
+    break-inside: avoid;
+  }
+  .doc-glance {
+    box-shadow: none !important;
+  }
+  .doc-source-url {
+    display: block !important;
+  }
+  .doc-source-extra {
+    display: flex !important;
+  }
+  .doc-source-extra-group {
+    display: block !important;
+  }
+  .doc-glance-body {
+    height: auto !important;
+    opacity: 1 !important;
+  }
+}

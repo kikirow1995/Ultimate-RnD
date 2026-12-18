@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -22,6 +22,8 @@ export function ProgressRing({
   children?: ReactNode;
   indeterminate?: boolean;
 }) {
+  // A unique id per ring: a shared id breaks every ring once the first one is inside a hidden subtree.
+  const gradientId = `ring-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(1, value));
@@ -29,7 +31,7 @@ export function ProgressRing({
     <div className={cn('relative inline-grid place-items-center', className)} style={{ width: size, height: size }}>
       <svg width={size} height={size} className={cn('-rotate-90', indeterminate && 'animate-spin')} aria-hidden>
         <defs>
-          <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="var(--accent)" />
             <stop offset="100%" stopColor="var(--accent-2)" />
           </linearGradient>
@@ -40,7 +42,7 @@ export function ProgressRing({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="url(#ring-grad)"
+          stroke={`url(#${gradientId})`}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}

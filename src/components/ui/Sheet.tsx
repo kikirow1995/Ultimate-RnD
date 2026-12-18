@@ -34,6 +34,10 @@ export interface SheetProps {
   dismissible?: boolean;
   /** On phones, take (almost) the full height. */
   tall?: boolean;
+  /** Accessible name when there is no `title` (e.g. `bare` sheets with their own header). */
+  ariaLabel?: string;
+  /** Id of an element inside the sheet that names it (alternative to `ariaLabel`). */
+  ariaLabelledBy?: string;
 }
 
 /**
@@ -52,6 +56,8 @@ export function Sheet({
   bodyClassName,
   dismissible = true,
   tall,
+  ariaLabel,
+  ariaLabelledBy,
 }: SheetProps) {
   const isDesktop = useMediaQuery('(min-width: 640px)');
   const titleId = useId();
@@ -120,7 +126,8 @@ export function Sheet({
             ref={panelRef}
             role="dialog"
             aria-modal="true"
-            aria-labelledby={title ? titleId : undefined}
+            aria-labelledby={title ? titleId : ariaLabelledBy}
+            aria-label={title || ariaLabelledBy ? undefined : ariaLabel}
             tabIndex={-1}
             className={cn(
               'relative flex w-full flex-col overflow-hidden border border-line bg-surface shadow-pop outline-none',

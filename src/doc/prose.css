@@ -1,0 +1,464 @@
+/*
+ * Reading typography for Research Markdown documents (DocRenderer) and short inline
+ * Markdown (InlineMarkdown). Prose rules only target elements produced from Markdown
+ * (class `md`), so they never leak into the interactive blocks rendered inside.
+ * Everything sits in the `components` layer: Tailwind utilities passed in from outside win.
+ */
+@import '@fontsource-variable/newsreader/wght-italic.css';
+@import './markdown/parts.css';
+@import './markdown/cite.css';
+@import './markdown/blocks.css';
+@import './markdown/notes.css';
+@import './markdown/frame.css';
+
+@layer components {
+  .urnd-prose {
+    --prose-sans: var(--font-sans, 'Inter Variable', ui-sans-serif, system-ui, sans-serif);
+    --prose-serif: var(--font-display, 'Newsreader Variable', ui-serif, Georgia, serif);
+    --prose-mono: var(--font-mono, 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace);
+    --prose-size: var(--reading-size, 17.5px);
+    /* ~68 characters of the reading font per line */
+    --measure: calc(var(--prose-size) * 34);
+    --wide: calc(var(--measure) + 200px);
+    --prose-ink: color-mix(in oklab, var(--fg) 90%, var(--bg));
+
+    font-family: var(--reading-font, var(--prose-serif));
+    font-size: var(--prose-size);
+    line-height: 1.72;
+    color: var(--prose-ink);
+    font-optical-sizing: auto;
+    font-kerning: normal;
+    text-rendering: optimizeLegibility;
+    overflow-wrap: break-word;
+    hanging-punctuation: first allow-end;
+  }
+
+  /* ───────── Layout: text sits on a comfortable measure, wide things break out ───────── */
+  /* Pages can align their own header with the text column: class="urnd-measure". */
+  .urnd-measure {
+    max-width: min(100%, calc(var(--reading-size, 17.5px) * 34));
+    margin-inline: auto;
+  }
+  .urnd-chunk {
+    display: contents;
+  }
+  .urnd-prose .urnd-chunk > * {
+    margin-inline: auto;
+    max-width: min(100%, var(--measure));
+  }
+  .urnd-prose .urnd-chunk > :is(.urnd-block, .urnd-scroll, .md-code) {
+    max-width: min(100%, var(--wide));
+  }
+  .urnd-prose > .urnd-chunk:first-child > :first-child {
+    margin-top: 0;
+  }
+  .urnd-prose > :last-child > :last-child,
+  .urnd-prose > :last-child:not(.urnd-chunk) {
+    margin-bottom: 0;
+  }
+
+  /* ───────── Text ───────── */
+  .urnd-prose p.md {
+    margin-block: 0 1.05em;
+  }
+  .urnd-prose :is(strong, b).md {
+    font-weight: 640;
+    color: var(--fg);
+  }
+  .urnd-prose em.md {
+    font-style: italic;
+  }
+  .urnd-prose del.md {
+    color: var(--fg-subtle);
+    text-decoration-thickness: 1px;
+  }
+  .urnd-prose a.md,
+  .urnd-imd a,
+  .urnd-imd-inline a:not(.src-open, .src-row, .md-img-chip) {
+    color: var(--accent-ink);
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in oklab, var(--accent-ink) 38%, transparent);
+    text-underline-offset: 0.2em;
+    transition: text-decoration-color 0.15s ease, color 0.15s ease;
+    border-radius: 3px;
+  }
+  .urnd-prose a.md:hover,
+  .urnd-imd a:hover,
+  .urnd-imd-inline a:not(.src-open, .src-row, .md-img-chip):hover {
+    text-decoration-color: currentColor;
+  }
+  .md-ext {
+    white-space: nowrap;
+  }
+  .md-ext svg {
+    display: inline-block;
+    width: 0.7em;
+    height: 0.7em;
+    margin-left: 0.1em;
+    vertical-align: 0.02em;
+    stroke-width: 2.4;
+    opacity: 0.7;
+  }
+  .md-link-dead {
+    color: inherit;
+    text-decoration: underline dotted color-mix(in oklab, var(--fg) 30%, transparent);
+    text-underline-offset: 0.2em;
+  }
+
+  /* ───────── Headings ───────── */
+  .urnd-prose :is(h1, h2, h3, h4, h5, h6).md {
+    color: var(--fg);
+    scroll-margin-top: 16px;
+    text-wrap: balance;
+    position: relative;
+  }
+  .urnd-prose h1.md {
+    font-family: var(--prose-serif);
+    font-size: 2.05em;
+    font-weight: 500;
+    line-height: 1.12;
+    letter-spacing: -0.018em;
+    margin-block: 1.3em 0.5em;
+  }
+  .urnd-prose h2.md {
+    font-family: var(--prose-serif);
+    font-size: 1.6em;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.014em;
+    margin-block: 2.05em 0.55em;
+  }
+  .urnd-prose h3.md {
+    font-family: var(--prose-serif);
+    font-size: 1.24em;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.008em;
+    margin-block: 1.75em 0.45em;
+  }
+  .urnd-prose h4.md {
+    font-family: var(--prose-sans);
+    font-size: 0.78em;
+    font-weight: 650;
+    line-height: 1.4;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+    margin-block: 2.1em 0.75em;
+  }
+  .urnd-prose :is(h5, h6).md {
+    font-family: var(--prose-sans);
+    font-size: 0.9em;
+    font-weight: 650;
+    line-height: 1.45;
+    margin-block: 1.6em 0.4em;
+  }
+  .urnd-prose :is(h1, h2, h3, h4, h5, h6).md + :is(h1, h2, h3, h4, h5, h6).md {
+    margin-top: 0.6em;
+  }
+  .urnd-prose :is(h1, h2, h3, h4, h5, h6).md code.md-icode {
+    font-size: 0.8em;
+  }
+
+  /* Copy-link button after each heading, revealed on hover or focus. */
+  .md-anchor {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    margin-left: 0.3em;
+    vertical-align: middle;
+    border-radius: 8px;
+    color: var(--fg-faint);
+    opacity: 0;
+    font-size: max(13px, 0.62em);
+    transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+  .md-anchor svg {
+    width: 1em;
+    height: 1em;
+  }
+  :is(h1, h2, h3, h4, h5, h6):hover > .md-anchor,
+  .md-anchor:focus-visible {
+    opacity: 1;
+  }
+  .md-anchor:hover {
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+  }
+  @media (hover: none) {
+    .md-anchor {
+      display: none;
+    }
+  }
+
+  /* ───────── Lists ───────── */
+  .urnd-prose :is(ul, ol).md {
+    margin-block: 0 1.05em;
+    padding-left: 1.45em;
+  }
+  .urnd-prose ul.md {
+    list-style: disc;
+  }
+  .urnd-prose ol.md {
+    list-style: decimal;
+  }
+  .urnd-prose li.md {
+    margin-block: 0.32em;
+    padding-left: 0.2em;
+  }
+  .urnd-prose li.md::marker {
+    color: var(--fg-faint);
+  }
+  .urnd-prose ol.md > li.md::marker {
+    color: var(--fg-subtle);
+    font-family: var(--prose-sans);
+    font-size: 0.86em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .urnd-prose li.md > :is(ul, ol).md {
+    margin-block: 0.32em 0.2em;
+  }
+  .urnd-prose li.md > p.md {
+    margin-bottom: 0.5em;
+  }
+  .urnd-prose li.md > p.md:last-child {
+    margin-bottom: 0;
+  }
+  .urnd-prose ul.md ul.md {
+    list-style-type: circle;
+  }
+
+  /* Task lists */
+  .urnd-prose ul.contains-task-list {
+    list-style: none;
+    padding-left: 0.2em;
+  }
+  .urnd-prose li.task-list-item {
+    position: relative;
+    padding-left: 1.85em;
+  }
+  .md-task {
+    appearance: none;
+    position: absolute;
+    left: 0.1em;
+    top: 0.36em;
+    width: 1.05em;
+    height: 1.05em;
+    margin: 0;
+    border-radius: 0.32em;
+    border: 1.5px solid var(--line-strong);
+    background: var(--surface);
+    cursor: default;
+  }
+  .md-task:checked {
+    border-color: transparent;
+    background:
+      center / 72% no-repeat
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><path d='M3.5 8.5l3 3 6-7'/></svg>"),
+      var(--success);
+  }
+  .urnd-prose li.task-list-item:has(> .md-task:checked),
+  .urnd-prose li.task-list-item:has(> p > .md-task:checked) {
+    color: var(--fg-muted);
+  }
+
+  /* ───────── Quotes, rules ───────── */
+  .urnd-prose blockquote.md {
+    margin-block: 1.4em;
+    padding: 0.15em 0 0.15em 1.15em;
+    border-left: 2px solid color-mix(in oklab, var(--fg) 20%, transparent);
+    color: var(--fg-muted);
+    font-style: italic;
+  }
+  .urnd-prose blockquote.md > :last-child {
+    margin-bottom: 0;
+  }
+  .urnd-prose hr.md {
+    border: 0;
+    height: auto;
+    margin-block: 2.3em;
+    text-align: center;
+    overflow: visible;
+  }
+  .urnd-prose hr.md::before {
+    content: '\2022\2002\2022\2002\2022';
+    color: var(--fg-faint);
+    font-size: 0.8em;
+    letter-spacing: 0.3em;
+  }
+
+  /* ───────── Inline code, superscripts, footnote references ───────── */
+  .md-icode,
+  .urnd-imd code,
+  .urnd-imd-inline code {
+    font-family: var(--prose-mono, var(--font-mono, ui-monospace, monospace));
+    font-size: 0.84em;
+    font-variant-ligatures: none;
+    padding: 0.1em 0.38em;
+    border-radius: 6px;
+    background: color-mix(in oklab, var(--fg) 7%, transparent);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+  .md-code .md-icode,
+  .md-code code {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+    font-size: inherit;
+    overflow-wrap: normal;
+  }
+  .urnd-prose sup.md:not(.cite),
+  .urnd-prose sub.md {
+    font-size: 0.7em;
+    line-height: 0;
+  }
+  .md-fnref {
+    display: inline-block;
+    min-width: 1.35em;
+    padding: 0 0.25em;
+    margin-left: 0.1em;
+    border-radius: 5px;
+    font-family: var(--prose-sans);
+    font-size: 0.95em;
+    font-weight: 650;
+    text-align: center;
+    color: var(--accent-ink);
+    text-decoration: none;
+  }
+  .md-fnref:hover {
+    background: var(--accent-soft);
+  }
+
+  /* ───────── Entrance & highlight ───────── */
+  .urnd-chunk[data-enter] > * {
+    animation: urnd-fade-up 0.55s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+    animation-delay: var(--enter-delay, 0ms);
+  }
+  [data-flash] {
+    animation: urnd-flash 1.6s ease-out;
+    border-radius: 8px;
+  }
+
+  /* ───────── Compact (chat bubbles, previews) ───────── */
+  .urnd-prose.is-compact {
+    --measure: 100%;
+    --wide: 100%;
+    font-family: var(--prose-sans);
+    font-size: 14.5px;
+    line-height: 1.62;
+  }
+  .urnd-prose.is-compact p.md,
+  .urnd-prose.is-compact :is(ul, ol).md {
+    margin-bottom: 0.75em;
+  }
+  .urnd-prose.is-compact h1.md {
+    font-size: 1.32em;
+    margin-block: 1em 0.4em;
+  }
+  .urnd-prose.is-compact h2.md {
+    font-size: 1.2em;
+    margin-block: 1.2em 0.4em;
+  }
+  .urnd-prose.is-compact h3.md {
+    font-size: 1.06em;
+    margin-block: 1em 0.3em;
+  }
+  .urnd-prose.is-compact h4.md {
+    margin-block: 1.1em 0.4em;
+  }
+  .urnd-prose.is-compact .urnd-block {
+    margin-block: 1em;
+  }
+  .urnd-prose.is-compact blockquote.md {
+    margin-block: 0.9em;
+  }
+
+  /* ───────── InlineMarkdown (inside blocks and small UI) ───────── */
+  .urnd-imd > :first-child {
+    margin-top: 0;
+  }
+  .urnd-imd > :last-child {
+    margin-bottom: 0;
+  }
+  .urnd-imd p {
+    margin: 0 0 0.65em;
+  }
+  .urnd-imd :is(ul, ol) {
+    margin: 0 0 0.65em;
+    padding-left: 1.3em;
+  }
+  .urnd-imd ul {
+    list-style: disc;
+  }
+  .urnd-imd ol {
+    list-style: decimal;
+  }
+  .urnd-imd li {
+    margin-block: 0.2em;
+  }
+  .urnd-imd li::marker {
+    color: var(--fg-faint);
+  }
+  .urnd-imd :is(strong, b),
+  .urnd-imd-inline :is(strong, b) {
+    font-weight: 620;
+    color: var(--fg);
+  }
+  .urnd-imd blockquote {
+    margin: 0 0 0.65em;
+    padding-left: 0.9em;
+    border-left: 2px solid var(--line-strong);
+    color: var(--fg-muted);
+  }
+}
+
+@keyframes urnd-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes urnd-flash {
+  0%,
+  35% {
+    background-color: color-mix(in oklab, var(--accent) 16%, transparent);
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--accent) 16%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+/* Reduced motion: no entrance animation at all (the global rule keeps delays). */
+@media (prefers-reduced-motion: reduce) {
+  .urnd-chunk[data-enter] > * {
+    animation: none !important;
+  }
+}
+[data-reduce-motion='true'] .urnd-chunk[data-enter] > * {
+  animation: none !important;
+}
+
+@media print {
+  .urnd-prose .md-anchor,
+  .urnd-prose .md-code-copy {
+    display: none !important;
+  }
+  .urnd-prose :is(.urnd-block, .md-code, .urnd-scroll, .md-callout, figure) {
+    break-inside: avoid;
+  }
+  .urnd-prose :is(h1, h2, h3, h4).md {
+    break-after: avoid;
+  }
+}

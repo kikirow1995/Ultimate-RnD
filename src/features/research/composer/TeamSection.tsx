@@ -1,0 +1,193 @@
+import { useState, type Dispatch, type ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { BookOpenText, Brain, ChevronDown, Gauge, Globe, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react';
+import type { RoleModels } from '@/types';
+import { Slider, Stepper, Switch } from '@/components/ui';
+import { ROLE_INFO, WEB_SEARCH_PRICE } from '@/lib/models';
+import { useModelChoices } from '@/lib/modelsLive';
+import { cn, formatUsd } from '@/lib/utils';
+import { EffortPicker, ModelSelect } from '../pickers';
+import { MAX_AGENTS, MAX_SEARCHES, MIN_AGENTS, MIN_SEARCHES, type ComposerState } from '../lib/request';
+import { allSameModel, modelSummary } from '../lib/summary';
+import { PlainOrb } from '../ui/Orbs';
+import type { ComposerAction } from './useComposer';
+import { IconTile, SectionHeading } from './parts';
+
+const ROLES: (keyof RoleModels)[] = ['lead', 'research', 'writer', 'utility'];
+
+function Row({ icon, title, description, trailing, children }: { icon: LucideIcon; title: ReactNode; description?: ReactNode; trailing?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="px-4 py-4 sm:px-5">
+      <div className="flex items-center gap-3.5">
+        <IconTile icon={icon} />
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] font-semibold text-fg">{title}</div>
+          {description && <div className="mt-0.5 text-[13px] leading-snug text-fg-subtle">{description}</div>}
+        </div>
+        {trailing}
+      </div>
+      {children && <div className="mt-4">{children}</div>}
+    </div>
+  );
+}
+
+/** A breathing row of orbs, one per research agent. */
+function TeamOrbs({ count }: { count: number }) {
+  const reduce = useReducedMotion();
+  return (
+    <div className="flex min-h-[34px] flex-wrap items-center gap-1.5" aria-hidden>
+      <AnimatePresence initial={false}>
+        {Array.from({ length: count }, (_, i) => (
+          <motion.span
+            key={i}
+            layout
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0, opacity: 0, transition: { duration: 0.15 } }}
+            transition={{ type: 'spring', stiffness: 520, damping: 26 }}
+          >
+            <motion.span
+              className="block"
+              animate={reduce ? undefined : { y: [0, -2.5, 0] }}
+              transition={{ duration: 2.6 + (i % 4) * 0.35, repeat: Infinity, ease: 'easeInOut', delay: (i % 6) * 0.22 }}
+            >
+              <PlainOrb index={i} size={30} />
+            </motion.span>
+          </motion.span>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function ModelsRow({ models, dispatch }: { models: RoleModels; dispatch: Dispatch<ComposerAction> }) {
+  const choices = useModelChoices();
+  const [open, setOpen] = useState(false);
+  const [single, setSingle] = useState(() => allSameModel(models));
+  const nameOf = (id: string) => choices.find((c) => c.id === id)?.name ?? id;
+  const blocked = [...new Set(ROLES.map((r) => models[r]))].filter((id) => choices.find((c) => c.id === id)?.available === false);
+
+  return (
+    <div className="px-4 py-4 sm:px-5">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3.5 text-left">
+        <IconTile icon={Brain} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-fg">Models</span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-fg-subtle">{modelSummary(models, nameOf)}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-accent-ink">
+          {open ? 'Done' : 'Change'}
+          <ChevronDown size={16} className={cn('transition-transform duration-200', open && 'rotate-180')} aria-hidden />
+        </span>
+      </button>
+      {blocked.length > 0 && (
+        <p className="mt-3 flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-[12.5px] leading-snug text-warning">
+          <TriangleAlert size={15} className="mt-px shrink-0" aria-hidden />
+          Your key cannot use {blocked.map(nameOf).join(' or ')}. Pick another model so the run does not fail.
+        </p>
+      )}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-col gap-5 pt-5">
+              <Switch
+                checked={single}
+                onChange={(v) => {
+                  setSingle(v);
+                  if (v) dispatch({ type: 'model', role: 'all', value: models.research });
+                }}
+                label="Use one model for all roles"
+                description="Simplest. Turn off to pick a model for each job."
+              />
+              {single ? (
+                <ModelSelect value={models.research} onChange={(id) => dispatch({ type: 'model', role: 'all', value: id })} label="Model" />
+              ) : (
+                ROLES.map((r) => (
+                  <ModelSelect
+                    key={r}
+                    value={models[r]}
+                    onChange={(id) => dispatch({ type: 'model', role: r, value: id })}
+                    label={ROLE_INFO[r].label}
+                    help={ROLE_INFO[r].help}
+                  />
+                ))
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/** "Your research team": how many agents, which models, effort and tools. */
+export function TeamSection({ state, dispatch }: { state: ComposerState; dispatch: Dispatch<ComposerAction> }) {
+  const totalSearches = state.agents * state.searchesPerAgent;
+  return (
+    <section className="animate-fade-up" style={{ animationDelay: '150ms' }}>
+      <SectionHeading title="Your research team" hint="Who does the work, and how hard they think." />
+      <div className="card divide-y divide-line">
+        <Row
+          icon={Users}
+          title="Research agents"
+          description={state.agents === 1 ? 'One agent researches on its own.' : `${state.agents} agents research different angles in parallel.`}
+          trailing={
+            <Stepper value={state.agents} onChange={(v) => dispatch({ type: 'agents', value: v })} min={MIN_AGENTS} max={MAX_AGENTS} label="Number of research agents" />
+          }
+        >
+          <TeamOrbs count={state.agents} />
+        </Row>
+        <ModelsRow models={state.models} dispatch={dispatch} />
+        <Row icon={Gauge} title="Effort" description="How long the agents think before they act.">
+          <EffortPicker value={state.effort} onChange={(e) => dispatch({ type: 'patch', patch: { effort: e } })} modelId={state.models.research} />
+        </Row>
+        <Row
+          icon={Globe}
+          title="Search the web"
+          description="Agents look up current sources and cite them."
+          trailing={<Switch checked={state.webSearch} onChange={(v) => dispatch({ type: 'patch', patch: { webSearch: v } })} />}
+        >
+          {state.webSearch ? (
+            <div>
+              <div className="flex items-center justify-between text-[13px]">
+                <span id="searches-label" className="font-medium text-fg-muted">
+                  Searches per agent
+                </span>
+                <span className="text-[15px] font-semibold text-fg tabular">{state.searchesPerAgent}</span>
+              </div>
+              <Slider
+                value={state.searchesPerAgent}
+                onChange={(v) => dispatch({ type: 'searches', value: v })}
+                min={MIN_SEARCHES}
+                max={MAX_SEARCHES}
+                ariaLabel="Searches per agent"
+                className="mt-3"
+              />
+              <p className="mt-2.5 text-[12.5px] text-fg-subtle tabular">
+                Up to {totalSearches} searches in all · {formatUsd(totalSearches * WEB_SEARCH_PRICE)} in search fees at most
+              </p>
+            </div>
+          ) : undefined}
+        </Row>
+        <Row
+          icon={BookOpenText}
+          title="Read full pages"
+          description="Agents open the most useful pages and read them in full. Slower, more thorough."
+          trailing={<Switch checked={state.webFetch} onChange={(v) => dispatch({ type: 'patch', patch: { webFetch: v } })} />}
+        />
+        <Row
+          icon={ShieldCheck}
+          title="Fact-check"
+          description="A reviewer checks every claim against the findings before filing."
+          trailing={<Switch checked={state.factCheck} onChange={(v) => dispatch({ type: 'factCheck', value: v })} />}
+        />
+      </div>
+    </section>
+  );
+}
