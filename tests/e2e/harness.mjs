@@ -133,6 +133,10 @@ export async function openApp(browser, baseUrl, opts = {}) {
   );
   // Nothing may leave the device except (mocked) Claude requests.
   await context.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (route) => route.abort('blockedbyclient'));
+  // On the dev server, answer Vite's HMR socket ourselves (open and silent), so an edit made
+  // elsewhere in the checkout never reloads a page in the middle of a check. hmr: true opts out.
+  if (!opts.hmr)
+    await context.routeWebSocket((u) => /^wss?:$/.test(u.protocol) && u.searchParams.has('token'), () => {});
   const page = await context.newPage();
   const api = await routeAnthropic(page, opts.handler ?? researchScenario(opts.scenario));
 
