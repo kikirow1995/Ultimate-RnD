@@ -114,7 +114,16 @@ export function PlanCard({ job, live, showThinking }: { job: Job; live: boolean;
 
 /* ───────────── Live draft ───────────── */
 
-/** The document as the writer streams it, following along unless the reader scrolls up. */
+function draftHeading(job: Job, active: boolean): string {
+  if (active) return job.kind === 'deepen' ? 'Writing the new sections' : 'Writing the document';
+  if (job.status === 'reviewing') return job.request.factCheck ? 'Fact-checking the draft' : 'Checking the draft';
+  return 'Draft';
+}
+
+/**
+ * The document as the writer streams it, following along unless the reader scrolls up.
+ * `active` while the writer is streaming.
+ */
 export function DraftPreview({ job, active, showThinking }: { job: Job; active: boolean; showThinking: boolean }) {
   const liveDraft = useRuntime((s) => s.jobs[job.id]?.draft ?? '');
   const leadThinking = useRuntime((s) => (active ? (s.jobs[job.id]?.leadThinking ?? '') : ''));
@@ -139,7 +148,7 @@ export function DraftPreview({ job, active, showThinking }: { job: Job; active: 
         <IconTile icon={PenLine} tone={active ? 'accent' : 'neutral'} />
         <div className="min-w-0 flex-1">
           <h2 id="draft-heading" className="text-[15px] font-semibold text-fg">
-            {active ? (job.kind === 'deepen' ? 'Writing the new sections' : 'Writing the document') : 'Draft'}
+            {draftHeading(job, active)}
           </h2>
           <p className="text-[12.5px] text-fg-subtle tabular">{raw ? `About ${approxWords(raw.length).toLocaleString()} words` : 'Starting…'}</p>
         </div>

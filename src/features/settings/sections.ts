@@ -56,7 +56,7 @@ export const SECTIONS: SectionMeta[] = [
   {
     id: 'about',
     label: 'About',
-    description: 'Privacy, keyboard shortcuts, version and credits.',
+    description: 'Version and updates, privacy, keyboard shortcuts and credits.',
     icon: Info,
     tint: 'var(--folder-slate)',
   },

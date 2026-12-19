@@ -4,8 +4,9 @@
  * word counts stay fresh).
  */
 import { db } from './db';
-import { ROOT_ID, type Doc, type DocVersion, type Folder, type ID, type Source } from '@/types';
+import { ROOT_ID, type Doc, type DocVersion, type Folder, type FolderColor, type ID, type Source } from '@/types';
 import { countWords, hashHue, readingMinutes, uid } from '@/lib/utils';
+import { FOLDER_PALETTE, pickFolderColor } from '@/features/library/logic/look';
 
 const MAX_VERSIONS_PER_DOC = 25;
 
@@ -30,7 +31,8 @@ export async function createFolder(input: {
     parentId,
     name: input.name.trim() || 'Untitled folder',
     emoji: input.emoji,
-    color: input.color,
+    // Folders made without a colour (seeded, imported, filed by the AI) still get a pleasant one.
+    color: input.color ?? (await freshFolderColor(parentId)),
     description: input.description,
     createdAt: now,
     updatedAt: now,
@@ -39,6 +41,12 @@ export async function createFolder(input: {
   };
   await db.folders.add(folder);
   return folder;
+}
+
+/** A colour none of the folder's siblings use yet (never the neutral slate). */
+async function freshFolderColor(parentId: ID): Promise<FolderColor> {
+  const siblings = await db.folders.where('parentId').equals(parentId).filter((f) => !f.deletedAt).toArray();
+  return pickFolderColor(siblings.map((f) => f.color), FOLDER_PALETTE);
 }
 
 export async function updateFolder(id: ID, patch: Partial<Omit<Folder, 'id' | 'parentId'>>): Promise<void> {
@@ -188,14 +196,53 @@ export async function restoreBatch(batch: string): Promise<void> {
   });
 }
 
+/**
+ * Bring back trashed folders that have no batch (older data). Like restoreBatch, a folder
+ * whose parent is gone (or still in the Trash) comes back at the top level instead of
+ * disappearing into a folder nobody can see.
+ */
+export async function restoreFolders(ids: ID[]): Promise<void> {
+  await db.transaction('rw', db.folders, async () => {
+    const all = await db.folders.toArray();
+    const restoring = new Set(ids);
+    const live = new Set(all.filter((f) => !f.deletedAt).map((f) => f.id));
+    for (const f of all.filter((x) => restoring.has(x.id))) {
+      const parentOk = f.parentId === ROOT_ID || live.has(f.parentId) || restoring.has(f.parentId);
+      await db.folders.update(f.id, { deletedAt: null, deletedBatch: null, parentId: parentOk ? f.parentId : ROOT_ID, updatedAt: Date.now() });
+    }
+  });
+}
+
 /** Permanently delete a trashed folder subtree and its documents. */
 export async function deleteFolderForever(id: ID): Promise<void> {
   await db.transaction('rw', [db.folders, db.docs, db.versions, db.chats], async () => {
     const all = await db.folders.toArray();
-    const ids = [id, ...descendantFolderIds(id, all)];
-    const docIds = (await db.docs.where('folderId').anyOf(ids).toArray()).map((d) => d.id);
-    await purgeDocs(docIds);
-    await db.folders.bulkDelete(ids);
+    const top = all.find((f) => f.id === id);
+    if (!top) return;
+    // Only what went to the Trash together with this folder goes for good. Subfolders and
+    // documents trashed on their own earlier (their own entries in the Trash) or still in use
+    // survive, moved to the top level, so they can still be restored or found.
+    const batch = top.deletedBatch ?? null;
+    const together = (x: { deletedAt?: number | null; deletedBatch?: string | null }) => !!x.deletedAt && (x.deletedBatch ?? null) === batch;
+    const children = new Map<ID, Folder[]>();
+    for (const f of all) children.set(f.parentId, [...(children.get(f.parentId) ?? []), f]);
+    const doomed = new Set<ID>([id]);
+    const rescued: ID[] = [];
+    for (const stack = [id]; stack.length; ) {
+      for (const child of children.get(stack.pop()!) ?? []) {
+        if (doomed.has(child.id)) continue;
+        if (together(child)) {
+          doomed.add(child.id);
+          stack.push(child.id);
+        } else rescued.push(child.id);
+      }
+    }
+    const docs = await db.docs.where('folderId').anyOf([...doomed]).toArray();
+    await purgeDocs(docs.filter(together).map((d) => d.id));
+    const keep = docs.filter((d) => !together(d)).map((d) => d.id);
+    if (keep.length) await db.docs.where('id').anyOf(keep).modify({ folderId: ROOT_ID });
+    for (const fid of rescued) await db.folders.update(fid, { parentId: ROOT_ID });
+    await db.folders.bulkDelete([...doomed]);
   });
 }
 

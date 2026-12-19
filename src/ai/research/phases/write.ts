@@ -34,8 +34,9 @@ export async function writePhase(ctx: JobContext): Promise<void> {
   job.draft = '';
   rt.setDraft(ctx.id, '');
   rt.resetLeadThinking(ctx.id);
-  ctx.detail('Writing the document');
-  ctx.log('info', `Writing the document with ${modelName(request.models.writer)}`);
+  const label = job.kind === 'deepen' ? 'Writing the new sections' : 'Writing the document';
+  ctx.detail(label);
+  ctx.log('info', `${label} with ${modelName(request.models.writer)}`);
   await ctx.save();
 
   const existing = job.kind === 'deepen' ? describeExisting(await requireAppendTarget(request.append?.docId)) : undefined;
@@ -49,11 +50,9 @@ export async function writePhase(ctx: JobContext): Promise<void> {
   });
 
   let draft = '';
-  let words = 0;
   let shownAt = 0;
   const restart = () => {
     draft = '';
-    words = 0;
     job.draft = '';
     rt.setDraft(ctx.id, '');
     rt.resetLeadThinking(ctx.id);
@@ -72,10 +71,10 @@ export async function writePhase(ctx: JobContext): Promise<void> {
       draft += delta;
       job.draft = draft;
       rt.appendDraft(ctx.id, delta);
-      words += delta.match(/\S+\s/g)?.length ?? 0;
       if (Date.now() - shownAt > 1000) {
         shownAt = Date.now();
-        ctx.detail(`Writing the document: about ${words.toLocaleString()} words so far`);
+        // Counted on the whole draft: words split across deltas were missed when counting deltas.
+        ctx.detail(`${label}: about ${countWords(draft).toLocaleString()} words so far`);
       }
       ctx.saveSoon(DRAFT_SAVE_MS);
     },

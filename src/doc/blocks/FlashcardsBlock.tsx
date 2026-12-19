@@ -1,4 +1,4 @@
-import { useReducer, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useReducer, useRef, type KeyboardEvent } from 'react';
 import { Check, ChevronLeft, ChevronRight, PartyPopper, RefreshCw, RotateCcw, RotateCw, Shuffle } from 'lucide-react';
 import { Button, IconButton, Kbd, ProgressRing } from '@/components/ui';
 import { useMediaQuery } from '@/lib/hooks';
@@ -44,6 +44,24 @@ function Deck({ cards, sources, onCitationClick }: DeckProps) {
   const flip = () => dispatch({ type: 'flip' });
   const mark = (m: Mark) => dispatch({ type: 'mark', mark: m });
 
+  // Moving, flipping and marking replace the focused card or button with a new one. Keep
+  // keyboard focus in the deck (on the card, or on the next thing to press) instead of
+  // letting it fall back to the page, where Space would scroll and arrows do nothing.
+  const root = useRef<HTMLDivElement>(null);
+  const refocus = useRef<'card' | 'action' | null>(null);
+  const keep = (where: 'card' | 'action') => {
+    if (root.current?.contains(document.activeElement)) refocus.current = where;
+  };
+  useLayoutEffect(() => {
+    const want = refocus.current;
+    refocus.current = null;
+    const el = root.current;
+    const active = document.activeElement;
+    // Still on something usable in the deck (a button that just became disabled doesn't count).
+    if (!want || !el || (active && active !== document.body && el.contains(active) && !active.matches(':disabled'))) return;
+    el.querySelector<HTMLElement>(want === 'card' ? '[aria-roledescription="flashcard"]' : '[data-deck-action]')?.focus({ preventScroll: true });
+  });
+
   const said = useAnnouncement(
     done
       ? `Deck finished. You knew ${known} of ${total}.`
@@ -59,6 +77,7 @@ function Deck({ cards, sources, onCitationClick }: DeckProps) {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       if (done) return;
       e.preventDefault();
+      keep('card');
       go(e.key === 'ArrowRight' ? 1 : -1);
     } else if ((e.key === ' ' || e.key === 'Enter') && !done && !target.closest('button, a')) {
       e.preventDefault();
@@ -67,7 +86,7 @@ function Deck({ cards, sources, onCitationClick }: DeckProps) {
   };
 
   return (
-    <div className="not-prose @container" onKeyDown={onKeyDown}>
+    <div ref={root} className="not-prose @container" onKeyDown={onKeyDown}>
       <div className="mx-auto flex max-w-[36rem] flex-col gap-3">
         <div className="flex min-h-9 items-center justify-between gap-2">
           <p className="text-[13px] text-fg-muted tabular" aria-hidden={done}>
@@ -97,7 +116,19 @@ function Deck({ cards, sources, onCitationClick }: DeckProps) {
         </div>
 
         {done ? (
-          <Summary known={known} again={again} total={total} onPractise={() => dispatch({ type: 'practise' })} onRestart={() => dispatch({ type: 'restart' })} />
+          <Summary
+            known={known}
+            again={again}
+            total={total}
+            onPractise={() => {
+              keep('action');
+              dispatch({ type: 'practise' });
+            }}
+            onRestart={() => {
+              keep('action');
+              dispatch({ type: 'restart' });
+            }}
+          />
         ) : (
           <>
             <Flashcard
@@ -116,17 +147,37 @@ function Deck({ cards, sources, onCitationClick }: DeckProps) {
               onCitationClick={onCitationClick}
             />
             <div className="flex items-center justify-between gap-2">
-              <IconButton icon={ChevronLeft} label="Previous card" variant="secondary" disabled={s.pos === 0} onClick={() => go(-1)} />
+              <IconButton
+                icon={ChevronLeft}
+                label="Previous card"
+                variant="secondary"
+                disabled={s.pos === 0}
+                onClick={() => {
+                  keep('card');
+                  go(-1);
+                }}
+              />
               <div className="flex min-w-0 flex-1 justify-center gap-2">
                 {s.flipped ? (
                   <>
-                    <button type="button" onClick={() => mark('again')} className={cn(pill, 'border border-line bg-surface-2 text-fg hover:bg-surface-3')}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        keep('action');
+                        mark('again');
+                      }}
+                      className={cn(pill, 'border border-line bg-surface-2 text-fg hover:bg-surface-3')}
+                    >
                       <RotateCcw size={17} aria-hidden />
                       Again
                     </button>
                     <button
                       type="button"
-                      onClick={() => mark('know')}
+                      data-deck-action
+                      onClick={() => {
+                        keep('action');
+                        mark('know');
+                      }}
                       className={cn(pill, 'border border-success/25 bg-success-soft text-success hover:border-success/50')}
                     >
                       <Check size={17} aria-hidden />
@@ -134,13 +185,30 @@ function Deck({ cards, sources, onCitationClick }: DeckProps) {
                     </button>
                   </>
                 ) : (
-                  <button type="button" onClick={flip} className={cn(pill, 'bg-accent-soft text-accent-ink hover:bg-accent/20 @min-[30rem]:px-6')}>
+                  <button
+                    type="button"
+                    data-deck-action
+                    onClick={() => {
+                      keep('action');
+                      flip();
+                    }}
+                    className={cn(pill, 'bg-accent-soft text-accent-ink hover:bg-accent/20 @min-[30rem]:px-6')}
+                  >
                     <RotateCw size={17} aria-hidden />
                     Show answer
                   </button>
                 )}
               </div>
-              <IconButton icon={ChevronRight} label="Next card" variant="secondary" disabled={s.pos >= n - 1} onClick={() => go(1)} />
+              <IconButton
+                icon={ChevronRight}
+                label="Next card"
+                variant="secondary"
+                disabled={s.pos >= n - 1}
+                onClick={() => {
+                  keep('card');
+                  go(1);
+                }}
+              />
             </div>
             <Progress order={s.order} pos={s.pos} marks={s.marks} />
             <p className="hidden items-center justify-center gap-1.5 text-[11.5px] text-fg-faint [@media(hover:hover)_and_(pointer:fine)]:flex">
@@ -201,11 +269,11 @@ function Summary({ known, again, total, onPractise, onRestart }: { known: number
       </div>
       <div className="flex flex-wrap justify-center gap-2">
         {again > 0 && (
-          <Button variant="primary" icon={RotateCcw} onClick={onPractise}>
+          <Button variant="primary" icon={RotateCcw} onClick={onPractise} data-deck-action>
             Practise {again} again
           </Button>
         )}
-        <Button variant="secondary" icon={RefreshCw} onClick={onRestart}>
+        <Button variant="secondary" icon={RefreshCw} onClick={onRestart} data-deck-action={again > 0 ? undefined : true}>
           Start over
         </Button>
       </div>

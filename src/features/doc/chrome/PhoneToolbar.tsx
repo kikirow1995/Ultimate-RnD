@@ -44,7 +44,8 @@ export function PhoneToolbar({ doc, hasToc }: { doc: Doc; hasToc: boolean }) {
       aria-label="Document actions"
       className={cn(
         'doc-chrome fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(10px,var(--safe-bottom))] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:hidden',
-        hidden && 'translate-y-[calc(100%+12px)]',
+        // Tucked away while reading, but back in view for anyone tabbing to it with a keyboard.
+        hidden && 'translate-y-[calc(100%+12px)] focus-within:translate-y-0',
       )}
     >
       <div className="mx-auto flex h-[62px] max-w-[520px] items-stretch gap-0.5 rounded-[22px] border border-line bg-bg-elev/90 p-1 shadow-pop backdrop-blur-xl backdrop-saturate-150">

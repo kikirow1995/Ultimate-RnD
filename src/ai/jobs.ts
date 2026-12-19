@@ -18,7 +18,7 @@ import { getApiKey } from '@/stores/apiKey';
 import { runtime } from '@/stores/runtime';
 import { DEPTH_PRESETS, getSettings, useSettings } from '@/stores/settings';
 import type { ID, Job, JobStatus, ResearchRequest } from '@/types';
-import { announceDone, announceError, announceResume } from './research/announce';
+import { announceDone, announceError, announceResume, dismissResumeToast } from './research/announce';
 import { appendLog, JobContext } from './research/context';
 import { isStop, PipelineError, toFriendly, type StopReason } from './research/errors';
 import { findAppendTarget, requireAppendTarget } from './research/existing';
@@ -196,6 +196,7 @@ async function fail(ctx: JobContext, err: unknown): Promise<void> {
 /* ───────────────────────── Controls ───────────────────────── */
 
 export async function cancelJob(id: ID): Promise<void> {
+  dismissResumeToast(id);
   runs.get(id)?.controller.abort('cancelled' satisfies StopReason);
   broadcastStop(id, 'cancelled');
   await db.transaction('rw', db.jobs, async () => {

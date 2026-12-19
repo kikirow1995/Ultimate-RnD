@@ -5,7 +5,7 @@ import { ArchiveRestore, FileText, RotateCcw, Trash2, X } from 'lucide-react';
 import { go, paths } from '@/app/paths';
 import { FolderGlyph } from '@/components/Brand';
 import { Button, Page, PageHeader, Skeleton } from '@/components/ui';
-import { deleteDocsForever, deleteFolderForever, emptyTrash, restoreBatch, restoreDocs, updateFolder } from '@/db/repo';
+import { deleteDocsForever, deleteFolderForever, emptyTrash, restoreBatch, restoreDocs, restoreFolders } from '@/db/repo';
 import { useTrash } from '@/db/hooks';
 import { confirmDialog, toast } from '@/stores/ui';
 import { cn, formatDate, timeAgo, truncate } from '@/lib/utils';
@@ -37,8 +37,9 @@ async function restoreGroup(g: TrashGroup) {
   try {
     if (g.batch) await restoreBatch(g.batch);
     else {
+      // Folders first, so documents inside them find their folder again.
+      await restoreFolders(g.folders.map((f) => f.id));
       await restoreDocs(g.docs.map((d) => d.id));
-      for (const f of g.folders) await updateFolder(f.id, { deletedAt: null, deletedBatch: null });
     }
     const single = g.folders.length + g.docs.length === 1;
     const open = single ? (g.folders[0] ? paths.library(g.folders[0].id) : paths.doc(g.docs[0].id)) : undefined;

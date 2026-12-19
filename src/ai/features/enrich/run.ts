@@ -29,15 +29,29 @@ export interface EnrichOptions {
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
   overwrite?: boolean;
+  /**
+   * false: work the metadata out but don't save it; it comes back as `changes` (the organiser
+   * saves it only if its plan is applied, so Undo can take it back). Default true.
+   */
+  save?: boolean;
+}
+
+/** Metadata Claude worked out for a document, and what those fields held when it read them. */
+export interface DocMetaChange {
+  id: ID;
+  patch: Partial<Doc>;
+  before: Partial<Doc>;
 }
 
 export interface EnrichOutcome {
-  /** Documents that got new metadata. */
+  /** Documents that got new metadata (or would have, when not saving). */
   updated: number;
   /** Documents in batches that failed. */
   failed: number;
   /** The first error from a failed batch. */
   error?: unknown;
+  /** With `save: false`: the metadata that would have been saved. */
+  changes: DocMetaChange[];
 }
 
 /** Errors that would hit every batch the same way: stop instead of trying the rest. */
@@ -79,7 +93,7 @@ export function enrichPatch(doc: Doc, entry: EnrichEntry, opts: { overwrite: boo
   return patch;
 }
 
-async function enrichBatch(docs: Doc[], opts: EnrichOptions): Promise<number> {
+async function enrichBatch(docs: Doc[], opts: EnrichOptions, changes: DocMetaChange[]): Promise<number> {
   const inputs: (EnrichInput & { doc: Doc })[] = docs.map((doc, i) => {
     const text = plainText(doc.content);
     return {
@@ -113,7 +127,10 @@ async function enrichBatch(docs: Doc[], opts: EnrichOptions): Promise<number> {
     if (!current || current.deletedAt) continue;
     const patch = enrichPatch(current, entry, { overwrite: !!opts.overwrite, wantTakeaways: input.wantTakeaways });
     if (!Object.keys(patch).length) continue;
-    await updateDoc(current.id, patch, { touch: false });
+    if (opts.save === false) {
+      const before = Object.fromEntries(Object.keys(patch).map((k) => [k, current[k as keyof Doc]])) as Partial<Doc>;
+      changes.push({ id: current.id, patch, before });
+    } else await updateDoc(current.id, patch, { touch: false });
     updated++;
   }
   return updated;
@@ -127,14 +144,14 @@ export async function runEnrichment(docIds: ID[], opts: EnrichOptions = {}): Pro
   const todo = docs.filter((d) => needsWork(d, !!opts.overwrite, plainText(d.content)));
   let done = total - todo.length;
   opts.onProgress?.(done, total);
-  if (!todo.length) return { updated: 0, failed: 0 };
+  if (!todo.length) return { updated: 0, failed: 0, changes: [] };
 
   const batches: Doc[][] = [];
   for (let i = 0; i < todo.length; i += BATCH_SIZE) batches.push(todo.slice(i, i + BATCH_SIZE));
-  const outcome: EnrichOutcome = { updated: 0, failed: 0 };
+  const outcome: EnrichOutcome = { updated: 0, failed: 0, changes: [] };
   await mapPool(batches, PARALLEL_BATCHES, async (batch) => {
     try {
-      outcome.updated += await enrichBatch(batch, opts);
+      outcome.updated += await enrichBatch(batch, opts, outcome.changes);
     } catch (err) {
       if (isAbortError(err) || opts.signal?.aborted || STOP_KINDS.has(describeError(err).kind)) throw err;
       outcome.failed += batch.length;

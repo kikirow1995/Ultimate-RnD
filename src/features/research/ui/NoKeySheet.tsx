@@ -7,7 +7,7 @@ const CONSOLE_KEYS_URL = 'https://platform.claude.com/keys/api-keys';
 
 /**
  * Shown when someone tries to start research before connecting Claude. Explains the
- * API key in plain words and sends them to Settings → Account.
+ * API key in plain words and sends them to Settings → Claude account.
  */
 export function NoKeySheet({ open, onClose, onConnect }: { open: boolean; onClose: () => void; onConnect: () => void }) {
   return (
@@ -51,7 +51,7 @@ export function NoKeySheet({ open, onClose, onConnect }: { open: boolean; onClos
           </a>
           . It is separate from a Claude.ai subscription and billed by usage.
         </Step>
-        <Step n={2}>Paste it in Settings → Account. We check it straight away.</Step>
+        <Step n={2}>Paste it in Settings → Claude account. We check it straight away.</Step>
         <Step n={3}>Come back here. Your topic will be waiting.</Step>
       </ol>
       <p className="mt-5 flex items-start gap-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-[13px] leading-snug text-fg-subtle">

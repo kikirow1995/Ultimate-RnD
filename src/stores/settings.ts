@@ -101,6 +101,90 @@ export const DEFAULT_SETTINGS: Settings = {
   liveModelsAt: 0,
 };
 
+/* ───────────── Validating what was saved ───────────── */
+
+const ENUMS: Partial<Record<keyof Settings, readonly string[]>> = {
+  theme: ['dark', 'light', 'system'],
+  accent: ACCENTS.map((a) => a.id),
+  readingSize: ['sm', 'md', 'lg', 'xl'],
+  readingFont: ['serif', 'sans'],
+  libraryView: ['grid', 'list'],
+  librarySort: ['updated', 'created', 'name'],
+};
+const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+const DEPTHS: readonly Depth[] = ['quick', 'standard', 'deep'];
+const ROLES: readonly (keyof RoleModels)[] = ['lead', 'research', 'writer', 'utility'];
+
+type Loose = Record<string, unknown>;
+const isRecord = (v: unknown): v is Loose => !!v && typeof v === 'object' && !Array.isArray(v);
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** A whole number within [min, max] (out-of-range numbers are clamped), or undefined. */
+const intIn = (v: unknown, min: number, max: number) => (isNumber(v) ? Math.min(max, Math.max(min, Math.round(v))) : undefined);
+
+function sanitizeDefaults(raw: unknown): Partial<ResearchDefaults> | undefined {
+  if (!isRecord(raw)) return undefined;
+  const out: Partial<ResearchDefaults> = {};
+  if (isRecord(raw.models)) {
+    const models: Partial<RoleModels> = {};
+    for (const role of ROLES) {
+      const id = raw.models[role];
+      if (typeof id === 'string' && id.trim()) models[role] = id;
+    }
+    out.models = models as RoleModels;
+  }
+  if (EFFORTS.includes(raw.effort as Effort)) out.effort = raw.effort as Effort;
+  if (DEPTHS.includes(raw.depth as Depth)) out.depth = raw.depth as Depth;
+  const agents = intIn(raw.agents, 1, 12);
+  if (agents !== undefined) out.agents = agents;
+  const searches = intIn(raw.searchesPerAgent, 1, 20);
+  if (searches !== undefined) out.searchesPerAgent = searches;
+  for (const key of ['webSearch', 'webFetch', 'factCheck', 'autoFile'] as const) {
+    if (typeof raw[key] === 'boolean') out[key] = raw[key];
+  }
+  if (typeof raw.templateId === 'string' && raw.templateId) out.templateId = raw.templateId;
+  return out;
+}
+
+/**
+ * The saved settings (localStorage), keeping only values of the right type and range.
+ * Anything else is dropped one value at a time, so its default applies.
+ */
+export function sanitizePersistedSettings(raw: unknown): Partial<Settings> {
+  if (!isRecord(raw)) return {};
+  const out: Loose = {};
+  for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
+    const v = raw[key];
+    if (v === undefined) continue;
+    const allowed = ENUMS[key];
+    if (allowed) {
+      if (typeof v === 'string' && allowed.includes(v)) out[key] = v;
+      continue;
+    }
+    switch (key) {
+      case 'defaults': {
+        const d = sanitizeDefaults(v);
+        if (d) out.defaults = d;
+        break;
+      }
+      case 'maxParallel': {
+        const n = intIn(v, 1, 12);
+        if (n !== undefined) out.maxParallel = n;
+        break;
+      }
+      case 'monthlyBudgetUsd':
+      case 'liveModelsAt':
+        if (isNumber(v) && v >= 0) out[key] = v;
+        break;
+      case 'liveModels':
+        if (Array.isArray(v)) out.liveModels = v.filter((m) => isRecord(m) && typeof m.id === 'string' && m.id);
+        break;
+      default:
+        if (typeof DEFAULT_SETTINGS[key] === 'boolean' && typeof v === 'boolean') out[key] = v;
+    }
+  }
+  return out as Partial<Settings>;
+}
+
 interface SettingsStore extends Settings {
   set: (patch: Partial<Settings>) => void;
   setDefaults: (patch: Partial<ResearchDefaults>) => void;
@@ -119,7 +203,8 @@ export const useSettings = create<SettingsStore>()(
       name: 'urnd-settings',
       version: 1,
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<Settings>;
+        // Value by value: a damaged or hand-edited entry falls back to its default instead of breaking the app.
+        const p = sanitizePersistedSettings(persisted);
         return {
           ...current,
           ...p,

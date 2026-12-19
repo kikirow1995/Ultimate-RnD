@@ -33,7 +33,7 @@ export function CitationGroup({ numbers }: { numbers: number[] }) {
       {/* Word joiner: no line break between the cited word and its pills. */}
       {'\u2060'}
       {pills.map((p) => (
-        <CitePill key={p[0]} numbers={p} />
+        <CitePill key={p[0]} numbers={p} group={numbers} />
       ))}
     </sup>
   );
@@ -47,9 +47,21 @@ let active: { close: () => void } | null = null;
 const OPEN_DELAY = 120;
 const CLOSE_DELAY = 160;
 
-function CitePill({ numbers }: { numbers: number[] }) {
+/** Sources for some citation numbers, in order, skipping numbers the document doesn't have. */
+const lookup = (numbers: readonly number[], byNumber: ReadonlyMap<number, Source>) =>
+  numbers.map((n) => byNumber.get(n)).filter((s): s is Source => !!s);
+
+/** "4–6", "2, 3" or "1, 4–6": a citation group as people read it. */
+export function citationLabel(numbers: readonly number[]): string {
+  return citationPills([...numbers])
+    .map((p) => (p.length > 1 ? `${p[0]}–${p[p.length - 1]}` : String(p[0])))
+    .join(', ');
+}
+
+/** One pill. `group` is every number of the citation it belongs to (all of [2, 3]). */
+function CitePill({ numbers, group }: { numbers: number[]; group: number[] }) {
   const { byNumber, onCitationClick } = useContext(CitationContext);
-  const sources = numbers.map((n) => byNumber.get(n)).filter((s): s is Source => !!s);
+  const sources = lookup(numbers, byNumber);
   const [mode, setMode] = useState<Mode | null>(null);
   const [sheet, setSheet] = useState(false);
   const pill = useRef<HTMLButtonElement>(null);
@@ -116,7 +128,7 @@ function CitePill({ numbers }: { numbers: number[] }) {
   const onClick = () => {
     if (onCitationClick) {
       close();
-      onCitationClick(numbers[0]);
+      onCitationClick(numbers[0], group);
       return;
     }
     if (isTouchLike()) {
@@ -176,14 +188,19 @@ function CitePill({ numbers }: { numbers: number[] }) {
           />,
           document.body,
         )}
-      {sheet && (
-        <Sheet open={sheet} onClose={() => setSheet(false)} title={range ? `Sources ${label}` : `Source ${label}`} size="sm">
-          <div className="cite-sheet">
-            {range ? <SourceRows sources={sources} /> : <SourceDetail source={sources[0]} showNumber={false} />}
-          </div>
-        </Sheet>
-      )}
+      {sheet && <GroupSheet group={group} byNumber={byNumber} onClose={() => setSheet(false)} />}
     </>
+  );
+}
+
+/** Touch screens: every source of the tapped citation ([2, 3] lists both), in a sheet. */
+function GroupSheet({ group, byNumber, onClose }: { group: number[]; byNumber: ReadonlyMap<number, Source>; onClose: () => void }) {
+  const sources = lookup(group, byNumber);
+  const many = sources.length > 1;
+  return (
+    <Sheet open onClose={onClose} title={many ? `Sources ${citationLabel(sources.map((s) => s.n))}` : `Source ${sources[0]?.n ?? ''}`} size="sm">
+      <div className="cite-sheet">{many ? <SourceRows sources={sources} /> : sources[0] && <SourceDetail source={sources[0]} showNumber={false} />}</div>
+    </Sheet>
   );
 }
 

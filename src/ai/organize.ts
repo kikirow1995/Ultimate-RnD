@@ -6,7 +6,7 @@ import { db } from '@/db/db';
 import { oneLine } from '@/ai/research/schemas';
 import type { Doc, Folder, ID, OrganizePlan } from '@/types';
 import { callStructured } from './call';
-import { runEnrichment } from './features/enrich/run';
+import { runEnrichment, type DocMetaChange } from './features/enrich/run';
 import { buildAliases, compactDocLine, docLine, folderLines, pathLabels, type Aliases } from './features/organize/listing';
 import { normalizePlan } from './features/organize/normalize';
 import {
@@ -48,6 +48,19 @@ interface Library {
 interface Draft {
   plan: OrganizePlan;
   warnings: string[];
+}
+
+export type { DocMetaChange };
+
+export interface OrganizeProposal {
+  plan: OrganizePlan;
+  warnings: string[];
+  /**
+   * Summaries, tags and titles Claude wrote for documents that had none, so it knew what
+   * they were about. Not saved yet: applyOrganizePlan saves them with the plan (and Undo
+   * takes them back), so cancelling the review leaves every document as it was.
+   */
+  metadata: DocMetaChange[];
 }
 
 /** Above this many documents the plan is made in two stages. */
@@ -197,27 +210,32 @@ async function planInStages(ws: Workspace, scope: OrganizeScope, lib: Library, s
 export async function proposeOrganization(
   scope: OrganizeScope,
   opts?: { signal?: AbortSignal; onProgress?: (message: string) => void },
-): Promise<{ plan: OrganizePlan; warnings: string[] }> {
+): Promise<OrganizeProposal> {
   const signal = opts?.signal;
   const progress: Progress = (message) => opts?.onProgress?.(message);
   progress('Looking through your library…');
   let lib = await readLibrary();
   let ws = buildWorkspace(scope, lib.folders, lib.docs);
   if (!ws) throw new Error('This folder no longer exists. Pick another folder to organise.');
-  if (!ws.docs.length && !ws.editable.size) return { plan: emptyPlan('There’s nothing here to organise yet.'), warnings: [] };
+  if (!ws.docs.length && !ws.editable.size) return { plan: emptyPlan('There’s nothing here to organise yet.'), warnings: [], metadata: [] };
 
   // Claude needs to know what each document is about: summarise the ones that have no summary.
+  // The summaries are only kept in memory here; they're saved if (and when) the plan is applied.
   const warnings: string[] = [];
+  let metadata: DocMetaChange[] = [];
   const unsummarised = ws.docs.filter((d) => !d.summary?.trim()).map((d) => d.id);
   if (unsummarised.length) {
     const outcome = await runEnrichment(unsummarised, {
       signal,
+      save: false,
       onProgress: (done, total) => progress(`Summarising documents (${done} of ${total})…`),
     });
     if (outcome.failed)
       warnings.push(`Couldn't summarise ${plural(outcome.failed, 'document')}, so Claude went by ${outcome.failed === 1 ? 'its' : 'their'} title and opening text.`);
-    if (outcome.updated) {
-      lib = await readLibrary();
+    if (outcome.changes.length) {
+      metadata = outcome.changes;
+      const patches = new Map(metadata.map((c) => [c.id, c.patch]));
+      lib = { folders: lib.folders, docs: lib.docs.map((d) => (patches.has(d.id) ? { ...d, ...patches.get(d.id) } : d)) };
       ws = buildWorkspace(scope, lib.folders, lib.docs) ?? ws;
     }
   }
@@ -226,5 +244,5 @@ export async function proposeOrganization(
   progress('Checking the plan…');
   // Folders the plan leaves empty are offered for removal (the review screen can keep them).
   const { plan, warnings: checks } = normalizePlan(draft.plan, lib.folders, lib.docs, { removeEmptied: ws.editable });
-  return { plan, warnings: [...warnings, ...draft.warnings, ...checks] };
+  return { plan, warnings: [...warnings, ...draft.warnings, ...checks], metadata };
 }

@@ -133,10 +133,13 @@ export function Sidebar() {
           collapsed={collapsed}
           trailing={
             running > 0 ? (
-              <span className="flex items-center gap-1.5 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink tabular">
-                <span className="size-1.5 animate-pulse rounded-full bg-accent" />
-                {running}
-              </span>
+              <>
+                <span className="flex items-center gap-1.5 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink tabular" aria-hidden>
+                  <span className="size-1.5 animate-pulse rounded-full bg-accent" />
+                  {running}
+                </span>
+                <span className="sr-only">, {running} running</span>
+              </>
             ) : null
           }
         />
@@ -147,7 +150,7 @@ export function Sidebar() {
       <div className="mt-4 flex min-h-0 flex-1 flex-col">
         {!collapsed && (
           <div className="mb-1 flex h-7 shrink-0 items-center justify-between pr-3 pl-[22px]">
-            <span className="text-[11px] font-semibold tracking-[0.08em] text-fg-faint uppercase">Folders</span>
+            <span className="text-[11px] font-semibold tracking-[0.08em] text-fg-subtle uppercase">Folders</span>
             <IconButton icon={FolderPlus} label="New folder" size="xs" onClick={newTopLevelFolder} />
           </div>
         )}

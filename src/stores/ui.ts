@@ -63,9 +63,35 @@ interface UIStore {
   sidebarCollapsed: boolean;
   pushToast: (t: Omit<Toast, 'id' | 'tone' | 'duration'> & Partial<Pick<Toast, 'tone' | 'duration'>>) => string;
   dismissToast: (id: string) => void;
+  /** Keep a toast up while the pointer is on it or focus is in it (its timer waits). */
+  holdToast: (id: string, held: boolean) => void;
   setPaletteOpen: (open: boolean) => void;
   setComposerPrefill: (p: ComposerPrefill | null) => void;
   setSidebarCollapsed: (v: boolean) => void;
+}
+
+/**
+ * Toasts the pointer or keyboard is on don't time out under them (an Undo has to stay reachable):
+ * one whose time ran out while held closes a moment after it's let go.
+ */
+const heldToasts = new Set<string>();
+const overdueToasts = new Set<string>();
+const TOAST_GRACE_MS = 2000;
+
+function expireToast(id: string) {
+  if (heldToasts.has(id)) overdueToasts.add(id);
+  else useUI.getState().dismissToast(id);
+}
+
+/** The desktop sidebar's collapsed state is remembered on this device. */
+const SIDEBAR_KEY = 'urnd-sidebar-collapsed';
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(SIDEBAR_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
 export const useUI = create<UIStore>()((set) => ({
@@ -74,18 +100,38 @@ export const useUI = create<UIStore>()((set) => ({
   prompt: null,
   paletteOpen: false,
   composerPrefill: null,
-  sidebarCollapsed: false,
+  sidebarCollapsed: readSidebarCollapsed(),
   pushToast: (t) => {
     const id = uid('t_');
     const toast: Toast = { tone: 'neutral', duration: t.action ? 6000 : 3800, ...t, id };
     set((s) => ({ toasts: [...s.toasts.slice(-3), toast] }));
-    if (toast.duration > 0) setTimeout(() => useUI.getState().dismissToast(id), toast.duration);
+    if (toast.duration > 0) setTimeout(() => expireToast(id), toast.duration);
     return id;
   },
-  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  dismissToast: (id) => {
+    heldToasts.delete(id);
+    overdueToasts.delete(id);
+    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+  },
+  holdToast: (id, held) => {
+    if (held) {
+      heldToasts.add(id);
+      return;
+    }
+    heldToasts.delete(id);
+    if (overdueToasts.delete(id)) setTimeout(() => expireToast(id), TOAST_GRACE_MS);
+  },
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setComposerPrefill: (composerPrefill) => set({ composerPrefill }),
-  setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+  setSidebarCollapsed: (sidebarCollapsed) => {
+    try {
+      if (sidebarCollapsed) localStorage.setItem(SIDEBAR_KEY, '1');
+      else localStorage.removeItem(SIDEBAR_KEY);
+    } catch {
+      /* storage unavailable: the choice lasts for this visit */
+    }
+    set({ sidebarCollapsed });
+  },
 }));
 
 /** Show a toast from anywhere. */

@@ -5,7 +5,7 @@ import remarkMath from 'remark-math';
 import type { PluggableList } from 'unified';
 import type { Source } from '@/types';
 import { cn } from '@/lib/utils';
-import { CitationContext, useSourceIndex, parseNumberKey } from './markdown/context';
+import { CitationContext, useSourceIndex, parseNumberKey, type CitationClick } from './markdown/context';
 import { containsMath, escapeDollars } from './markdown/dollars';
 import { useMarkdownExtras } from './markdown/extras';
 import { INLINE_COMPONENTS } from './markdown/components';
@@ -32,7 +32,7 @@ export function InlineMarkdown({
 }: {
   text: string;
   sources?: Source[];
-  onCitationClick?: (n: number) => void;
+  onCitationClick?: CitationClick;
   /** Render as inline <span> content instead of block paragraphs. */
   inline?: boolean;
   className?: string;

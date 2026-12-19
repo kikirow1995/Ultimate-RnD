@@ -40,7 +40,15 @@ export function CommandPalette() {
       setOpen(false);
       const el = opener.current;
       opener.current = null;
-      if (opts?.restoreFocus && el?.isConnected) requestAnimationFrame(() => el.focus({ preventScroll: true }));
+      // Leave the field now (the dialog lingers while it animates out), so a page opened from
+      // the palette can take focus.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.closest('[aria-modal="true"]')) active.blur();
+      // Give focus back on Escape, or when a command left it nowhere (a theme switch).
+      requestAnimationFrame(() => {
+        if (!el?.isConnected) return;
+        if (opts?.restoreFocus || document.activeElement === document.body || !document.activeElement) el.focus({ preventScroll: true });
+      });
     },
     [setOpen],
   );

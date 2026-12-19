@@ -34,6 +34,18 @@ const BY_MIME: Record<string, ImportKind> = {
   'application/x-zip-compressed': 'zip',
 };
 
+const MB = 1024 * 1024;
+/** The largest file of each kind the importer takes. */
+export const IMPORT_LIMITS: Record<ImportKind, number> = {
+  markdown: 15 * MB,
+  text: 15 * MB,
+  html: 15 * MB,
+  docx: 60 * MB,
+  pdf: 23 * MB, // base64 grows it by a third; the API takes requests up to 32 MB
+  json: 512 * MB,
+  zip: 512 * MB,
+};
+
 /** Friendly explanations for common formats we can't read. */
 const UNSUPPORTED: [RegExp, string][] = [
   [/^(doc|dot)$/, 'Older Word files (.doc) aren’t supported. Save it as .docx and import that.'],

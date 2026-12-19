@@ -7,6 +7,7 @@ import type { PreviewNode } from '@/db/organize';
 import { cn } from '@/lib/utils';
 import type { FolderColor, ID } from '@/types';
 import { folderHint } from '../../logic/plan';
+import { treeIndent } from '../../logic/tree';
 
 export interface PlanTreeProps {
   root: PreviewNode;
@@ -60,7 +61,7 @@ function Level({ node, depth, ...p }: PlanTreeProps & { node: PreviewNode; depth
               'flex min-h-9 items-center gap-2 rounded-[10px] py-1 pr-2 text-[13.5px]',
               d.moved ? 'bg-accent-soft/55 text-fg' : 'text-fg-muted',
             )}
-            style={{ paddingLeft: 8 + depth * INDENT + 21 }}
+            style={{ paddingLeft: 8 + treeIndent(depth, INDENT) + 21 }}
           >
             <span className="grid size-[22px] shrink-0 place-items-center text-[14px] leading-none" aria-hidden>
               {d.emoji ?? <FileText size={14} className="text-fg-subtle" />}
@@ -85,9 +86,9 @@ function Level({ node, depth, ...p }: PlanTreeProps & { node: PreviewNode; depth
           type="button"
           onClick={() => setShowAll(true)}
           className="self-start rounded-lg py-1.5 pr-2 text-[12.5px] font-medium text-accent-ink hover:underline"
-          style={{ paddingLeft: 8 + depth * INDENT + 21 }}
+          style={{ paddingLeft: 8 + treeIndent(depth, INDENT) + 21 }}
         >
-          Show {docs.length - DOC_CAP} more
+          Show {(docs.length - DOC_CAP).toLocaleString()} more
         </button>
       )}
     </>
@@ -110,7 +111,7 @@ function FolderRow({ node, depth, ...p }: PlanTreeProps & { node: PreviewNode; d
           hasContent ? 'hover:bg-surface-2' : 'cursor-default',
           node.isNew && 'bg-success-soft/50',
         )}
-        style={{ paddingLeft: 4 + depth * INDENT }}
+        style={{ paddingLeft: 4 + treeIndent(depth, INDENT) }}
       >
         <ChevronRight
           size={15}

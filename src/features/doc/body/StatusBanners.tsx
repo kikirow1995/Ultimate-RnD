@@ -19,16 +19,17 @@ const ICON_TONES: Record<Tone, string> = { accent: 'text-accent-ink', danger: 't
 
 function Banner({ tone, icon, title, children, href, cta }: { tone: Tone; icon: ReactNode; title: string; children?: ReactNode; href?: string; cta?: string }) {
   return (
-    <div role="status" className={cn('flex items-start gap-3 rounded-[18px] border px-4 py-3.5 animate-fade-up', TONES[tone])}>
+    // On phones the button goes under the text (lined up with it), so the title is not squeezed into a narrow column.
+    <div role="status" className={cn('flex flex-wrap items-start gap-x-3 gap-y-3 rounded-[18px] border px-4 py-3.5 animate-fade-up sm:flex-nowrap', TONES[tone])}>
       <span className={cn('mt-0.5 grid size-5 shrink-0 place-items-center', ICON_TONES[tone])}>{icon}</span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-2rem)]">
         <p className="text-[14.5px] font-semibold text-fg">{title}</p>
         {children && <p className="mt-0.5 text-[13.5px] leading-snug text-fg-muted">{children}</p>}
       </div>
       {href && cta && (
         <Link
           href={href}
-          className="-my-1 inline-flex h-9 shrink-0 items-center gap-1 self-center rounded-full bg-surface px-3.5 text-[13px] font-semibold text-fg shadow-card ring-1 ring-line hover:bg-surface-2"
+          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-surface px-3.5 text-[13px] font-semibold text-fg shadow-card ring-1 ring-line hover:bg-surface-2 max-sm:ml-8 sm:-my-1 sm:self-center"
         >
           {cta}
           <ArrowRight size={14} aria-hidden />
@@ -54,14 +55,33 @@ export function StatusBanners({ doc }: { doc: Doc }) {
   const followUps = (active ?? []).filter((j) => j.kind === 'deepen' && j.request.append?.docId === doc.id);
   const banners: ReactNode[] = [];
 
-  if (doc.status === 'generating') {
+  // Wait for the document's own run to load rather than flash a banner that is about to change.
+  const loadingJob = doc.status !== 'ready' && !!doc.meta?.jobId && ownJob === undefined;
+
+  if (doc.status === 'generating' && !loadingJob) {
     const jobId = doc.meta?.jobId;
-    banners.push(
-      <Banner key="gen" tone="accent" icon={<Spinner size={17} />} title="This document is still being written" href={jobId ? paths.job(jobId) : undefined} cta="Watch live">
-        {ownJob?.status && PHASE[ownJob.status] ? `${PHASE[ownJob.status]}. ` : ''}It updates here as soon as it is ready.
-      </Banner>,
-    );
-  } else if (doc.status === 'error') {
+    const href = jobId ? paths.job(jobId) : undefined;
+    // Only say it is being written while its run is: a paused or stopped run says so.
+    if (ownJob?.status === 'interrupted') {
+      banners.push(
+        <Banner key="gen" tone="warning" icon={<PauseCircle size={18} />} title="Writing paused" href={href} cta="Open the run">
+          The app was closed while it ran. Open the run to resume it.
+        </Banner>,
+      );
+    } else if (ownJob?.status === 'error' || ownJob?.status === 'cancelled') {
+      banners.push(
+        <Banner key="gen" tone="danger" icon={<CircleAlert size={18} />} title="The research stopped before it finished" href={href} cta="Open the run">
+          {ownJob.error ? truncate(ownJob.error, 200) : 'What was written so far is below.'}
+        </Banner>,
+      );
+    } else {
+      banners.push(
+        <Banner key="gen" tone="accent" icon={<Spinner size={17} />} title="This document is still being written" href={href} cta="Watch live">
+          {ownJob?.status && PHASE[ownJob.status] ? `${PHASE[ownJob.status]}. ` : ''}It updates here as soon as it is ready.
+        </Banner>,
+      );
+    }
+  } else if (doc.status === 'error' && !loadingJob) {
     const jobId = doc.meta?.jobId;
     banners.push(
       <Banner key="err" tone="danger" icon={<CircleAlert size={18} />} title="The research stopped before it finished" href={jobId ? paths.job(jobId) : undefined} cta="Open the run">

@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type ReactNode } from 'react';
+import { useId, useState, type Dispatch, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { BookOpenText, Brain, ChevronDown, Gauge, Globe, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react';
 import type { RoleModels } from '@/types';
@@ -15,13 +15,34 @@ import { IconTile, SectionHeading } from './parts';
 
 const ROLES: (keyof RoleModels)[] = ['lead', 'research', 'writer', 'utility'];
 
-function Row({ icon, title, description, trailing, children }: { icon: LucideIcon; title: ReactNode; description?: ReactNode; trailing?: ReactNode; children?: ReactNode }) {
+function Row({
+  icon,
+  title,
+  description,
+  trailing,
+  labelFor,
+  children,
+}: {
+  icon: LucideIcon;
+  title: ReactNode;
+  description?: ReactNode;
+  trailing?: ReactNode;
+  /** id of the control the title names (a switch has no visible label of its own). */
+  labelFor?: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="px-4 py-4 sm:px-5">
       <div className="flex items-center gap-3.5">
         <IconTile icon={icon} />
         <div className="min-w-0 flex-1">
-          <div className="text-[15px] font-semibold text-fg">{title}</div>
+          {labelFor ? (
+            <label htmlFor={labelFor} className="block cursor-pointer text-[15px] font-semibold text-fg">
+              {title}
+            </label>
+          ) : (
+            <div className="text-[15px] font-semibold text-fg">{title}</div>
+          )}
           {description && <div className="mt-0.5 text-[13px] leading-snug text-fg-subtle">{description}</div>}
         </div>
         {trailing}
@@ -129,6 +150,7 @@ function ModelsRow({ models, dispatch }: { models: RoleModels; dispatch: Dispatc
 /** "Your research team": how many agents, which models, effort and tools. */
 export function TeamSection({ state, dispatch }: { state: ComposerState; dispatch: Dispatch<ComposerAction> }) {
   const totalSearches = state.agents * state.searchesPerAgent;
+  const ids = useId();
   return (
     <section className="animate-fade-up" style={{ animationDelay: '150ms' }}>
       <SectionHeading title="Your research team" hint="Who does the work, and how hard they think." />
@@ -151,7 +173,8 @@ export function TeamSection({ state, dispatch }: { state: ComposerState; dispatc
           icon={Globe}
           title="Search the web"
           description="Agents look up current sources and cite them."
-          trailing={<Switch checked={state.webSearch} onChange={(v) => dispatch({ type: 'patch', patch: { webSearch: v } })} />}
+          labelFor={`${ids}-web`}
+          trailing={<Switch id={`${ids}-web`} checked={state.webSearch} onChange={(v) => dispatch({ type: 'patch', patch: { webSearch: v } })} />}
         >
           {state.webSearch ? (
             <div>
@@ -179,13 +202,15 @@ export function TeamSection({ state, dispatch }: { state: ComposerState; dispatc
           icon={BookOpenText}
           title="Read full pages"
           description="Agents open the most useful pages and read them in full. Slower, more thorough."
-          trailing={<Switch checked={state.webFetch} onChange={(v) => dispatch({ type: 'patch', patch: { webFetch: v } })} />}
+          labelFor={`${ids}-fetch`}
+          trailing={<Switch id={`${ids}-fetch`} checked={state.webFetch} onChange={(v) => dispatch({ type: 'patch', patch: { webFetch: v } })} />}
         />
         <Row
           icon={ShieldCheck}
           title="Fact-check"
           description="A reviewer checks every claim against the findings before filing."
-          trailing={<Switch checked={state.factCheck} onChange={(v) => dispatch({ type: 'factCheck', value: v })} />}
+          labelFor={`${ids}-check`}
+          trailing={<Switch id={`${ids}-check`} checked={state.factCheck} onChange={(v) => dispatch({ type: 'factCheck', value: v })} />}
         />
       </div>
     </section>

@@ -6,7 +6,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { normalizeOrganizePlan, planHasChanges } from '@/ai/features/organize/normalize';
 import { uid } from '@/lib/utils';
-import { ROOT_ID, type Folder, type ID, type OrganizePlan, type OrganizeSnapshot } from '@/types';
+import { FOLDER_PALETTE, pickFolderColor } from '@/features/library/logic/look';
+import type { DocMetaChange } from '@/ai/features/enrich/run';
+import { ROOT_ID, type Doc, type Folder, type FolderColor, type ID, type OrganizePlan, type OrganizeSnapshot } from '@/types';
 import { db } from './db';
 
 export { normalizeOrganizePlan } from '@/ai/features/organize/normalize';
@@ -20,6 +22,8 @@ interface AppliedChanges {
   folders: { id: ID; name: string; emoji?: string; parentId: ID }[];
   /** Documents the plan moved, and where to. */
   docs: { id: ID; folderId: ID }[];
+  /** Metadata saved with the plan (summaries, tags, titles): the fields before and after. */
+  metadata?: { id: ID; before: Partial<Doc>; after: Partial<Doc> }[];
 }
 
 type StoredSnapshot = OrganizeSnapshot & { applied?: AppliedChanges };
@@ -27,8 +31,15 @@ type StoredSnapshot = OrganizeSnapshot & { applied?: AppliedChanges };
 /** Undo history length. */
 const KEEP_SNAPSHOTS = 20;
 
-/** Apply atomically after saving an undo snapshot. Resolves with the snapshot id. */
-export async function applyOrganizePlan(plan: OrganizePlan, label: string): Promise<ID> {
+/** Same stored value? (Strings, string lists and missing fields.) */
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * Apply atomically after saving an undo snapshot. Resolves with the snapshot id.
+ * `metadata`: summaries, tags and titles Claude wrote while planning (see proposeOrganization);
+ * each field is saved only if nobody changed it since, and Undo takes it back.
+ */
+export async function applyOrganizePlan(plan: OrganizePlan, label: string, opts: { metadata?: readonly DocMetaChange[] } = {}): Promise<ID> {
   return db.transaction('rw', [db.folders, db.docs, db.snapshots], async () => {
     const folders = await db.folders.toArray();
     const docs = await db.docs.toArray();
@@ -55,6 +66,23 @@ export async function applyOrganizePlan(plan: OrganizePlan, label: string): Prom
       }),
       docs: p.docMoves.map((m) => ({ id: m.docId, folderId: real(m.folderRef) })),
     };
+    const docById = new Map(docs.map((d) => [d.id, d]));
+    const metadata: NonNullable<AppliedChanges['metadata']> = [];
+    for (const change of opts.metadata ?? []) {
+      const doc = docById.get(change.id);
+      if (!doc || doc.deletedAt) continue;
+      const before: Record<string, unknown> = {};
+      const after: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(change.patch)) {
+        const current = doc[key as keyof Doc];
+        // Only fields nobody changed since Claude read them.
+        if (!sameValue(current, change.before[key as keyof Doc]) || sameValue(current, value)) continue;
+        before[key] = current;
+        after[key] = value;
+      }
+      if (Object.keys(after).length) metadata.push({ id: doc.id, before: before as Partial<Doc>, after: after as Partial<Doc> });
+    }
+    if (metadata.length) applied.metadata = metadata;
     const snapshot: StoredSnapshot = {
       id: uid('o_'),
       createdAt: now,
@@ -65,6 +93,14 @@ export async function applyOrganizePlan(plan: OrganizePlan, label: string): Prom
     };
     await db.snapshots.add(snapshot);
 
+    // New folders the plan left uncoloured get one their siblings don't use yet.
+    const siblingColors = new Map<ID, (FolderColor | undefined)[]>();
+    const colorFor = (parentId: ID, wanted?: FolderColor): FolderColor => {
+      const used = siblingColors.get(parentId) ?? live.filter((f) => f.parentId === parentId).map((f) => f.color);
+      const color = wanted ?? pickFolderColor(used, FOLDER_PALETTE);
+      siblingColors.set(parentId, [...used, color]);
+      return color;
+    };
     // Parents come first in a normalised plan, so every parent exists before its children.
     await db.folders.bulkAdd(
       p.newFolders.map(
@@ -73,7 +109,7 @@ export async function applyOrganizePlan(plan: OrganizePlan, label: string): Prom
           parentId: real(n.parentRef),
           name: n.name,
           ...(n.emoji ? { emoji: n.emoji } : {}),
-          ...(n.color ? { color: n.color } : {}),
+          color: colorFor(real(n.parentRef), n.color),
           createdAt: now,
           updatedAt: now,
           deletedAt: null,
@@ -92,6 +128,7 @@ export async function applyOrganizePlan(plan: OrganizePlan, label: string): Prom
     }
     // Filing doesn't change a document, so its "updated" time stays as it was.
     for (const [folderId, ids] of groupBy(applied.docs)) await db.docs.where('id').anyOf(ids).modify({ folderId });
+    for (const m of metadata) await db.docs.update(m.id, m.after);
 
     if (p.deleteEmptyFolderIds.length) {
       const gone = new Set(p.deleteEmptyFolderIds);
@@ -204,6 +241,17 @@ export async function undoOrganize(snapshotId: ID): Promise<void> {
       if (folderId !== undefined && d.folderId === movedTo.get(d.id) && isLive(folderId)) back.push({ id: d.id, folderId });
     }
     for (const [folderId, ids] of groupBy(back)) await db.docs.where('id').anyOf(ids).modify({ folderId });
+
+    // 4b. Summaries, tags and titles saved with the plan go back, field by field, unless edited since.
+    for (const m of applied.metadata ?? []) {
+      const doc = await db.docs.get(m.id);
+      if (!doc) continue;
+      const restore: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(m.after)) {
+        if (sameValue(doc[key as keyof Doc], value)) restore[key] = m.before[key as keyof Doc];
+      }
+      if (Object.keys(restore).length) await db.docs.update(m.id, restore as Partial<Doc>);
+    }
 
     // 5. Folders the plan created go, if nothing was added to them since (deepest first).
     let created = applied.createdFolderIds.filter(isLive);

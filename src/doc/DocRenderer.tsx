@@ -7,7 +7,7 @@ import type { Source } from '@/types';
 import { cn } from '@/lib/utils';
 import { expandCitationGroup, type BlockLang } from './spec';
 import { analyzeDocument, type DocChunk } from './markdown/analyze';
-import { CitationContext, ChunkContext, DocContext, parseNumberKey, useSourceIndex, type DocCtx } from './markdown/context';
+import { CitationContext, ChunkContext, DocContext, parseNumberKey, useSourceIndex, type CitationClick, type DocCtx } from './markdown/context';
 import { DOC_COMPONENTS } from './markdown/components';
 import { prefersReducedMotion } from './markdown/dom';
 import { useMarkdownExtras } from './markdown/extras';
@@ -36,8 +36,11 @@ export interface DocRendererProps {
    * placeholder for it), avoid re-mounting finished blocks, skip entrance animations.
    */
   streaming?: boolean;
-  /** Called when a citation chip is activated. Default: show a source popover. */
-  onCitationClick?: (n: number) => void;
+  /**
+   * Called when a citation chip is activated, with the chip's first number and every number
+   * of its citation group. Default: show a source popover.
+   */
+  onCitationClick?: CitationClick;
   /** Prefix for heading ids (default "h-"); must match extractToc(content, prefix). */
   idPrefix?: string;
   /** Smaller type and tighter spacing (chat bubbles, previews). */
@@ -77,7 +80,7 @@ export function DocRenderer({
     linkRef.current = headingLink;
   });
   const hasClick = !!onCitationClick;
-  const click = useCallback((n: number) => clickRef.current?.(n), []);
+  const click = useCallback<CitationClick>((n, group) => clickRef.current?.(n, group), []);
   const link = useCallback((id: string) => linkRef.current?.(id) ?? location.href, []);
 
   // Keyed on a string so the map keeps its identity while the footnotes are unchanged.

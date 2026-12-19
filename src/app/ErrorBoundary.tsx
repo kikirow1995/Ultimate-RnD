@@ -37,6 +37,8 @@ export class ErrorBoundary extends Component<Props, State> {
     const chunkError = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(
       error.message,
     );
+    // Offline, the screen's code simply isn't on this device yet (not a new version).
+    const offline = chunkError && typeof navigator !== 'undefined' && navigator.onLine === false;
     if (this.props.inline) {
       return (
         <div className="my-4 flex items-center gap-3 rounded-xl border border-line bg-danger-soft px-4 py-3 text-[13px] text-fg-muted">
@@ -53,11 +55,15 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="mb-5 grid size-14 place-items-center rounded-2xl bg-danger-soft text-danger">
           <TriangleAlert size={26} />
         </div>
-        <h1 className="font-display text-2xl font-medium text-fg">{chunkError ? 'An update is ready' : 'Something went wrong'}</h1>
+        <h1 className="font-display text-2xl font-medium text-fg">
+          {offline ? 'You’re offline' : chunkError ? 'An update is ready' : 'Something went wrong'}
+        </h1>
         <p className="mt-2 text-[15px] text-fg-muted">
-          {chunkError
-            ? 'A newer version of the app was installed. Reload to continue.'
-            : 'This screen hit an unexpected error. Your library is safe.'}
+          {offline
+            ? 'This screen isn’t saved on this device yet. Reconnect to the internet, then reload.'
+            : chunkError
+              ? 'A newer version of the app was installed. Reload to continue.'
+              : 'This screen hit an unexpected error. Your library is safe.'}
         </p>
         {!chunkError && (
           <pre className="mt-4 max-h-32 w-full overflow-auto rounded-lg bg-surface-2 p-3 text-left font-mono text-[11px] text-fg-subtle">

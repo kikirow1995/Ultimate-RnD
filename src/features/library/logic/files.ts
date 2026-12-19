@@ -1,5 +1,5 @@
 /** File helpers for the importer: what each file is, sizes, de-duplication and PDF cost. */
-import { detectKind, formatBytes, type ImportKind } from '@/features/data/fileKinds';
+import { detectKind, formatBytes, IMPORT_LIMITS, type ImportKind } from '@/features/data/fileKinds';
 
 export { formatBytes };
 
@@ -23,9 +23,11 @@ export interface FileInfo {
 }
 
 /** What a picked file is and whether it can be imported with the current options. */
-export function describeFile(file: Pick<File, 'name' | 'type'>, opts: { pdfWithClaude: boolean }): FileInfo {
+export function describeFile(file: Pick<File, 'name' | 'type'> & { size?: number }, opts: { pdfWithClaude: boolean }): FileInfo {
   const k = detectKind(file);
   if (k.kind === 'unsupported') return { kind: 'unsupported', problem: k.reason };
+  // Said up front, rather than only after the import ran.
+  if ((file.size ?? 0) > IMPORT_LIMITS[k.kind]) return { kind: k.kind, problem: `This file is too big to import (over ${formatBytes(IMPORT_LIMITS[k.kind])}).` };
   if (k.kind === 'pdf' && !opts.pdfWithClaude) return { kind: 'pdf', problem: 'Turn on “Use Claude for PDFs” to import this.' };
   return { kind: k.kind };
 }

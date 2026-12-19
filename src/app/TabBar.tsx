@@ -6,7 +6,22 @@ import { haptic } from '@/pwa/system';
 import { paths } from './paths';
 import { isActivePath, type NavKey } from './nav';
 
-function Tab({ href, icon: Icon, label, navKey, badge }: { href: string; icon: LucideIcon; label: string; navKey: NavKey; badge?: number }) {
+function Tab({
+  href,
+  icon: Icon,
+  label,
+  navKey,
+  badge,
+  badgeLabel,
+}: {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  navKey: NavKey;
+  badge?: number;
+  /** What the badge counts, for screen readers ("2 running"). */
+  badgeLabel?: string;
+}) {
   const [location] = useLocation();
   const active = isActivePath(navKey, location);
   return (
@@ -22,12 +37,16 @@ function Tab({ href, icon: Icon, label, navKey, badge }: { href: string; icon: L
       <span className="relative">
         <Icon size={23} strokeWidth={active ? 2.25 : 1.8} className={cn(active && 'text-accent-ink')} />
         {!!badge && (
-          <span className="absolute -top-1.5 -right-2.5 grid h-[17px] min-w-[17px] place-items-center rounded-full border-2 border-bg bg-accent px-1 text-[10px] leading-none font-bold text-on-accent tabular">
+          <span
+            className="absolute -top-1.5 -right-2.5 grid h-[17px] min-w-[17px] place-items-center rounded-full border-2 border-bg bg-accent px-1 text-[10px] leading-none font-bold text-on-accent tabular"
+            aria-hidden
+          >
             {badge}
           </span>
         )}
       </span>
       <span>{label}</span>
+      {!!badge && <span className="sr-only">, {badgeLabel ?? badge}</span>}
     </Link>
   );
 }
@@ -51,7 +70,7 @@ export function TabBar() {
             <Plus size={26} strokeWidth={2.5} />
           </Link>
         </div>
-        <Tab href={paths.activity} icon={Activity} label="Activity" navKey="activity" badge={running} />
+        <Tab href={paths.activity} icon={Activity} label="Activity" navKey="activity" badge={running} badgeLabel={`${running} running`} />
         <Tab href={paths.settings()} icon={Settings2} label="Settings" navKey="settings" />
       </div>
     </nav>

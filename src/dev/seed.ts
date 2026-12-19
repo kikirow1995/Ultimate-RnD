@@ -226,21 +226,28 @@ const PLAN: ResearchPlan = {
   dataWishlist: ['cost per kWh by year', 'energy density Wh/kg', 'announced production dates'],
 };
 
-function agentStates(status: 'running' | 'done' | 'mixed'): AgentState[] {
-  const now = Date.now();
+/**
+ * Agent states for a demo job. Times are relative to `end` (the moment the job
+ * was last active) so finished jobs never show agents that started after the
+ * job ended. `failed` = every agent stopped on `error`.
+ */
+function agentStates(status: 'running' | 'done' | 'mixed' | 'failed', end = Date.now(), error?: string): AgentState[] {
   return PLAN.agents.map((a, i) => {
-    const st: AgentState['status'] = status === 'done' ? 'done' : status === 'running' ? (i < 2 ? 'running' : 'waiting') : (['done', 'running', 'error', 'waiting'] as const)[i];
+    const st: AgentState['status'] =
+      status === 'done' ? 'done' : status === 'failed' ? 'error' : status === 'running' ? (i < 2 ? 'running' : 'waiting') : (['done', 'running', 'error', 'waiting'] as const)[i];
+    const startedAt = st === 'waiting' ? undefined : end - 90_000 + i * 5_000;
+    const failed = status === 'failed';
     return {
       id: a.id,
       status: st,
-      startedAt: st === 'waiting' ? undefined : now - 90_000 + i * 5_000,
-      finishedAt: st === 'done' ? now - 10_000 : undefined,
-      searches: st === 'waiting' ? [] : a.queries.map((q, k) => ({ query: q, at: now - 80_000 + k * 9_000, results: 8 + k })),
-      sourceUrls: st === 'waiting' ? [] : [`https://example.com/source-${i + 1}`],
+      startedAt,
+      finishedAt: st === 'done' ? end - 10_000 : failed && startedAt ? startedAt + 2_000 : undefined,
+      searches: st === 'waiting' || failed ? [] : a.queries.map((q, k) => ({ query: q, at: end - 80_000 + k * 9_000, results: 8 + k })),
+      sourceUrls: st === 'waiting' || failed ? [] : [`https://example.com/source-${i + 1}`],
       findings: st === 'done' ? `### Findings\n\nDemo findings from ${a.name} [${i + 1}].` : undefined,
-      error: st === 'error' ? 'The agent hit the rate limit and will retry.' : undefined,
-      usage: st === 'waiting' ? undefined : { ...emptyUsage(), inputTokens: 42_000, outputTokens: 5_200, webSearches: 4, requests: 2, costUsd: 0.31 },
-      fetches: st === 'waiting' ? 0 : 2,
+      error: st === 'error' ? (error ?? 'The agent hit the rate limit and will retry.') : undefined,
+      usage: st === 'waiting' ? undefined : failed ? { ...emptyUsage(), requests: 1 } : { ...emptyUsage(), inputTokens: 42_000, outputTokens: 5_200, webSearches: 4, requests: 2, costUsd: 0.31 },
+      fetches: st === 'waiting' || failed ? 0 : 2,
     };
   });
 }
@@ -288,8 +295,9 @@ export async function seed(): Promise<void> {
   }
   await ensureFolderPath(['Work', 'Archive'], { createdBy: 'user', emojis: ['💼', '🗄️'] });
 
-  // Jobs
-  const baseJob = (id: string, patch: Partial<Job>): Job => ({
+  // Jobs. Every timestamp is relative to the job's own `createdAt`, so the
+  // timeline reads in order (created → started → agents → finished).
+  const baseJob = (id: string, patch: Partial<Job>, createdAt = now - 130_000): Job => ({
     id,
     kind: 'research',
     status: 'done',
@@ -297,24 +305,48 @@ export async function seed(): Promise<void> {
     title: PLAN.title,
     emoji: PLAN.emoji,
     plan: PLAN,
-    agents: agentStates('done'),
+    agents: agentStates('done', createdAt + 130_000),
     sources: GALLERY_SOURCES,
     log: [
-      { at: now - 120_000, level: 'info', message: 'Planning the research' },
-      { at: now - 100_000, level: 'success', message: 'Plan ready: 4 agents' },
+      { at: createdAt + 10_000, level: 'info', message: 'Planning the research' },
+      { at: createdAt + 30_000, level: 'success', message: 'Plan ready: 4 agents' },
     ],
     usage: { ...emptyUsage(), inputTokens: 260_000, outputTokens: 31_000, webSearches: 19, requests: 11, costUsd: 1.92 },
-    createdAt: now - 130_000,
+    createdAt,
     updatedAt: now,
-    startedAt: now - 125_000,
+    startedAt: createdAt + 5_000,
     ...patch,
   });
+  const doneAt = now - 2 * DAY;
+  const interruptedAt = now - 5 * DAY;
+  const failedAt = now - 6 * DAY;
+  const failedEnd = failedAt + 52_000;
+  const accessError = 'Your API key does not have access to this model.';
   await db.jobs.bulkPut([
     baseJob('job_running', { status: 'researching', phase: 'research', agents: agentStates('running'), finishedAt: undefined, usage: { ...emptyUsage(), inputTokens: 84_000, outputTokens: 10_400, webSearches: 8, requests: 4, costUsd: 0.62 } }),
     baseJob('job_writing', { status: 'writing', phase: 'write', title: 'Heat pumps vs gas boilers in cold climates', emoji: '🔥', draft: '## Why this matters\n\nHeat pumps move heat rather than generating it [1]…' }),
-    baseJob('job_done', { status: 'done', docId: sample.id, finishedAt: now - 2 * DAY, createdAt: now - 2 * DAY - 300_000, seen: false, title: SAMPLE_DOC.title, emoji: SAMPLE_DOC.emoji }),
-    baseJob('job_interrupted', { status: 'interrupted', phase: 'research', agents: agentStates('mixed'), title: 'The best e-readers for 2026', emoji: '📚', createdAt: now - 5 * DAY }),
-    baseJob('job_error', { status: 'error', error: 'Your API key does not have access to this model.', title: 'Lithium supply chain risks', emoji: '⛏️', createdAt: now - 6 * DAY, finishedAt: now - 6 * DAY }),
+    baseJob('job_done', { status: 'done', docId: sample.id, agents: agentStates('done', doneAt - 60_000), finishedAt: doneAt, updatedAt: doneAt, seen: false, title: SAMPLE_DOC.title, emoji: SAMPLE_DOC.emoji }, doneAt - 300_000),
+    baseJob('job_interrupted', { status: 'interrupted', phase: 'research', agents: agentStates('mixed', interruptedAt + 150_000), updatedAt: interruptedAt + 150_000, title: 'The best e-readers for 2026', emoji: '📚' }, interruptedAt),
+    baseJob(
+      'job_error',
+      {
+        status: 'error',
+        phase: 'research',
+        error: accessError,
+        title: 'Lithium supply chain risks',
+        emoji: '⛏️',
+        agents: agentStates('failed', failedAt + 122_000, accessError),
+        log: [
+          { at: failedAt + 10_000, level: 'info', message: 'Planning the research' },
+          { at: failedAt + 30_000, level: 'success', message: 'Plan ready: 4 agents' },
+          { at: failedEnd, level: 'error', message: accessError },
+        ],
+        usage: { ...emptyUsage(), inputTokens: 6_200, outputTokens: 900, requests: 5, costUsd: 0.05 },
+        finishedAt: failedEnd,
+        updatedAt: failedEnd,
+      },
+      failedAt,
+    ),
   ]);
 
   // Usage: 60 days, deterministic pseudo-random

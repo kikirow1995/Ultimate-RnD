@@ -4,6 +4,7 @@ import type { Source } from '@/types';
 import { cn } from '@/lib/utils';
 import { parseBlock, type BlockLang } from '../spec';
 import { BLOCK_COMPONENTS } from '../blocks/registry';
+import type { CitationClick } from './context';
 import { copyWithToast } from './dom';
 
 /** Short noun per block, for "Building chart…" placeholders. */
@@ -58,7 +59,7 @@ interface RichBlockProps {
   /** False while the closing fence has not streamed in yet. */
   terminated: boolean;
   sources?: Source[];
-  onCitationClick?: (n: number) => void;
+  onCitationClick?: CitationClick;
   streaming?: boolean;
   compact?: boolean;
 }

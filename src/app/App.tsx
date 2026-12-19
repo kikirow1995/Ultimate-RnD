@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
+import { MotionConfig } from 'motion/react';
 import { Redirect, Route, Router, Switch, useLocation } from 'wouter';
 import { useHashLocation } from 'wouter/use-hash-location';
 import { useShallow } from 'zustand/react/shallow';
@@ -6,13 +7,16 @@ import { ConfirmHost, PromptHost, Skeleton, Toaster } from '@/components/ui';
 import { useSettings, resolvedTheme } from '@/stores/settings';
 import { useUI } from '@/stores/ui';
 import { useHotkeys } from '@/lib/hooks';
-import { useUnseenFinishedJobs } from '@/db/hooks';
+import { focusInDialog } from '@/lib/utils';
+import { useDoc, useFolder, useJob, useUnseenFinishedJobs } from '@/db/hooks';
 import { setAppBadge } from '@/pwa/system';
 import { ErrorBoundary } from './ErrorBoundary';
+import { NotFoundPage } from './NotFoundPage';
 import { Sidebar } from './Sidebar';
 import { TabBar } from './TabBar';
 import { hidesTabBar, isChromeless } from './nav';
-import { go, paths, type SettingsSection } from './paths';
+import { decodeParam, go, paths, type SettingsSection } from './paths';
+import { documentTitle, routeItem } from './title';
 /*
  * Every screen and global host loads on demand: the service worker precaches the chunks,
  * and a failure in one feature module cannot take down the rest of the app.
@@ -111,6 +115,35 @@ function useScrollRestoration(location: string) {
   }, [location]);
 }
 
+/** Keeps document.title in step with the route (its own component, so title lookups don't re-render the shell). */
+function DocumentTitle({ location }: { location: string }) {
+  const item = routeItem(location);
+  const doc = useDoc(item?.kind === 'doc' ? item.id : undefined);
+  const folder = useFolder(item?.kind === 'folder' ? item.id : undefined);
+  const job = useJob(item?.kind === 'job' ? item.id : undefined);
+  const title = documentTitle(location, { doc: doc?.title || undefined, folder: folder?.name || undefined, job: job?.title || undefined });
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+  return null;
+}
+
+/**
+ * After in-app navigation, move keyboard and screen-reader focus to the new page, as a
+ * full page load would. A page that focused something itself (a search field) keeps it.
+ */
+function useFocusOnNavigate(location: string) {
+  const last = useRef(location);
+  useEffect(() => {
+    if (last.current === location) return;
+    last.current = location;
+    const main = document.getElementById('main');
+    const active = document.activeElement;
+    if (!main || focusInDialog() || (active && active !== main && main.contains(active))) return;
+    main.focus({ preventScroll: true });
+  }, [location]);
+}
+
 function RouteFallback() {
   return (
     <div className="mx-auto w-full max-w-[1240px] px-4 pt-[calc(var(--safe-top)+76px)] sm:px-6 lg:px-10" aria-busy="true">
@@ -144,10 +177,8 @@ function Routes() {
       <Route path="/settings/:section">{(p) => <SettingsPage section={p.section as SettingsSection} />}</Route>
       <Route path="/trash" component={TrashPage} />
       <Route path="/favorites" component={FavoritesPage} />
-      <Route path="/tags/:tag">{(p) => <TagPage key={p.tag} tag={decodeURIComponent(p.tag)} />}</Route>
-      <Route>
-        <Redirect to={paths.home} replace />
-      </Route>
+      <Route path="/tags/:tag">{(p) => <TagPage key={p.tag} tag={decodeParam(p.tag)} />}</Route>
+      <Route component={NotFoundPage} />
     </Switch>
   );
 }
@@ -160,6 +191,7 @@ function Shell() {
 
   useDocumentAppearance(location);
   useScrollRestoration(location);
+  useFocusOnNavigate(location);
 
   useEffect(() => {
     setAppBadge(unseen?.length ?? 0);
@@ -174,6 +206,7 @@ function Shell() {
   return (
     <>
       <div className="app-backdrop" aria-hidden />
+      <DocumentTitle location={location} />
       <a
         href="#main"
         onClick={(e) => {
@@ -222,10 +255,21 @@ function Shell() {
   );
 }
 
+/**
+ * Animations follow the device's reduce-motion setting, and the in-app "Reduce motion" switch
+ * turns movement off everywhere (CSS covers transitions; this covers sheets, menus and toasts).
+ */
+function MotionPreferences({ children }: { children: ReactNode }) {
+  const reduce = useSettings((s) => s.reduceMotion);
+  return <MotionConfig reducedMotion={reduce ? 'always' : 'user'}>{children}</MotionConfig>;
+}
+
 export function App() {
   return (
-    <Router hook={useHashLocation}>
-      <Shell />
-    </Router>
+    <MotionPreferences>
+      <Router hook={useHashLocation}>
+        <Shell />
+      </Router>
+    </MotionPreferences>
   );
 }

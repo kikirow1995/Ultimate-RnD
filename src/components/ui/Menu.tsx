@@ -41,6 +41,7 @@ export function MenuPopover({
   onClose,
   title,
   align = 'start',
+  returnFocus,
 }: {
   open: boolean;
   anchor: MenuAnchor | null;
@@ -49,9 +50,23 @@ export function MenuPopover({
   /** Shown as the action-sheet title on phones. */
   title?: string;
   align?: 'start' | 'end';
+  /** The button that opened it: keyboard focus goes back there when the menu closes (by default, what had focus as it opened). */
+  returnFocus?: HTMLElement | null;
 }) {
   const isDesktop = useMediaQuery('(min-width: 640px)');
   const ref = useRef<HTMLDivElement>(null);
+  // What had focus as it opened, read while rendering (before an item can take focus).
+  const openedFrom = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current && typeof document !== 'undefined') {
+    const el = document.activeElement;
+    openedFrom.current = el instanceof HTMLElement && el !== document.body ? el : null;
+  }
+  wasOpen.current = open;
+  const focusBack = () => {
+    const el = latest.current.returnFocus ?? openedFrom.current;
+    if (el?.isConnected) el.focus({ preventScroll: true });
+  };
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [active, setActive] = useState(-1);
   const selectable = items.map((it, i) => ({ it, i })).filter(({ it }) => (it.type ?? 'item') === 'item' && !(it as { disabled?: boolean }).disabled);
@@ -69,29 +84,54 @@ export function MenuPopover({
     setPos({ left, top });
   }, [open, anchor, isDesktop, align, items.length]);
 
+  // The latest props and highlight for the listeners below, which stay bound while it is open.
+  const latest = useRef({ onClose, items, active, selectable, returnFocus });
+  useLayoutEffect(() => {
+    latest.current = { onClose, items, active, selectable, returnFocus };
+  });
+
+  // Nothing highlighted each time it opens.
+  useEffect(() => {
+    if (open) setActive(-1);
+  }, [open]);
+
   useEffect(() => {
     if (!open || !isDesktop) return;
-    setActive(-1);
+    const back = focusBack;
     const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      if (ref.current && !ref.current.contains(e.target as Node)) latest.current.onClose();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      const { onClose, items, active, selectable } = latest.current;
+      if (e.key === 'Escape') {
+        onClose();
+        back();
+      }
+      // Tab leaves the menu: close it and carry on from the button that opened it.
+      if (e.key === 'Tab') {
+        onClose();
+        back();
+      }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        setActive((cur) => {
-          const idx = selectable.findIndex((s) => s.i === cur);
-          const next = e.key === 'ArrowDown' ? (idx + 1) % selectable.length : (idx - 1 + selectable.length) % selectable.length;
-          return selectable[next]?.i ?? -1;
-        });
+        const idx = selectable.findIndex((s) => s.i === active);
+        const next = e.key === 'ArrowDown' ? (idx + 1) % selectable.length : (idx - 1 + selectable.length) % selectable.length;
+        const i = selectable[next]?.i ?? -1;
+        setActive(i);
+        latest.current.active = i;
+        // Real focus on the item, so screen readers announce it.
+        ref.current?.querySelector<HTMLElement>(`[data-menu-index="${i}"]`)?.focus({ preventScroll: true });
       }
-      if (e.key === 'Enter' && active >= 0) {
+      // On a focused item, Enter clicks it; this is for an item highlighted by the mouse.
+      if (e.key === 'Enter' && active >= 0 && !ref.current?.contains(document.activeElement)) {
+        e.preventDefault();
         const it = items[active] as Extract<MenuItem, { onSelect: () => void }>;
         onClose();
+        back();
         it.onSelect();
       }
     };
-    const onScroll = () => onClose();
+    const onScroll = () => latest.current.onClose();
     window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onScroll);
@@ -100,8 +140,7 @@ export function MenuPopover({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onScroll);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, isDesktop, onClose, active]);
+  }, [open, isDesktop]);
 
   const renderItems = (sheet: boolean) =>
     items.map((it, i) => {
@@ -118,10 +157,13 @@ export function MenuPopover({
           key={i}
           type="button"
           role="menuitem"
+          tabIndex={sheet ? undefined : -1}
+          data-menu-index={i}
           disabled={it.disabled}
           onMouseEnter={() => setActive(i)}
           onClick={() => {
             onClose();
+            if (!sheet && ref.current?.contains(document.activeElement)) focusBack();
             it.onSelect();
           }}
           className={cn(
@@ -134,7 +176,7 @@ export function MenuPopover({
           {Icon && <Icon size={sheet ? 19 : 16} className={cn('shrink-0', it.danger ? 'text-danger' : 'text-fg-subtle')} aria-hidden />}
           <span className="min-w-0 flex-1 truncate">{it.label}</span>
           {it.checked && <Check size={16} className="text-accent-ink" aria-hidden />}
-          {it.hint && <span className="text-[12px] text-fg-faint">{it.hint}</span>}
+          {it.hint && <span className="text-[12px] text-fg-subtle">{it.hint}</span>}
         </button>
       );
     });
@@ -186,6 +228,7 @@ export function Menu({
   title?: string;
 }) {
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
   const trigger = cloneElement(children, {
     'aria-haspopup': 'menu',
     'aria-expanded': !!anchor,
@@ -194,13 +237,14 @@ export function Menu({
       e.preventDefault();
       children.props.onClick?.(e);
       const r = e.currentTarget.getBoundingClientRect();
+      setOpener(e.currentTarget);
       setAnchor((cur) => (cur ? null : { x: r.left, y: r.top, w: r.width, h: r.height }));
     },
   });
   return (
     <>
       {trigger}
-      <MenuPopover open={!!anchor} anchor={anchor} items={items} onClose={() => setAnchor(null)} align={align} title={title} />
+      <MenuPopover open={!!anchor} anchor={anchor} items={items} onClose={() => setAnchor(null)} align={align} title={title} returnFocus={opener} />
     </>
   );
 }

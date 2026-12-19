@@ -5,13 +5,22 @@
  */
 .home-aurora {
   position: absolute;
-  inset: -36px -24px -8px;
+  /* Never wider than the page gutter (16px on phones, 24px from `sm`): anything past
+     the screen edge widens the layout viewport on phones and cuts off the tab bar. */
+  inset: -36px -16px -8px;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
   border-radius: 40px;
-  -webkit-mask-image: radial-gradient(110% 80% at 40% 30%, #000 35%, transparent 100%);
-  mask-image: radial-gradient(110% 80% at 40% 30%, #000 35%, transparent 100%);
+  /* Soft on every side: the vertical fade hides the box's top edge (on phones it sits behind the top bar). */
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent, #000 72px),
+    radial-gradient(110% 80% at 40% 30%, #000 35%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent, #000 72px),
+    radial-gradient(110% 80% at 40% 30%, #000 35%, transparent 100%);
+  mask-composite: intersect;
 }
 
 .home-aurora > span {
@@ -49,6 +58,12 @@
   background: color-mix(in oklab, var(--info) 40%, transparent);
   animation-duration: 31s;
   animation-delay: -17s;
+}
+
+@media (min-width: 640px) {
+  .home-aurora {
+    inset: -36px -24px -8px;
+  }
 }
 
 [data-theme='light'] .home-aurora > span {

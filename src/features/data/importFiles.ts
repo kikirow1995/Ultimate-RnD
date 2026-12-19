@@ -12,7 +12,7 @@ import { createDoc, ensureFolderPath } from '@/db/repo';
 import { ROOT_ID, type Doc, type ID } from '@/types';
 import { BACKUP_FORMAT, parseBackup, safeJsonParse } from './backupFormat';
 import { applyBackup, libraryJsonFromZip } from './backup';
-import { decodeText, detectKind, formatBytes, readBytes, toBase64, type ImportKind } from './fileKinds';
+import { decodeText, detectKind, formatBytes, IMPORT_LIMITS, readBytes, toBase64, type ImportKind } from './fileKinds';
 import { parseMarkdownFile, textToMarkdown, titleFromFileName } from './convert/markdown';
 import { htmlToMarkdown } from './convert/html';
 import { DocxError, docxToMarkdown } from './convert/docx';
@@ -29,16 +29,7 @@ export interface ImportResult {
 export const PDF_NEEDS_AI = "PDFs need Claude to convert — turn on 'Use Claude for PDFs'";
 export const IMPORT_CANCELLED = 'Import cancelled';
 
-const MB = 1024 * 1024;
-const LIMITS: Record<ImportKind, number> = {
-  markdown: 15 * MB,
-  text: 15 * MB,
-  html: 15 * MB,
-  docx: 60 * MB,
-  pdf: 23 * MB, // base64 grows it by a third; the API takes requests up to 32 MB
-  json: 512 * MB,
-  zip: 512 * MB,
-};
+const LIMITS = IMPORT_LIMITS;
 const MAX_ZIP_ENTRIES = 2000;
 
 const EMOJI: Partial<Record<ImportKind, string>> = { markdown: '📝', text: '📄', html: '🌐', docx: '📘', pdf: '📕' };

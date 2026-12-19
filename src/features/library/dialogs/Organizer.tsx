@@ -11,11 +11,24 @@ import { useApiKey } from '@/stores/apiKey';
 import { toast } from '@/stores/ui';
 import { truncate } from '@/lib/utils';
 import { ROOT_ID, type FolderColor, type ID, type OrganizePlan } from '@/types';
-import type { OrganizeScope } from '@/ai/organize';
+import type { DocMetaChange, OrganizeScope } from '@/ai/organize';
 import { folderCountsLabel } from '../components/FolderCard';
 import { useLibraryData } from '../hooks/useLibraryData';
 import { selectionInstruction } from '../logic/instructions';
-import { currentTree, describePlanStats, initiallyOpen, markPlanned, planChangeCount, refName, restrictPlan, scopeSize } from '../logic/plan';
+import {
+  currentTree,
+  describePlanStats,
+  initiallyOpen,
+  markPlanned,
+  planChangeCount,
+  planChoices,
+  refName,
+  restrictPlan,
+  scopeSize,
+  setGroupSkipped,
+  skipPlanItems,
+  type PlanChoiceGroup,
+} from '../logic/plan';
 import { describeItems } from '../logic/selection';
 import { statsFor } from '../logic/tree';
 import { undoOrganisation } from '../ops';
@@ -29,7 +42,7 @@ import { useSticky } from './useSticky';
 const closeOrganizer = () => closeSheet('organizer');
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-type Step = { kind: 'setup' } | { kind: 'working' } | { kind: 'review'; plan: OrganizePlan; warnings: string[] };
+type Step = { kind: 'setup' } | { kind: 'working' } | { kind: 'review'; plan: OrganizePlan; warnings: string[]; metadata: DocMetaChange[] };
 
 export function Organizer() {
   const req = useSheets((s) => s.organizer);
@@ -56,6 +69,9 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
   const [view, setView] = useState<ReviewView>('after');
   const [openRefs, setOpenRefs] = useState<Set<string> | null>(null);
   const [removeEmpty, setRemoveEmpty] = useState(true);
+  /** Changes unticked in the review (document ids, folder ids, new-folder refs). */
+  const [skip, setSkip] = useState<ReadonlySet<string>>(() => new Set());
+  const [saveMetadata, setSaveMetadata] = useState(true);
   const [applying, setApplying] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -126,6 +142,7 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
       });
       if (controller.signal.aborted) return;
       let { plan, warnings } = res;
+      const metadata = res.metadata ?? [];
       if (selection) {
         const trimmed = normalizeOrganizePlan(restrictPlan(plan, selection), data.folders, data.docs);
         plan = trimmed.plan;
@@ -134,7 +151,9 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
       setOpenRefs(null);
       setView('after');
       setRemoveEmpty(true);
-      setStep({ kind: 'review', plan, warnings });
+      setSkip(new Set());
+      setSaveMetadata(true);
+      setStep({ kind: 'review', plan, warnings, metadata });
     } catch (err) {
       if (isAbortLike(err, controller.signal)) return;
       console.error('[library] organiser failed', err);
@@ -154,8 +173,11 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
   const review = step.kind === 'review' ? step : null;
   const preview = useMemo(() => {
     if (!review || !data) return null;
-    const plan = removeEmpty ? review.plan : { ...review.plan, deleteEmptyFolderIds: [] };
     try {
+      let plan = removeEmpty ? review.plan : { ...review.plan, deleteEmptyFolderIds: [] };
+      // Unticked changes: re-check what's left (a folder that keeps a document can't be removed,
+      // a new folder nothing goes into isn't created).
+      if (skip.size) plan = normalizeOrganizePlan(skipPlanItems(plan, skip), data.folders, data.docs).plan;
       const { root, stats } = previewOrganizePlan(plan, data.folders, data.docs);
       const before = markPlanned(currentTree(data.index, ROOT_ID), plan);
       return { plan, after: root, stats, before };
@@ -163,7 +185,7 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
       console.error('[library] preview failed', err);
       return null;
     }
-  }, [review, data, removeEmpty]);
+  }, [review, data, removeEmpty, skip]);
 
   const defaultOpen = useMemo(() => (preview ? new Set([...initiallyOpen(preview.after), ...initiallyOpen(preview.before)]) : new Set<string>()), [preview]);
   const openSet = openRefs ?? defaultOpen;
@@ -191,6 +213,29 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
     };
   }, [review, data, removeEmpty]);
 
+  const choices = useMemo(() => {
+    if (!review || !data) return [];
+    const docs = new Map(data.docs.map((d) => [d.id, d]));
+    return planChoices(review.plan, data.index, docs, skip);
+  }, [review, data, skip]);
+  const toggleChoice = (key: string) =>
+    setSkip((cur) => {
+      const next = new Set(cur);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const groupChoice = (group: PlanChoiceGroup, skipped: boolean) => setSkip((cur) => setGroupSkipped(cur, group, skipped));
+  const metadataCounts = useMemo(() => {
+    const list = review?.metadata ?? [];
+    return {
+      docs: list.length,
+      summaries: list.filter((c) => c.patch.summary).length,
+      tags: list.filter((c) => c.patch.tags).length,
+      titles: list.filter((c) => c.patch.title).length,
+    };
+  }, [review]);
+
   const changes = preview ? planChangeCount(preview.plan) : 0;
   const anyChanges = review ? planChangeCount(review.plan) > 0 : false;
 
@@ -198,7 +243,7 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
     if (!preview || !changes) return;
     setApplying(true);
     try {
-      const snapshotId = await applyOrganizePlan(preview.plan, label);
+      const snapshotId = await applyOrganizePlan(preview.plan, label, { metadata: saveMetadata ? review?.metadata : [] });
       closeOrganizer();
       toast({
         title: label,
@@ -309,6 +354,12 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
           removeEmpty={removeEmpty}
           onRemoveEmpty={setRemoveEmpty}
           removed={lookups.removed}
+          choices={choices}
+          onToggleChoice={toggleChoice}
+          onGroupChoice={groupChoice}
+          metadata={metadataCounts}
+          saveMetadata={saveMetadata}
+          onSaveMetadata={setSaveMetadata}
         />
       )}
     </Sheet>

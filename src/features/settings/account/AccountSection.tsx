@@ -8,7 +8,7 @@ import { clearApiKey, getApiKey, maskKey, setApiKey, useApiKey } from '@/stores/
 import { getSettings, useSettings } from '@/stores/settings';
 import { confirmDialog, toast } from '@/stores/ui';
 import { timeAgo } from '@/lib/utils';
-import { SettingsGroup, SettingsRow, SwitchRow } from '../ui';
+import { SectionHeading, SettingsGroup, SettingsRow, SwitchRow } from '../ui';
 import { ApiKeyForm } from './ApiKeyForm';
 import { HowToGetKey, PrivacyNote } from './KeyHelp';
 import { ModelList } from './ModelList';
@@ -43,7 +43,7 @@ function ConnectedCard({ apiKey }: { apiKey: string }) {
         <Logo size={48} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <h3 className="text-[17px] font-semibold tracking-tight text-fg">Connected to Claude</h3>
+            <SectionHeading className="text-[17px] font-semibold tracking-tight text-fg">Connected to Claude</SectionHeading>
             <Badge tone="success" dot>
               Active
             </Badge>
@@ -74,7 +74,7 @@ function NotConnectedCard() {
         <KeyRound size={22} strokeWidth={1.9} />
       </span>
       <div className="min-w-0">
-        <h3 className="text-[17px] font-semibold tracking-tight text-fg">Not connected</h3>
+        <SectionHeading className="text-[17px] font-semibold tracking-tight text-fg">Not connected</SectionHeading>
         <p className="mt-1 text-[14px] leading-relaxed text-fg-muted">
           Add a Claude API key to start researching. Until then you can still read, organise and explore the sample document.
         </p>

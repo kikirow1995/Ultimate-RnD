@@ -81,7 +81,7 @@ export function useDocMenu(doc: Doc, mode: 'desktop' | 'phone'): MenuItem[] {
         { label: 'Markdown', icon: FileText, hint: '.md', onSelect: () => void downloadDoc(doc, 'md') },
         { label: 'Web page', icon: FileCode2, hint: '.html', onSelect: () => void downloadDoc(doc, 'html') },
         { label: 'JSON', icon: Braces, hint: '.json', onSelect: () => void downloadDoc(doc, 'json') },
-        { label: 'Print / Save as PDF', icon: Printer, onSelect: () => void printDoc() },
+        { label: 'Print or save as PDF', icon: Printer, onSelect: () => void printDoc() },
         { label: 'Copy as Markdown', icon: ClipboardCopy, onSelect: () => void copyAsMarkdown(doc) },
         { label: 'Share…', icon: Share, onSelect: () => void shareDoc(doc) },
       );

@@ -16,7 +16,7 @@ import { useCanDrag, useDragSource, useDropTarget } from './hooks/useDragDrop';
 import { useExpanded } from './hooks/useExpanded';
 import { useDirectDocCounts, useFolderIndex } from './hooks/useLibraryData';
 import { getCurrentDrag, type DropContext } from './logic/dnd';
-import { ancestorIds, subtreeTotals, visibleTreeRows, type TreeRow } from './logic/tree';
+import { ancestorIds, subtreeTotals, treeIndent, visibleTreeRows, type TreeRow } from './logic/tree';
 import { openFolderEditor, openImporter } from './sheets';
 
 const STORAGE_KEY = 'urnd-sidebar-folders-open';
@@ -246,7 +246,7 @@ const TreeItem = memo(function TreeItem({
           drop.state === 'invalid' && 'opacity-50',
           drag.dragging && 'opacity-45',
         )}
-        style={{ paddingLeft: 2 + depth * INDENT }}
+        style={{ paddingLeft: 2 + treeIndent(depth, INDENT) }}
       >
         {active && !viaDoc && <span className="absolute top-2 bottom-2 -left-3 w-[3px] rounded-r-full bg-accent" aria-hidden />}
         <button

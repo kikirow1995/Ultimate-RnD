@@ -1,10 +1,11 @@
 import { ArrowUp, History, Telescope } from 'lucide-react';
 import { Button } from '@/components/ui';
-import { formatDate, timeAgo } from '@/lib/utils';
+import { formatDate } from '@/lib/utils';
 import type { Doc } from '@/types';
 import { useDocUI } from '../DocUIContext';
 import { useVersionCount } from '../chrome/useDocMenu';
 import { scrollBehavior } from '../lib/dom';
+import { timeAgoInline } from '../lib/when';
 
 /** The end of the document: an invitation to go deeper, dates, versions and back to top. */
 export function DocFooter({ doc }: { doc: Doc }) {
@@ -33,7 +34,7 @@ export function DocFooter({ doc }: { doc: Doc }) {
       <div className="mt-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-5 text-[13px] text-fg-subtle">
         <p>
           Created {formatDate(doc.createdAt)}
-          {edited && <> · Edited {timeAgo(doc.updatedAt)}</>}
+          {edited && <> · Edited {timeAgoInline(doc.updatedAt)}</>}
         </p>
         <div className="-mr-2 flex items-center gap-1">
           {versions > 0 && (

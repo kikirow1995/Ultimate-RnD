@@ -78,7 +78,8 @@ export function ConnectStep({ onNext, onExploreSample }: { onNext: () => void; o
         title="Connect Claude"
         subtitle={
           <>
-            Research runs on your own Claude API key, so you pay Anthropic only for what you use.{' '}
+            Research runs on an API key from the Claude Console (platform.claude.com). You pay for what you use with credits there,
+            separately from any claude.ai subscription.{' '}
             {DEPTH_NOUN[defaults.depth].replace(/^a /, 'A ')} costs about <span className="font-semibold whitespace-nowrap text-fg">{cost}</span>.
           </>
         }

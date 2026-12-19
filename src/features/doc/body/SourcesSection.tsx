@@ -3,7 +3,7 @@ import { ArrowUpRight, ClipboardCopy } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { cn, hashHue, safeHref } from '@/lib/utils';
 import type { Source } from '@/types';
-import { copyWithToast, scrollToElement } from '../lib/dom';
+import { copyWithToast, flashElement, scrollToElement } from '../lib/dom';
 import { onSourceRequest } from '../lib/sourceJump';
 import { citedInDoc, formatReferenceList, groupSources, sourceDomain, sourceInitial, sourceRowId, sourceSite, sourceTitle } from '../logic/sources';
 import { sourcesKey } from './DocBody';
@@ -96,12 +96,18 @@ function SourcesList({ content, summary, takeaways, sources }: Props) {
   const total = groups.cited.length + groups.further.length;
   const [all, setAll] = useState(total <= FIRST + 2);
 
-  // A citation asked for its source: make sure the row is shown, then bring it into view.
+  // A citation asked for its source: make sure the row is shown, then bring it into view
+  // (and highlight the other sources of the same citation, e.g. all of [4-6]).
   useEffect(
     () =>
-      onSourceRequest(({ n }) => {
+      onSourceRequest(({ n, also }) => {
         setAll(true);
-        requestAnimationFrame(() => requestAnimationFrame(() => scrollToElement(sourceRowId(n), { flash: true, block: 'center' })));
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            scrollToElement(sourceRowId(n), { flash: true, block: 'center' });
+            for (const other of also ?? []) flashElement(sourceRowId(other));
+          }),
+        );
       }),
     [],
   );

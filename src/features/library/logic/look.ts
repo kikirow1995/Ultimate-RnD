@@ -52,6 +52,9 @@ export function suggestEmoji(name: string): string {
   return '';
 }
 
+/** Every folder colour, neutral slate first (the same order as FOLDER_COLORS in components/Brand). */
+export const FOLDER_PALETTE: FolderColor[] = ['slate', 'red', 'orange', 'amber', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'violet', 'pink'];
+
 /**
  * A colour for a new folder: one its siblings don't use yet (never the neutral slate),
  * picked at random so new folders don't all look alike.

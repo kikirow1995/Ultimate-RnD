@@ -55,7 +55,7 @@ function ModelRow({ model }: { model: PickerModel }) {
       </div>
       <div className="hidden shrink-0 text-right sm:block">
         <p className="text-[13px] font-semibold text-fg tabular">
-          {formatPrice(model.inputPrice)} <span className="font-normal text-fg-faint">/</span> {formatPrice(model.outputPrice)}
+          {formatPrice(model.inputPrice)} <span className="font-normal text-fg-subtle">/</span> {formatPrice(model.outputPrice)}
         </p>
         <p className="mt-0.5 text-[11px] leading-tight text-fg-subtle">
           in / out

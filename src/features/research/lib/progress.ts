@@ -73,10 +73,12 @@ export function agentProgress(a: Pick<AgentState, 'status' | 'searches'>, search
     case 'done':
     case 'error':
     case 'declined':
-    case 'cancelled':
       return 1;
     case 'waiting':
       return 0;
+    // Stopped part-way: count only what it got through, so a stopped run's bar doesn't
+    // jump as if every agent had finished.
+    case 'cancelled':
     case 'running':
       if (!webSearch) return 0.5;
       return Math.min(0.9, 0.12 + (a.searches.length / Math.max(1, searchesPerAgent)) * 0.7);

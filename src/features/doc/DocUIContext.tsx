@@ -13,8 +13,8 @@ export interface DocUIState {
   sheet: DocSheet | null;
   /** The full-screen Markdown editor. */
   editor: boolean;
-  /** Source shown in the phone citation sheet. */
-  citation: number | null;
+  /** Sources shown in the phone citation sheet (every number of the tapped citation). */
+  citation: number[] | null;
 }
 
 export interface DocUIActions {
@@ -24,7 +24,8 @@ export interface DocUIActions {
   openSheet: (sheet: DocSheet) => void;
   closeSheet: () => void;
   setEditor: (open: boolean) => void;
-  showCitation: (n: number | null) => void;
+  /** Show one source, or all of a citation group such as [2, 3]; null closes the sheet. */
+  showCitation: (n: number | readonly number[] | null) => void;
 }
 
 type Ctx = DocUIState &
@@ -45,7 +46,7 @@ export function DocUIProvider({ children, initialEditor = false }: { children: R
       openSheet: (sheet) => setState((s) => ({ ...s, sheet })),
       closeSheet: () => setState((s) => ({ ...s, sheet: null })),
       setEditor: (editor) => setState((s) => ({ ...s, editor, sheet: editor ? null : s.sheet })),
-      showCitation: (citation) => setState((s) => ({ ...s, citation })),
+      showCitation: (n) => setState((s) => ({ ...s, citation: n === null ? null : typeof n === 'number' ? [n] : [...n] })),
     }),
     [],
   );

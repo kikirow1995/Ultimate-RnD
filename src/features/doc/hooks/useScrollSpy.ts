@@ -35,30 +35,47 @@ export function useScrollSpy(ids: readonly string[], version: unknown): string |
     let io: IntersectionObserver | null = null;
     let frame = 0;
     let tries = 0;
+    let collectedAt = 0;
     const update = () => setActive(activeAmong(els));
-
-    // Headings render a frame or two after the content arrives: wait for them.
-    const attach = () => {
+    const collect = () => {
+      collectedAt = performance.now();
       els = wanted.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
-      if (els.length < wanted.length && tries++ < 40) {
-        frame = requestAnimationFrame(attach);
-        return;
-      }
+      io?.disconnect();
       io = new IntersectionObserver(update, { rootMargin: `-${SPY_LINE}px 0px 0px 0px`, threshold: [0, 1] });
       els.forEach((el) => io!.observe(el));
       update();
     };
+    // Some headings missing (a slow first render) or replaced by a re-render: look again.
+    const stale = () => els.length < wanted.length || els.some((el) => !el.isConnected);
+
+    // Headings render a frame or two after the content arrives: wait for them.
+    const attach = () => {
+      if (wanted.some((id) => !document.getElementById(id)) && tries++ < 40) {
+        frame = requestAnimationFrame(attach);
+        return;
+      }
+      collect();
+    };
     attach();
     // The last sections may never reach the line: settle them while the page is at the bottom
-    // (and once more on the way back up).
+    // (and once more on the way back up). A slow device may still have been rendering when
+    // the headings were collected: scrolling picks up the rest (at most twice a second).
     let nearBottom = false;
+    let rest = 0;
     const stop = onScrollFraction((f) => {
+      if (io && stale() && performance.now() - collectedAt > 500) collect();
       const now = f > 0.985;
       if (now || nearBottom) update();
       nearBottom = now;
+      // The observer only reports headings it sees cross the line. A jump (a long or instant
+      // scroll, or the correction after blocks above a target change size) can carry headings
+      // from below the screen to above the line unseen: work it out again once the page rests.
+      window.clearTimeout(rest);
+      rest = window.setTimeout(() => (stale() ? collect() : update()), 120);
     });
     return () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(rest);
       io?.disconnect();
       stop();
     };

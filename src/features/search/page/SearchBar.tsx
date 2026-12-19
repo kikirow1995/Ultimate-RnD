@@ -73,7 +73,9 @@ export function SearchBar({ query, onQuery, onSubmit, filter, onFilter, counts }
             <label
               className={cn(
                 'group flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-2xl border bg-surface pr-1.5 pl-4 shadow-card transition-[border-color,box-shadow] duration-200 sm:h-14 sm:rounded-[18px] sm:pl-5',
-                focused ? 'border-accent/50 shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_14%,transparent)]' : 'border-line hover:border-line-strong',
+                focused
+                  ? 'shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_14%,transparent)] dark:border-accent/80 light:border-accent-ink'
+                  : 'border-line hover:border-line-strong',
               )}
             >
               <Search size={19} strokeWidth={2.1} className={cn('shrink-0 transition-colors', focused ? 'text-accent-ink' : 'text-fg-subtle')} aria-hidden />
@@ -91,7 +93,7 @@ export function SearchBar({ query, onQuery, onSubmit, filter, onFilter, counts }
                 autoCorrect="off"
                 autoCapitalize="off"
                 spellCheck={false}
-                className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-fg outline-none placeholder:text-fg-faint sm:text-[17px] [&::-webkit-search-cancel-button]:appearance-none"
+                className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-fg outline-none placeholder:text-fg-subtle sm:text-[17px] [&::-webkit-search-cancel-button]:appearance-none"
               />
               {query && (
                 <button

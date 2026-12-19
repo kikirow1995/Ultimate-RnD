@@ -77,11 +77,17 @@ export function buildPaletteGroups({ query, hits, recent, actions }: PaletteInpu
 export const flatten = (groups: PaletteGroup[]): PaletteItem[] => groups.flatMap((g) => g.items);
 
 /**
- * The row Enter acts on before the user moves: the best library match when every word
- * matched, otherwise "Research … with Claude" (or the first row of the empty palette).
+ * The row Enter acts on before the user moves: a command whose name was typed in full,
+ * else the best library match when every word matched, otherwise "Research … with Claude"
+ * (or the first row of the empty palette).
  */
-export function defaultIndex(groups: PaletteGroup[], mode: MatchMode): number {
+export function defaultIndex(groups: PaletteGroup[], mode: MatchMode, query = ''): number {
   const items = flatten(groups);
+  const typed = query.trim().toLowerCase();
+  if (typed) {
+    const command = items.findIndex((item) => item.type === 'action' && item.action.label.toLowerCase() === typed);
+    if (command >= 0) return command;
+  }
   if (items[0]?.type !== 'research') return 0;
   return items.length > 1 && mode !== 'or' ? 1 : 0;
 }

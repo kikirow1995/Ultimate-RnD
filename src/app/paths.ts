@@ -28,6 +28,18 @@ export const paths = {
   tag: (tag: string) => `/tags/${encodeURIComponent(tag)}`,
 } as const;
 
+/**
+ * Finish decoding a route param. The router has already applied decodeURI, so a tag such as
+ * "100% renewable" arrives with a bare "%" that decodeURIComponent would throw on.
+ */
+export function decodeParam(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 /** Navigate from anywhere, including non-React code (job runner, toasts). */
 export function go(to: string, opts?: { replace?: boolean }): void {
   navigate(to, opts);

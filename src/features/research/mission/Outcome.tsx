@@ -8,7 +8,7 @@ import { useDoc, useFolderPath } from '@/db/hooks';
 import { paths } from '@/app/paths';
 import { cn, formatUsd } from '@/lib/utils';
 import { approxWords } from '../lib/progress';
-import { formatClock } from '../lib/estimate';
+import { formatTook } from '../lib/estimate';
 import { classifyJobError } from '../lib/errors';
 
 /* ───────────── Celebration ───────────── */
@@ -138,7 +138,7 @@ export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elaps
       <dl className="mx-auto mt-5 grid max-w-[560px] grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat icon={Globe} label="Sources" value={job.sources.length} />
         <Stat icon={FileText} label="Words" value={words ? words.toLocaleString() : '—'} />
-        <Stat icon={Timer} label="Took" value={formatClock(elapsed)} />
+        <Stat icon={Timer} label="Took" value={formatTook(elapsed)} />
         <Stat icon={Coins} label="Cost" value={formatUsd(job.usage.costUsd)} />
       </dl>
       {!missing && (
@@ -177,7 +177,7 @@ export function ErrorPanel({ job, onRetry, onStartOver, onSettings }: { job: Job
     >
       <p>{info.hint}</p>
       {job.error && <p className="mt-2 rounded-[12px] bg-surface/70 px-3 py-2 text-[13px] text-fg-muted ring-1 ring-line">{job.error}</p>}
-      <p className="mt-2 text-[13px] text-fg-subtle">Try again keeps the work the agents already finished.</p>
+      {job.agents.some((a) => a.status === 'done') && <p className="mt-2 text-[13px] text-fg-subtle">Try again keeps the work the agents already finished.</p>}
     </Panel>
   );
 }

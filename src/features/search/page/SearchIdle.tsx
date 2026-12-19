@@ -61,7 +61,7 @@ function RecentSearches({ recent, onPick }: { recent: string[]; onPick: (query: 
             <button
               type="button"
               onClick={() => onPick(q)}
-              className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-2 pl-4 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)]"
+              className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-2 pl-4 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:shadow-[inset_0_0_0_2px_var(--focus-ring)]"
             >
               <Search size={16} className="shrink-0 text-fg-faint" aria-hidden />
               <span className="min-w-0 flex-1 truncate text-[15px] text-fg">{q}</span>
@@ -99,7 +99,7 @@ function TagCloud({ tags }: { tags: { tag: string; count: number }[] }) {
               key={tag}
               href={paths.tag(tag)}
               className={cn(
-                'inline-flex items-center rounded-full border font-medium transition-colors outline-none focus-visible:shadow-[0_0_0_2px_var(--accent)] active:scale-[0.98]',
+                'inline-flex items-center rounded-full border font-medium transition-colors outline-none focus-visible:shadow-[0_0_0_2px_var(--focus-ring)] active:scale-[0.98]',
                 big
                   ? 'h-10 border-transparent bg-accent-soft px-4 text-[15px] text-accent-ink hover:bg-accent/20'
                   : 'border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg',
@@ -107,9 +107,9 @@ function TagCloud({ tags }: { tags: { tag: string; count: number }[] }) {
                 !big && !mid && 'h-8 px-3 text-[13px]',
               )}
             >
-              <span className={cn(big ? 'opacity-70' : 'text-fg-faint')}>#</span>
+              <span className={cn(big ? 'font-normal' : 'text-fg-subtle')}>#</span>
               {tag}
-              <span className={cn('ml-1.5 tabular text-[12px]', big ? 'opacity-70' : 'text-fg-faint')}>{count}</span>
+              <span className={cn('ml-1.5 tabular text-[12px]', big ? 'font-normal' : 'text-fg-subtle')}>{count}</span>
             </Link>
           );
         })}

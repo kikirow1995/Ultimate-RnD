@@ -13,7 +13,7 @@ import { ChevronDown, Minus, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const control =
-  'w-full rounded-[14px] border border-line bg-surface-2 text-fg placeholder:text-fg-faint transition-[border-color,box-shadow,background] outline-none focus:border-accent/60 focus:bg-surface focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_16%,transparent)] disabled:opacity-60';
+  'w-full rounded-[14px] border border-line bg-surface-2 text-fg placeholder:text-fg-subtle transition-[border-color,box-shadow,background] outline-none dark:focus:border-accent/60 light:focus:border-accent-ink focus:bg-surface focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_16%,transparent)] disabled:opacity-60';
 
 export function Field({
   label,

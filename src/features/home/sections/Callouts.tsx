@@ -38,7 +38,8 @@ export function ConnectCard({ step }: { step: number }) {
               Connect Claude to start researching
             </h2>
             <p className="mt-1 max-w-xl text-[14px] leading-relaxed text-fg-muted">
-              Add your Anthropic API key once. It stays on this device, and you choose the model, effort and how many agents work for you.
+              Add an API key from the Claude Console once (it’s separate from a claude.ai subscription). It stays on this device, and you
+              choose the model, effort and how many agents work for you.
             </p>
           </div>
         </div>

@@ -24,7 +24,7 @@ import { QUICK_FILTERS, applyQuickFilter, quickFilterCounts, recentlyOpened, typ
 import { docKey, folderKey } from './logic/selection';
 import { sortDocs, sortFolders } from './logic/sort';
 import { ancestorIds, pathLabel, statsFor } from './logic/tree';
-import { setFavorite, trashItems, type Items } from './ops';
+import { addTag, setFavorite, trashItems, type Items } from './ops';
 import { openImporter, openMoveSheet, openOrganizer } from './sheets';
 import { folderCountsLabel } from './components/FolderCard';
 
@@ -117,7 +117,7 @@ function LibraryView({ id, data }: { id: ID; data: LibraryData }) {
     ? folder.description || folderCountsLabel(statsFor(index, id))
     : libraryEmpty
       ? undefined
-      : `${allDocs.length} ${allDocs.length === 1 ? 'document' : 'documents'} in ${allFolders.length} ${allFolders.length === 1 ? 'folder' : 'folders'}`;
+      : `${allDocs.length.toLocaleString()} ${allDocs.length === 1 ? 'document' : 'documents'} in ${allFolders.length.toLocaleString()} ${allFolders.length === 1 ? 'folder' : 'folders'}`;
 
   return (
     <Page className={cn(selection.mode && 'pb-40 lg:pb-32')}>
@@ -134,7 +134,7 @@ function LibraryView({ id, data }: { id: ID; data: LibraryData }) {
               <Chip key={f.id} selected={filter === f.id} onClick={() => setFilter(f.id)}>
                 {f.label}
                 {f.id !== 'all' && counts[f.id] > 0 && (
-                  <span className={cn('tabular text-[12px]', filter === f.id ? 'text-bg/70' : 'text-fg-faint')}>{counts[f.id]}</span>
+                  <span className={cn('tabular text-[12px]', filter === f.id ? 'text-bg/70' : 'text-fg-faint')}>{counts[f.id].toLocaleString()}</span>
                 )}
               </Chip>
             ))}
@@ -197,6 +197,7 @@ function LibraryView({ id, data }: { id: ID; data: LibraryData }) {
         onClose={selection.exit}
         onMove={() => openMoveSheet(selection.items)}
         onFavorite={() => void setFavorite(selection.items.docIds, !allFavorite)}
+        onTag={() => void addTag(selection.items.docIds)}
         onOrganize={() => {
           openOrganizer({ folderId: filter === 'all' ? id : ROOT_ID, ...selection.items });
           selection.exit();

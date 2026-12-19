@@ -39,7 +39,7 @@ function Lines({ title, sub, trailing }: { title: ReactNode; sub?: ReactNode; tr
 
 function Path({ path, ranges, className }: { path?: string; ranges?: [number, number][]; className?: string }) {
   return (
-    <span className={cn('flex min-w-0 items-center gap-1 text-[12px] text-fg-faint', className)}>
+    <span className={cn('flex min-w-0 items-center gap-1 text-[12px] text-fg-subtle', className)}>
       <FolderIcon size={11} strokeWidth={2.2} className="shrink-0" aria-hidden />
       <Highlight text={path ?? 'Library'} ranges={ranges} className="truncate" markClassName="bg-accent/15" />
     </span>
@@ -63,7 +63,7 @@ export function RowContent({ item, active }: { item: PaletteItem; active: boolea
             }
             sub={<span className="block truncate text-[12.5px] text-fg-subtle">Agents search the web and write it up</span>}
             trailing={
-              <span className="hidden shrink-0 items-center gap-1 text-[11.5px] text-fg-faint sm:flex">
+              <span className="hidden shrink-0 items-center gap-1 text-[11.5px] text-fg-subtle sm:flex">
                 <Kbd>{MOD_KEY}</Kbd>
                 <Kbd>↵</Kbd>
                 <span className="ml-0.5">starts now</span>
@@ -96,7 +96,7 @@ export function RowContent({ item, active }: { item: PaletteItem; active: boolea
           <DocCover hue={doc.hue} seed={doc.title} emoji={doc.emoji} variant="thumb" className="size-9 shrink-0 rounded-[10px] [&>span]:text-[17px]!" />
           <Lines
             title={doc.title}
-            trailing={<span className="hidden max-w-[40%] shrink-0 truncate text-[12px] text-fg-faint sm:block">{item.path ?? 'Library'}</span>}
+            trailing={<span className="hidden max-w-[40%] shrink-0 truncate text-[12px] text-fg-subtle sm:block">{item.path ?? 'Library'}</span>}
             sub={<span className="block truncate text-[12px] text-fg-subtle">{`Opened ${timeAgo(doc.lastOpenedAt ?? doc.updatedAt)}`}</span>}
           />
         </>
@@ -138,7 +138,7 @@ export function RowContent({ item, active }: { item: PaletteItem; active: boolea
             <FolderGlyph color={hit.color} emoji={hit.emoji} size={36} />
             <Lines
               title={<Highlight text={hit.title} ranges={hit.titleRanges} />}
-              trailing={<span className="shrink-0 text-[12px] text-fg-faint tabular">{countLabel(hit.count)}</span>}
+              trailing={<span className="shrink-0 text-[12px] text-fg-subtle tabular">{countLabel(hit.count)}</span>}
               sub={<Path path={hit.path} ranges={hit.pathRanges} className="mt-0.5" />}
             />
           </>
@@ -150,7 +150,7 @@ export function RowContent({ item, active }: { item: PaletteItem; active: boolea
           </Tile>
           <Lines
             title={<Highlight text={hit.title} ranges={hit.titleRanges} />}
-            trailing={<span className="shrink-0 text-[12px] text-fg-faint tabular">{countLabel(hit.count)}</span>}
+            trailing={<span className="shrink-0 text-[12px] text-fg-subtle tabular">{countLabel(hit.count)}</span>}
           />
         </>
       );

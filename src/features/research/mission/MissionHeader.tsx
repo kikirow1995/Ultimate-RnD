@@ -8,7 +8,7 @@ import { useScrolled } from '../ui/hooks';
 import { FROSTED } from '../ui/surfaces';
 import { StatusPill } from '../ui/StatusPill';
 import { agentCounts, type JobTiming } from '../lib/progress';
-import { formatClock, formatRemaining } from '../lib/estimate';
+import { formatClock, formatRemaining, formatTook } from '../lib/estimate';
 import { PhaseStepper } from './PhaseStepper';
 
 /** Sticky bar: back, the run's title once scrolled, a contextual action and a menu. */
@@ -98,7 +98,7 @@ export function MissionHero({
       </div>
 
       <dl className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat icon={Timer} label={live ? 'Elapsed' : job.status === 'done' ? 'Took' : 'Ran for'} value={!live && timing.elapsed < 1000 ? '—' : formatClock(timing.elapsed)} />
+        <Stat icon={Timer} label={live ? 'Elapsed' : job.status === 'done' ? 'Took' : 'Ran for'} value={live ? formatClock(timing.elapsed) : formatTook(timing.elapsed)} />
         <Stat icon={Coins} label={live ? 'Cost so far' : 'Cost'} value={formatUsd(job.usage.costUsd)} />
         <Stat icon={Users} label="Agents" value={counts.total ? `${counts.done} of ${counts.total} done` : '—'} />
         <Stat icon={Globe} label="Sources" value={job.sources.length} />

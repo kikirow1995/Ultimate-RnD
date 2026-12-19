@@ -48,7 +48,7 @@ export function SeeAll({ href, label = 'See all' }: { href: string; label?: stri
   );
 }
 
-export const Count = ({ n }: { n: number }) => <span className="tabular text-[13px] font-medium text-fg-faint">{n}</span>;
+export const Count = ({ n }: { n: number }) => <span className="tabular text-[13px] font-medium text-fg-subtle">{n}</span>;
 
 /** Larger screens show this many rail cards until "Show all". */
 export const RAIL_PREVIEW = 4;

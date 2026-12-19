@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, Info, Sparkles, X, XCircle } from 'lucide-react';
 import { useUI, type ToastTone } from '@/stores/ui';
@@ -26,6 +26,25 @@ const toneColor: Record<ToastTone, string> = {
 export function Toaster() {
   const toasts = useUI((s) => s.toasts);
   const dismiss = useUI((s) => s.dismissToast);
+  const holdToast = useUI((s) => s.holdToast);
+  // Why each toast is held open: the pointer is on it, or focus is in it.
+  const holds = useRef(new Map<string, Set<'pointer' | 'focus'>>());
+  const hold = (id: string, why: 'pointer' | 'focus', on: boolean) => {
+    const reasons = holds.current.get(id) ?? new Set();
+    if (on) reasons.add(why);
+    else reasons.delete(why);
+    if (reasons.size) holds.current.set(id, reasons);
+    else holds.current.delete(id);
+    holdToast(id, reasons.size > 0);
+  };
+  const close = (id: string, card: Element | null) => {
+    dismiss(id);
+    // Focus was on the toast: hand it to the page rather than leave it nowhere once the toast has gone.
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body || card?.contains(active)) document.getElementById('main')?.focus({ preventScroll: true });
+    });
+  };
   return (
     <div
       aria-live="polite"
@@ -44,6 +63,12 @@ export function Toaster() {
               transition={{ type: 'spring', damping: 30, stiffness: 420 }}
               className="pointer-events-auto flex w-full max-w-[420px] items-start gap-3 rounded-2xl border border-line bg-surface/95 p-3.5 pr-2 shadow-pop backdrop-blur-xl"
               role="status"
+              onPointerEnter={() => hold(t.id, 'pointer', true)}
+              onPointerLeave={() => hold(t.id, 'pointer', false)}
+              onFocus={() => hold(t.id, 'focus', true)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) hold(t.id, 'focus', false);
+              }}
             >
               <Icon size={19} className={cn('mt-0.5 shrink-0', toneColor[t.tone])} aria-hidden />
               <div className="min-w-0 flex-1">
@@ -53,9 +78,9 @@ export function Toaster() {
               {t.action && (
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
                     t.action!.onClick();
-                    dismiss(t.id);
+                    close(t.id, e.currentTarget.parentElement);
                   }}
                   className="shrink-0 rounded-lg px-2.5 py-1 text-[13px] font-semibold text-accent-ink hover:bg-accent-soft"
                 >
@@ -65,7 +90,7 @@ export function Toaster() {
               <button
                 type="button"
                 aria-label="Dismiss"
-                onClick={() => dismiss(t.id)}
+                onClick={(e) => close(t.id, e.currentTarget.parentElement)}
                 className="grid size-7 shrink-0 place-items-center rounded-lg text-fg-faint hover:bg-surface-2 hover:text-fg"
               >
                 <X size={15} />

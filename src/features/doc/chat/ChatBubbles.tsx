@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react';
-import { CircleAlert, Copy, Globe, KeyRound, NotebookPen, RotateCcw, Sparkles } from 'lucide-react';
+import { CircleAlert, CircleStop, Copy, Globe, KeyRound, NotebookPen, RotateCcw, Sparkles } from 'lucide-react';
+import { STOPPED } from '@/ai/chat';
 import { Link } from 'wouter';
 import { Button } from '@/components/ui';
 import { DocRenderer } from '@/doc/DocRenderer';
@@ -67,11 +68,24 @@ interface AnswerProps {
 export const AssistantBubble = memo(
   function AssistantBubble({ message, index, sources, onCitation, onSaveToNotes, onRetry }: AnswerProps) {
     const text = message.text.trim();
+    // Stopping is the reader's choice: say so calmly rather than as a failure.
+    const stopped = message.error === STOPPED;
     return (
       <div>
         <AssistantHeader />
         {text && <DocRenderer content={text} sources={sources} onCitationClick={onCitation} compact idPrefix={`c${index}-`} />}
-        {message.error && (
+        {stopped && (
+          <div className="mt-1 flex items-center gap-2 rounded-[14px] border border-line bg-surface-2 px-3 py-2 text-[13.5px] text-fg-muted">
+            <CircleStop size={16} className="shrink-0 text-fg-subtle" aria-hidden />
+            <p className="min-w-0 flex-1">{text ? 'You stopped this answer early.' : 'You stopped this answer.'}</p>
+            {onRetry && (
+              <Button size="xs" variant="secondary" icon={RotateCcw} onClick={onRetry}>
+                Ask again
+              </Button>
+            )}
+          </div>
+        )}
+        {message.error && !stopped && (
           <div
             className={cn(
               'mt-1 flex items-start gap-2 rounded-[14px] border px-3 py-2.5 text-[13.5px] text-fg',

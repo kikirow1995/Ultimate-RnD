@@ -180,7 +180,7 @@ function Mission({ job }: { job: Job }) {
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_368px]">
           <div className="flex min-w-0 flex-col gap-6">
-            {(writingOrLater || (live && hasDraft)) && <DraftPreview job={job} active={live} showThinking={showThinking} />}
+            {(writingOrLater || (live && hasDraft)) && <DraftPreview job={job} active={job.status === 'writing'} showThinking={showThinking} />}
             <PlanCard job={job} live={live} showThinking={showThinking} />
             <AgentsSection job={job} jobLive={live} showThinking={showThinking} onOpen={setAgentId} />
           </div>

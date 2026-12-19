@@ -7,7 +7,7 @@ import { Check, ChevronRight, CornerDownLeft, LibraryBig } from 'lucide-react';
 import { FolderGlyph } from '@/components/Brand';
 import { cn } from '@/lib/utils';
 import { ROOT_ID, type ID } from '@/types';
-import type { TreeRow } from '../logic/tree';
+import { treeIndent, type TreeRow } from '../logic/tree';
 
 function Highlight({ text, query }: { text: string; query: string }) {
   const q = query.trim().toLowerCase();
@@ -55,7 +55,7 @@ function NewFolderRow({ depth, onCreate, onCancel }: { depth: number; onCreate: 
   return (
     <form
       className="flex h-12 items-center gap-2 pr-2"
-      style={{ paddingLeft: 10 + depth * INDENT + 22 }}
+      style={{ paddingLeft: 10 + treeIndent(depth, INDENT) + 22 }}
       onSubmit={(e) => {
         e.preventDefault();
         if (name.trim()) onCreate(name.trim());
@@ -138,7 +138,7 @@ export function FolderTreePicker({ rows, query, selected, onSelect, onToggle, ro
           isSel ? 'bg-accent-soft' : 'hover:bg-surface-2',
           st.disabled && 'cursor-not-allowed opacity-40 hover:bg-transparent',
         )}
-        style={{ paddingLeft: 6 + depth * INDENT }}
+        style={{ paddingLeft: 6 + treeIndent(depth, INDENT) }}
       >
         {opts.hasChildren && !query ? (
           <button

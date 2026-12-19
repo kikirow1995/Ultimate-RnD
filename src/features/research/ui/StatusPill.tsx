@@ -6,11 +6,15 @@ import { STATUS_LABEL, isActiveStatus } from '../lib/progress';
 
 type Tone = 'accent' | 'success' | 'danger' | 'warning' | 'neutral';
 
+/**
+ * On the pale light-theme tints the tone colours alone fall below 4.5:1 (Done was 3.9:1,
+ * Paused 3.8:1), so the label is deepened a quarter of the way towards the text colour.
+ */
 const TONE: Record<Tone, string> = {
-  accent: 'bg-accent-soft text-accent-ink',
-  success: 'bg-success-soft text-success',
-  danger: 'bg-danger-soft text-danger',
-  warning: 'bg-warning-soft text-warning',
+  accent: 'bg-accent-soft text-accent-ink light:text-[color:color-mix(in_oklab,var(--accent-ink)_75%,var(--fg))]',
+  success: 'bg-success-soft text-success light:text-[color:color-mix(in_oklab,var(--success)_75%,var(--fg))]',
+  danger: 'bg-danger-soft text-danger light:text-[color:color-mix(in_oklab,var(--danger)_75%,var(--fg))]',
+  warning: 'bg-warning-soft text-warning light:text-[color:color-mix(in_oklab,var(--warning)_75%,var(--fg))]',
   neutral: 'bg-surface-2 text-fg-muted border border-line',
 };
 

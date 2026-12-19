@@ -12,6 +12,7 @@ import { countWords, truncate } from '@/lib/utils';
 import { useApiKey } from '@/stores/apiKey';
 import { toast } from '@/stores/ui';
 import type { Doc } from '@/types';
+import { contentToApply } from '../logic/applyEdit';
 import { formatWordDelta } from '../logic/reading';
 import { extractSection } from '../logic/sections';
 
@@ -26,7 +27,11 @@ const FALLBACK_PRESETS = [
 type Phase =
   | { name: 'compose' }
   | { name: 'streaming'; text: string }
-  | { name: 'result'; content: string; summary: string }
+  /**
+   * `section`: the new text of the section edited (absent for the whole document).
+   * `base`: the document's text the edit was made from; `sectionId`: the section edited.
+   */
+  | { name: 'result'; content: string; summary: string; section?: string; base: string; sectionId?: string }
   | { name: 'error'; title: string; message: string; retryable: boolean };
 
 const ALL = '__all__';
@@ -36,10 +41,15 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
   const [instruction, setInstruction] = useState('');
   const [scope, setScope] = useState(ALL);
   const [phase, setPhase] = useState<Phase>({ name: 'compose' });
+  const [saving, setSaving] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const presets = EDIT_PRESETS.length ? EDIT_PRESETS : FALLBACK_PRESETS;
   const sections = useMemo(() => toc.filter((t) => t.level <= 3), [toc]);
-  const sectionLabel = scope === ALL ? 'the whole document' : `“${sections.find((s) => s.id === scope)?.text ?? 'this section'}”`;
+  // A section picked earlier may have been renamed or removed since: then it's the whole document
+  // (which is also what the picker shows).
+  const target = sections.find((s) => s.id === scope);
+  const activeScope = target ? scope : ALL;
+  const sectionLabel = target ? `“${target.text}”` : 'the whole document';
 
   // Start fresh each time the sheet opens; stop any edit still running when it closes.
   useEffect(() => {
@@ -57,6 +67,8 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
     if (!text || !hasKey) return;
     const ctrl = new AbortController();
     controller.current = ctrl;
+    const base = doc.content;
+    const sectionId = activeScope === ALL ? undefined : activeScope;
     let streamed = '';
     let frame = 0;
     setPhase({ name: 'streaming', text: '' });
@@ -64,7 +76,7 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
       const result = await editDocument({
         doc,
         instruction: text,
-        sectionId: scope === ALL ? undefined : scope,
+        sectionId,
         signal: ctrl.signal,
         onText: (d) => {
           streamed += d;
@@ -82,7 +94,7 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
         },
       });
       cancelAnimationFrame(frame);
-      if (!ctrl.signal.aborted) setPhase({ name: 'result', content: result.content, summary: result.summary });
+      if (!ctrl.signal.aborted) setPhase({ name: 'result', content: result.content, summary: result.summary, section: result.section, base, sectionId });
     } catch (err) {
       cancelAnimationFrame(frame);
       const info = describeError(err);
@@ -99,8 +111,13 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
     setPhase({ name: 'compose' });
   };
 
-  const apply = async (content: string) => {
+  const apply = async (result: Extract<Phase, { name: 'result' }>) => {
+    if (saving) return;
     const before = doc.content;
+    // If the document changed meanwhile (a follow-up finished, say), an edited section goes
+    // back into the text as it is now, not over it.
+    const { content } = contentToApply(result, before);
+    setSaving(true);
     try {
       await snapshotVersion(doc.id, `Before AI edit: ${truncate(instruction.trim(), 60)}`);
       await updateDoc(doc.id, { content });
@@ -114,6 +131,8 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
       });
     } catch {
       toast({ title: "Couldn't save the changes", description: 'Please try again.', tone: 'danger' });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -132,14 +151,15 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
         Stop
       </Button>
     ) : phase.name === 'result' ? (
+      // Three buttons wrap on a phone: each row is filled, so the primary one spans the second.
       <>
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="ghost" className="max-sm:grow" onClick={onClose}>
           Discard
         </Button>
-        <Button variant="secondary" icon={RotateCcw} onClick={() => setPhase({ name: 'compose' })}>
+        <Button variant="secondary" icon={RotateCcw} className="max-sm:grow" onClick={() => setPhase({ name: 'compose' })}>
           Change request
         </Button>
-        <Button variant="primary" onClick={() => void apply(phase.content)}>
+        <Button variant="primary" loading={saving} className="max-sm:grow" onClick={() => void apply(phase)}>
           Apply changes
         </Button>
       </>
@@ -211,7 +231,7 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
                 Apply to
               </label>
               <div className="mt-1.5">
-                <Select id="doc-ai-scope" value={scope} onChange={(e) => setScope(e.target.value)} className="text-base sm:text-[14.5px]">
+                <Select id="doc-ai-scope" value={activeScope} onChange={(e) => setScope(e.target.value)} className="text-base sm:text-[14.5px]">
                   <option value={ALL}>The whole document</option>
                   {sections.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -245,7 +265,16 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
         </div>
       )}
 
-      {phase.name === 'result' && <ResultView doc={doc} scope={scope} content={phase.content} summary={phase.summary} />}
+      {phase.name === 'result' && (
+        <ResultView
+          doc={doc}
+          scope={activeScope}
+          content={phase.content}
+          section={phase.section}
+          summary={phase.summary}
+          stale={contentToApply(phase, doc.content).stale}
+        />
+      )}
 
       {phase.name === 'error' && (
         <div role="alert" className="flex items-start gap-3 rounded-[16px] border border-danger/25 bg-danger-soft p-4">
@@ -260,11 +289,27 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
   );
 }
 
-function ResultView({ doc, scope, content, summary }: { doc: Doc; scope: string; content: string; summary: string }) {
-  const section = scope === ALL ? null : extractSection(content, scope);
+function ResultView({
+  doc,
+  scope,
+  content,
+  section,
+  summary,
+  stale,
+}: {
+  doc: Doc;
+  scope: string;
+  content: string;
+  section?: string;
+  summary: string;
+  /** The document changed after the edit started, and applying would replace that newer text. */
+  stale?: boolean;
+}) {
+  // A section edit shows just the new section: found by the edit itself, as its heading (and
+  // so its id) may have changed.
+  const preview = scope === ALL ? content : (section ?? extractSection(content, scope) ?? content);
   const before = scope === ALL ? doc.content : (extractSection(doc.content, scope) ?? doc.content);
-  const preview = section ?? content;
-  const delta = formatWordDelta(countWords(before), countWords(section ?? content));
+  const delta = formatWordDelta(countWords(before), countWords(preview));
 
   return (
     <div className="flex flex-col gap-4 pb-2">
@@ -278,6 +323,14 @@ function ResultView({ doc, scope, content, summary }: { doc: Doc; scope: string;
         </div>
         <p className="mt-1.5 text-[14px] leading-relaxed text-fg-muted">{summary.trim() || 'The text was revised as you asked.'}</p>
       </div>
+      {stale && (
+        <div role="status" className="flex items-start gap-3 rounded-[16px] border border-warning/25 bg-warning-soft p-3.5">
+          <CircleAlert size={18} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+          <p className="text-[13.5px] leading-snug text-fg-muted">
+            This document changed while Claude was editing it. Applying replaces those changes too, but the current text is kept in Versions.
+          </p>
+        </div>
+      )}
       <div>
         <p className="mb-2 text-[12px] font-semibold tracking-[0.08em] text-fg-subtle uppercase">Preview</p>
         <div className="rounded-[16px] border border-line bg-bg-elev p-4">

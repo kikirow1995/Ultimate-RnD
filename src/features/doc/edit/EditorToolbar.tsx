@@ -25,6 +25,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { Menu, type MenuItem } from '@/components/ui';
+import { useMediaQuery } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 import { insertTemplates, type InsertKind, type InsertTemplate } from '../logic/blockTemplates';
 import { insertBlock, insertLink, toggleHeading, toggleList, toggleQuote, toggleWrap, type TextState } from '../logic/markdownEdits';
@@ -86,8 +87,10 @@ function ToolButton({ icon: Icon, label, onClick }: { icon: LucideIcon; label: s
 
 /** Formatting buttons and the Insert menu (every interactive block, with a valid example). */
 export function EditorToolbar({ onAction, className }: { onAction: (action: EditAction) => void; className?: string }) {
+  // On phones the menu is a sheet titled "Insert" (the Menu's breakpoint), so no label as well.
+  const popover = useMediaQuery('(min-width: 640px)');
   const inserts: MenuItem[] = [
-    { type: 'label', label: 'Insert' },
+    ...(popover ? [{ type: 'label', label: 'Insert' } as const] : []),
     ...insertTemplates().map<MenuItem>((t) => ({ label: t.label, icon: iconFor(t), onSelect: () => onAction((s) => insertBlock(s, t.markdown)) })),
   ];
 

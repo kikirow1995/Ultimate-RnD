@@ -137,7 +137,7 @@ export function NotesPanel({ doc, onCitation, autoFocus }: { doc: Doc; onCitatio
             className="flex w-full flex-col items-center gap-2 rounded-[16px] border border-dashed border-line-strong px-6 py-12 text-center text-[14px] text-fg-muted hover:bg-surface-2"
           >
             <PenLine size={20} className="text-accent-ink" aria-hidden />
-            No notes yet. Tap to start writing.
+            No notes yet. Start writing.
           </button>
         )}
       </div>

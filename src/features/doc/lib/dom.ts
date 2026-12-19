@@ -18,16 +18,67 @@ export const isTouchLike = (): boolean =>
 export function scrollToElement(id: string, opts: { flash?: boolean; block?: ScrollLogicalPosition } = {}): boolean {
   const el = document.getElementById(id);
   if (!el) return false;
-  el.scrollIntoView({ behavior: scrollBehavior(), block: opts.block ?? 'start' });
+  const block = opts.block ?? 'start';
+  el.scrollIntoView({ behavior: scrollBehavior(), block });
   if (!el.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.setAttribute('tabindex', '-1');
   el.focus({ preventScroll: true });
-  if (opts.flash) {
-    el.classList.remove('doc-flash');
-    void el.offsetWidth; // restart the animation
-    el.classList.add('doc-flash');
-    window.setTimeout(() => el.classList.remove('doc-flash'), 1900);
-  }
+  if (opts.flash) flashElement(el);
+  settleOn(el, block);
   return true;
+}
+
+/** Anything the reader does that means "I'm scrolling myself now". */
+const TAKE_OVER = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
+/**
+ * A smooth scroll aims at where the target was when it started. Blocks on the way can still
+ * change size (a diagram renders as it scrolls past), leaving the target off by that much,
+ * even under the top bar. Once the page has stopped (and once more a moment later, for
+ * blocks that finish just after), put the target where it was meant to be, unless the
+ * reader has taken over.
+ */
+function settleOn(el: HTMLElement, block: ScrollLogicalPosition): void {
+  let stop = false;
+  const takeOver = () => (stop = true);
+  TAKE_OVER.forEach((t) => window.addEventListener(t, takeOver, { capture: true, passive: true }));
+  const finish = () => TAKE_OVER.forEach((t) => window.removeEventListener(t, takeOver, { capture: true }));
+  const realign = () => {
+    if (!stop && el.isConnected) el.scrollIntoView({ behavior: 'auto', block });
+  };
+
+  const startY = window.scrollY;
+  let lastY = startY;
+  let still = 0;
+  let frames = 0;
+  const tick = () => {
+    if (stop || !el.isConnected) return finish();
+    const y = window.scrollY;
+    still = y === lastY ? still + 1 : 0;
+    lastY = y;
+    frames++;
+    const moved = y !== startY;
+    // Done when the scroll has run and come to rest, or never started (already there).
+    if ((moved && still >= 8) || (!moved && frames >= 45) || frames > 600) {
+      realign();
+      window.setTimeout(() => {
+        realign();
+        finish();
+      }, 450);
+      return;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/** Briefly highlight an element (or the element with this id). */
+export function flashElement(target: string | HTMLElement): void {
+  const el = typeof target === 'string' ? document.getElementById(target) : target;
+  if (!el) return;
+  el.classList.remove('doc-flash');
+  void el.offsetWidth; // restart the animation
+  el.classList.add('doc-flash');
+  window.setTimeout(() => el.classList.remove('doc-flash'), 1900);
 }
 
 export async function copyText(text: string): Promise<boolean> {

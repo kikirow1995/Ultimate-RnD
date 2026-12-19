@@ -83,7 +83,8 @@ export function JobCard({
         <Thumb job={job} className="size-11 rounded-[13px]" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h3 className="truncate text-[14.5px] font-medium text-fg">{job.title}</h3>
+            {/* On a phone the action button leaves the title little room: two lines, not one cut short. */}
+            <h3 className="text-[14.5px] font-medium text-fg max-sm:line-clamp-2 max-sm:leading-snug sm:truncate">{job.title}</h3>
             {unseen(job) && <NewDot />}
           </div>
           <p className="truncate text-[12.5px] text-fg-subtle tabular">{meta.filter(Boolean).join(' · ')}</p>

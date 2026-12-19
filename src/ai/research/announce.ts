@@ -7,10 +7,21 @@ import { go, paths } from '@/app/paths';
 import { truncate } from '@/lib/utils';
 import { notify } from '@/pwa/system';
 import { getSettings } from '@/stores/settings';
-import { toast } from '@/stores/ui';
+import { toast, useUI } from '@/stores/ui';
 import type { Job } from '@/types';
 
+/** "Picking up where it left off" toasts still on screen, by job id. */
+const resumeToasts = new Map<string, string>();
+
+/** Once a run ends, its resume toast (with its "Cancel" action) no longer applies. */
+export function dismissResumeToast(jobId: string): void {
+  const id = resumeToasts.get(jobId);
+  if (id) useUI.getState().dismissToast(id);
+  resumeToasts.delete(jobId);
+}
+
 export function announceDone(job: Job): void {
+  dismissResumeToast(job.id);
   const docId = job.docId;
   if (!docId) return;
   const extended = job.kind === 'deepen' && job.request.append?.docId === docId;
@@ -26,6 +37,7 @@ export function announceDone(job: Job): void {
 }
 
 export function announceError(job: Job, error: FriendlyError): void {
+  dismissResumeToast(job.id);
   const title = `Couldn't finish “${truncate(job.title, 48)}”`;
   toast({
     title,
@@ -38,11 +50,16 @@ export function announceError(job: Job, error: FriendlyError): void {
 }
 
 export function announceResume(job: Job, onCancel: () => void): void {
-  toast({
+  const duration = 8000;
+  const id = toast({
     title: 'Picking up where it left off',
     description: job.title,
     tone: 'accent',
-    duration: 8000,
+    duration,
     action: { label: 'Cancel', onClick: onCancel },
   });
+  resumeToasts.set(job.id, id);
+  setTimeout(() => {
+    if (resumeToasts.get(job.id) === id) resumeToasts.delete(job.id);
+  }, duration);
 }

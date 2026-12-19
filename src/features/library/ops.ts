@@ -21,7 +21,7 @@ import { addSampleDocument } from '@/lib/sample';
 import { downloadBlob } from '@/lib/utils';
 import { ROOT_ID, type Doc, type Folder, type ID } from '@/types';
 import { describeItems } from './logic/selection';
-import { removeTagFrom, renameTagIn } from './logic/tags';
+import { normalizeTag, removeTagFrom, renameTagIn } from './logic/tags';
 
 export interface Items {
   docIds: ID[];
@@ -302,6 +302,35 @@ async function setTags(changes: { id: ID; tags: string[] }[]): Promise<void> {
   await db.transaction('rw', db.docs, async () => {
     for (const c of changes) await updateDoc(c.id, { tags: c.tags }, { touch: false });
   });
+}
+
+/** Ask for a tag and add it to these documents (Undo puts their tags back as they were). */
+export async function addTag(docIds: ID[]): Promise<boolean> {
+  if (!docIds.length) return false;
+  const many = docIds.length > 1;
+  const raw = await promptDialog({
+    title: many ? `Tag ${docIds.length} documents` : 'Add a tag',
+    message: 'Tags group related documents across folders.',
+    label: 'Tag',
+    placeholder: 'e.g. climate',
+    confirmLabel: 'Add tag',
+  });
+  const tag = normalizeTag(raw ?? '');
+  if (!tag) return false;
+  try {
+    const docs = (await db.docs.bulkGet(docIds)).filter((d): d is Doc => !!d && !d.deletedAt);
+    const before = docs.filter((d) => !(d.tags ?? []).includes(tag)).map((d) => ({ id: d.id, tags: [...(d.tags ?? [])] }));
+    await setTags(before.map((d) => ({ id: d.id, tags: [...d.tags, tag] })));
+    toast({
+      title: `Tagged ${docs.length === 1 ? 'document' : `${docs.length} documents`} #${tag}`,
+      tone: 'success',
+      ...(before.length ? { action: { label: 'Undo', onClick: () => void setTags(before).catch((err) => fail("Couldn't undo", err)) } } : {}),
+    });
+    return true;
+  } catch (err) {
+    fail("Couldn't add the tag", err);
+    return false;
+  }
 }
 
 /** Rename a tag on every document that has it (merging into an existing tag is fine). */

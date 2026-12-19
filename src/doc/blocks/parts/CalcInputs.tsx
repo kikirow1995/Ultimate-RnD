@@ -93,7 +93,11 @@ function NumberField({ id, input, value, onChange }: InputProps & { id: string }
         onFocus={(e) => {
           setDraft(editableText(value, decimals));
           const el = e.currentTarget;
-          requestAnimationFrame(() => el.select());
+          // select() also focuses (Chrome): skip it if focus has already moved on (fast Tab),
+          // or the field would pull focus back and trap the keyboard.
+          requestAnimationFrame(() => {
+            if (document.activeElement === el) el.select();
+          });
         }}
         onChange={(e) => {
           setDraft(e.target.value);

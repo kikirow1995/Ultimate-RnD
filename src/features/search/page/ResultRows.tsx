@@ -7,7 +7,7 @@ import type { SearchHit } from '../core/engine';
 import { Highlight } from '../Highlight';
 
 const row =
-  'flex w-full gap-3.5 px-4 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:shadow-[inset_0_0_0_2px_var(--accent)] active:bg-surface-3';
+  'flex w-full gap-3.5 px-4 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:shadow-[inset_0_0_0_2px_var(--focus-ring)] active:bg-surface-3';
 
 const docsLabel = (n = 0) => (n ? `${n} ${n === 1 ? 'doc' : 'docs'}` : 'Empty');
 
@@ -70,7 +70,7 @@ export function TagResult({ hit, onOpen }: { hit: SearchHit; onOpen: () => void 
     <Link
       href={paths.tag(hit.id)}
       onClick={onOpen}
-      className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface pr-3.5 pl-3 text-[14px] font-medium text-fg shadow-card transition-colors outline-none hover:border-line-strong focus-visible:shadow-[0_0_0_2px_var(--accent)] active:scale-[0.98]"
+      className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface pr-3.5 pl-3 text-[14px] font-medium text-fg shadow-card transition-colors outline-none hover:border-line-strong focus-visible:shadow-[0_0_0_2px_var(--focus-ring)] active:scale-[0.98]"
     >
       <Hash size={14} strokeWidth={2.4} className="text-accent-ink" aria-hidden />
       <Highlight text={hit.title} ranges={hit.titleRanges} />
@@ -86,7 +86,7 @@ export function ResearchCta({ query, onResearch, className }: { query: string; o
       type="button"
       onClick={onResearch}
       className={cn(
-        'group relative flex w-full items-center gap-3.5 overflow-hidden rounded-[20px] border border-line bg-surface p-3.5 text-left shadow-card transition-[border-color,transform] duration-200 outline-none hover:border-accent/40 focus-visible:shadow-[0_0_0_2px_var(--accent)] active:scale-[0.99]',
+        'group relative flex w-full items-center gap-3.5 overflow-hidden rounded-[20px] border border-line bg-surface p-3.5 text-left shadow-card transition-[border-color,transform] duration-200 outline-none hover:border-accent/40 focus-visible:shadow-[0_0_0_2px_var(--focus-ring)] active:scale-[0.99]',
         className,
       )}
     >

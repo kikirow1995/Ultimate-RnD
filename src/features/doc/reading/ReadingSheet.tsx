@@ -14,11 +14,19 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** A growing "A" to see, and the size's name (as in Settings) for screen readers, not four "A"s. */
+const sized = (a: ReactNode, name: string) => (
+  <>
+    <span aria-hidden>{a}</span>
+    <span className="sr-only">{name}</span>
+  </>
+);
+
 const SIZES: { value: ReadingSize; label: ReactNode }[] = [
-  { value: 'sm', label: <span className="text-[12px]">A</span> },
-  { value: 'md', label: <span className="text-[14px]">A</span> },
-  { value: 'lg', label: <span className="text-[16px]">A</span> },
-  { value: 'xl', label: <span className="text-[18px]">A</span> },
+  { value: 'sm', label: sized(<span className="text-[12px]">A</span>, 'Small') },
+  { value: 'md', label: sized(<span className="text-[14px]">A</span>, 'Default') },
+  { value: 'lg', label: sized(<span className="text-[16px]">A</span>, 'Large') },
+  { value: 'xl', label: sized(<span className="text-[18px]">A</span>, 'Larger') },
 ];
 
 /** Type size, typeface and theme for reading. Saved in Settings, so every document uses them. */

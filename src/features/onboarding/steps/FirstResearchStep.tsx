@@ -60,7 +60,7 @@ export function FirstResearchStep({
         subtitle="Describe a topic in your own words, or pick an example. You can check the plan and settings before it starts."
       />
 
-      <form onSubmit={submit} className="card p-2 focus-within:border-accent/50 focus-within:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_14%,transparent)]">
+      <form onSubmit={submit} className="card p-2 dark:focus-within:border-accent/80 light:focus-within:border-accent-ink focus-within:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_14%,transparent)]">
         <label htmlFor="first-topic" className="sr-only">
           Research topic
         </label>

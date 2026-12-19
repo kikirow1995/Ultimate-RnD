@@ -9,6 +9,7 @@ import { restoreVersion } from '@/db/repo';
 import { countWords, formatDate, timeAgo } from '@/lib/utils';
 import { confirmDialog, toast } from '@/stores/ui';
 import type { Doc, DocVersion } from '@/types';
+import { timeAgoInline } from '../lib/when';
 
 function reasonIcon(reason: string): LucideIcon {
   if (/ai edit/i.test(reason)) return Sparkles;
@@ -65,7 +66,7 @@ export function VersionsSheet({ doc, open, onClose }: { doc: Doc; open: boolean;
     try {
       await restoreVersion(v.id);
       close();
-      toast({ title: 'Version restored', description: `From ${timeAgo(v.createdAt)}`, tone: 'success' });
+      toast({ title: 'Version restored', description: `From ${timeAgoInline(v.createdAt, { on: false })}`, tone: 'success' });
     } catch {
       toast({ title: "Couldn't restore this version", description: 'Please try again.', tone: 'danger' });
     } finally {
@@ -123,7 +124,7 @@ export function VersionsSheet({ doc, open, onClose }: { doc: Doc; open: boolean;
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[14.5px] font-medium text-fg">Current version</span>
-              <span className="mt-0.5 block text-[12.5px] text-fg-subtle">Edited {timeAgo(doc.updatedAt)}</span>
+              <span className="mt-0.5 block text-[12.5px] text-fg-subtle">Edited {timeAgoInline(doc.updatedAt)}</span>
             </span>
             <Badge tone="accent">Now</Badge>
           </div>

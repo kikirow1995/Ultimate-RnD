@@ -243,3 +243,17 @@ export function folderOptions(index: Pick<LibraryIndex, 'children'>): { id: ID; 
   walk(ROOT_ID, 0, '');
   return out;
 }
+
+/**
+ * Left indent (px) for a tree row at `depth`. The first `full` levels get the whole step,
+ * deeper ones a quarter step, and the indent stops at `max`: folders nested dozens of levels
+ * deep still leave room for their names in the sidebar or on a phone. (`aria-level` still
+ * tells assistive tech the true depth.)
+ */
+export function treeIndent(depth: number, step: number, opts: { full?: number; max?: number } = {}): number {
+  const full = opts.full ?? 5;
+  const max = opts.max ?? step * 6.5;
+  const d = Math.max(0, depth);
+  const px = Math.min(d, full) * step + Math.max(0, d - full) * (step / 4);
+  return Math.round(Math.min(max, px));
+}

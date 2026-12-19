@@ -34,8 +34,8 @@ export interface FolderCardProps {
 
 export function folderCountsLabel(stats: Pick<FolderStats, 'totalDocs' | 'subfolderCount'>): string {
   const parts: string[] = [];
-  if (stats.totalDocs) parts.push(`${stats.totalDocs} ${stats.totalDocs === 1 ? 'doc' : 'docs'}`);
-  if (stats.subfolderCount) parts.push(`${stats.subfolderCount} ${stats.subfolderCount === 1 ? 'folder' : 'folders'}`);
+  if (stats.totalDocs) parts.push(`${stats.totalDocs.toLocaleString()} ${stats.totalDocs === 1 ? 'doc' : 'docs'}`);
+  if (stats.subfolderCount) parts.push(`${stats.subfolderCount.toLocaleString()} ${stats.subfolderCount === 1 ? 'folder' : 'folders'}`);
   return parts.join(' · ') || 'Empty';
 }
 
@@ -182,14 +182,15 @@ function FolderCardImpl({
       </div>
       <div className="mt-auto pt-3">
         {link('line-clamp-2 text-[15px] leading-snug font-semibold tracking-[-0.01em] text-fg after:rounded-[20px]')}
-        <p className="mt-1 truncate text-[12.5px] text-fg-subtle tabular">
-          {status ?? (
-            <>
-              {folderCountsLabel(stats)}
-              <span className="hidden min-[400px]:inline"> · {timeAgo(stats.lastActivity || folder.updatedAt)}</span>
-            </>
-          )}
-        </p>
+        {status ? (
+          <p className="mt-1 truncate text-[12.5px] text-fg-subtle tabular">{status}</p>
+        ) : (
+          // One line: the time drops out whole when the counts leave no room for it (no "just n…").
+          <p className="mt-1 flex h-[18px] flex-wrap overflow-hidden text-[12.5px] leading-[18px] text-fg-subtle tabular">
+            <span className="max-w-full truncate">{folderCountsLabel(stats)}</span>
+            <span className="hidden whitespace-pre min-[400px]:inline"> · {timeAgo(stats.lastActivity || folder.updatedAt)}</span>
+          </p>
+        )}
       </div>
       <LazyMenu menu={menu} onClose={closeMenu} title={folder.name} />
     </div>

@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils';
 import type { Doc } from '@/types';
 import { addTags, removeTag } from '../logic/tags';
 
+const sameTags = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
+
 const chip =
   'inline-flex h-7 max-w-full items-center gap-1 rounded-full border border-line bg-surface/70 px-2.5 text-[12.5px] font-medium text-fg-muted transition-colors';
 
@@ -16,11 +18,19 @@ export function DocTags({ doc }: { doc: Pick<Doc, 'id' | 'tags'> }) {
   const [editing, setEditing] = useState(false);
   const [input, setInput] = useState('');
   const field = useRef<HTMLInputElement>(null);
-  const tags = doc.tags ?? [];
+  const toggle = useRef<HTMLButtonElement>(null);
+  // What we just saved, shown (and built on) until the database catches up, so quick edits
+  // (typing "a, b", holding Backspace) never work from stale tags.
+  const [pending, setPending] = useState<string[] | null>(null);
+  const stored = doc.tags ?? [];
+  if (pending && sameTags(pending, stored)) setPending(null);
+  const tags = pending ?? stored;
 
   const save = (next: string[]) => {
+    setPending(next);
     updateDoc(doc.id, { tags: next }, { touch: false }).catch((err: unknown) => {
       console.error('[doc] tags failed', err);
+      setPending(null);
       toast({ title: "Couldn't update the tags", description: 'Please try again.', tone: 'danger' });
     });
   };
@@ -34,9 +44,12 @@ export function DocTags({ doc }: { doc: Pick<Doc, 'id' | 'tags'> }) {
     setEditing(true);
     requestAnimationFrame(() => field.current?.focus());
   };
-  const close = () => {
-    commit();
+  // Closing removes the field (and maybe the button that was pressed): hand focus back to "Edit tags".
+  const close = (keep = true) => {
+    if (keep) commit();
+    else setInput('');
     setEditing(false);
+    requestAnimationFrame(() => toggle.current?.focus());
   };
 
   return (
@@ -47,9 +60,14 @@ export function DocTags({ doc }: { doc: Pick<Doc, 'id' | 'tags'> }) {
             <span className="truncate">#{t}</span>
             <button
               type="button"
-              onClick={() => save(removeTag(tags, t))}
+              onClick={() => {
+                // The chip (and this button) goes away: keep focus in the tag field.
+                field.current?.focus();
+                save(removeTag(tags, t));
+              }}
               aria-label={`Remove tag ${t}`}
-              className="grid size-5 place-items-center rounded-full text-fg-subtle hover:bg-surface-3 hover:text-fg"
+              // A bigger, invisible hit area than the 20px circle, for fingers.
+              className="relative grid size-5 place-items-center rounded-full text-fg-subtle after:absolute after:-inset-1.5 hover:bg-surface-3 hover:text-fg"
             >
               <X size={12} strokeWidth={2.5} aria-hidden />
             </button>
@@ -84,8 +102,7 @@ export function DocTags({ doc }: { doc: Pick<Doc, 'id' | 'tags'> }) {
               } else if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
-                setInput('');
-                setEditing(false);
+                close(false);
               } else if (e.key === 'Backspace' && !input && tags.length) {
                 save(tags.slice(0, -1));
               }
@@ -96,13 +113,13 @@ export function DocTags({ doc }: { doc: Pick<Doc, 'id' | 'tags'> }) {
             autoCapitalize="none"
             className="h-8 w-40 rounded-full border border-accent/50 bg-surface px-3 text-base text-fg outline-none placeholder:text-fg-faint focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_16%,transparent)] sm:h-7 sm:text-[13px]"
           />
-          <button type="button" onClick={close} className={cn(chip, 'border-transparent bg-accent-soft text-accent-ink')}>
+          <button type="button" onClick={() => close()} className={cn(chip, 'border-transparent bg-accent-soft text-accent-ink')}>
             <Check size={13} strokeWidth={2.5} aria-hidden />
             Done
           </button>
         </>
       ) : (
-        <button type="button" onClick={open} className={cn(chip, 'border-dashed text-fg-subtle hover:border-line-strong hover:text-fg')}>
+        <button ref={toggle} type="button" onClick={open} className={cn(chip, 'border-dashed text-fg-subtle hover:border-line-strong hover:text-fg')}>
           <Plus size={13} strokeWidth={2.4} aria-hidden />
           {tags.length ? 'Edit tags' : 'Add tags'}
         </button>

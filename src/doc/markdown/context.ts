@@ -1,10 +1,16 @@
 import { createContext, useMemo } from 'react';
 import type { Source } from '@/types';
 
+/**
+ * A citation pill was activated. `n` is the first number on the pill; `group` is every
+ * number in the citation it belongs to (all of [2, 3] or [4-6]), so a sheet can list them all.
+ */
+export type CitationClick = (n: number, group?: readonly number[]) => void;
+
 /** What citation chips need: the document's sources by number, and an optional click override. */
 export interface CitationCtx {
   byNumber: ReadonlyMap<number, Source>;
-  onCitationClick?: (n: number) => void;
+  onCitationClick?: CitationClick;
 }
 
 export const CitationContext = createContext<CitationCtx>({ byNumber: new Map() });
@@ -15,7 +21,7 @@ export interface DocCtx {
   streaming: boolean;
   /** Stable (memoised by content) so finished blocks do not re-render while streaming. */
   sources?: Source[];
-  onCitationClick?: (n: number) => void;
+  onCitationClick?: CitationClick;
   /** URL copied by heading anchor buttons. */
   headingLink: (id: string) => string;
   /** remark-gfm footnote id → document-wide footnote number. */

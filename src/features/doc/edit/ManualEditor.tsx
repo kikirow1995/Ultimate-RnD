@@ -8,16 +8,22 @@ import { DocRenderer } from '@/doc/DocRenderer';
 import { paths } from '@/app/paths';
 import { deleteDocsForever, snapshotVersion, updateDoc } from '@/db/repo';
 import { useIsDesktop } from '@/lib/hooks';
-import { countWords, timeAgo } from '@/lib/utils';
+import { countWords } from '@/lib/utils';
 import { confirmDialog, toast } from '@/stores/ui';
 import type { Doc } from '@/types';
 import { useDocUI } from '../DocUIContext';
 import { prefersReducedMotion } from '../lib/dom';
+import { timeAgoInline } from '../lib/when';
 import { bold, EditorToolbar, italic, link, type EditAction } from './EditorToolbar';
 import { applyToTextarea, readState } from './textareaEdit';
 import { clearDraft, readDraft, useDraft, type Draft } from './useDraft';
 
 type View = 'write' | 'preview';
+
+/** What Tab can reach. Not tabindex="-1": e.g. the other options of a quiz question (one tab stop). */
+const FOCUSABLE = ['button:not([disabled])', '[href]', 'input:not([disabled])', 'select:not([disabled])', 'textarea:not([disabled])', '[tabindex]']
+  .map((s) => `${s}:not([tabindex="-1"])`)
+  .join(', ');
 
 /**
  * Full-screen Markdown editor: title, formatting toolbar, live preview (side by side on
@@ -38,14 +44,23 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
     const d = readDraft(doc.id);
     return d && (d.content !== doc.content || d.title !== doc.title) ? d : null;
   });
+  const root = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const snapshotted = useRef(false);
   const dirty = title !== saved.title || content !== saved.content;
   useDraft(doc.id, title, content, dirty);
 
-  // A new note starts on its title; otherwise on the text.
+  // A new note starts on its title; otherwise on the text. Focus is in the editor from the
+  // first frame (so Escape and ⌘S work at once) and goes back where it was on close.
   const focusTitle = ui.newNote && !opened.content;
+  useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    root.current?.focus({ preventScroll: true });
+    return () => {
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
   useEffect(() => {
     const t = window.setTimeout(() => {
       if (focusTitle) {
@@ -133,11 +148,27 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // Keys in a menu or sheet opened from the editor (a portal, like the Insert menu on phones)
+    // are theirs, and so is Escape while a menu is open: it closes the menu, not the editor.
+    if (!root.current?.contains(e.target as Node)) return;
+    if (e.key === 'Escape' && document.querySelector('[role="menu"]')) return;
     // The editor is its own world: page and app shortcuts stay out.
     e.stopPropagation();
     const mod = e.metaKey || e.ctrlKey;
     const key = e.key.toLowerCase();
-    if (mod && key === 's') {
+    if (e.key === 'Tab' && root.current) {
+      // Keep Tab inside the editor (the page behind it is covered).
+      const focusables = [...root.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement);
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (first && last && e.shiftKey && (document.activeElement === first || document.activeElement === root.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (first && last && !e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    } else if (mod && key === 's') {
       e.preventDefault();
       void save(false);
     } else if (e.key === 'Escape') {
@@ -162,14 +193,17 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
 
   return createPortal(
     <motion.div
+      ref={root}
       role="dialog"
       aria-modal="true"
       aria-label="Edit Markdown"
+      // Focusable, so clicking the preview keeps focus (and the shortcuts) in the editor.
+      tabIndex={-1}
       onKeyDown={onKeyDown}
       initial={prefersReducedMotion() ? { opacity: 0 } : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-      className="fixed inset-0 z-[75] flex flex-col bg-bg"
+      className="fixed inset-0 z-[75] flex flex-col bg-bg outline-none"
     >
       <header className="shrink-0 border-b border-line bg-bg-elev pt-safe">
         <div className="flex h-14 items-center gap-2 px-2.5 sm:px-4">
@@ -207,7 +241,7 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
       {draft && (
         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-accent-soft/50 px-4 py-2.5 text-[13.5px] sm:px-6">
           <FileClock size={16} className="text-accent-ink" aria-hidden />
-          <p className="min-w-0 flex-1 text-fg">You have unsaved edits from {timeAgo(draft.at)}.</p>
+          <p className="min-w-0 flex-1 text-fg">You have unsaved edits from {timeAgoInline(draft.at, { on: false })}.</p>
           <Button
             size="xs"
             variant="ghost"

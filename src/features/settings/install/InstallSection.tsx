@@ -3,7 +3,7 @@ import { Bell, Smartphone, WifiOff, Zap, type LucideIcon } from 'lucide-react';
 import { Logo } from '@/components/Brand';
 import { Badge } from '@/components/ui';
 import { useInstallState } from '@/pwa/install';
-import { SettingsGroup } from '../ui';
+import { SectionHeading, SettingsGroup } from '../ui';
 import { InstallGuide } from './InstallGuide';
 
 const BENEFITS: { icon: LucideIcon; title: string; body: string }[] = [
@@ -23,7 +23,7 @@ export function InstallSection() {
           <Logo size={56} />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-[17px] font-semibold tracking-tight text-fg">Ultimate R&amp;D app</h3>
+              <SectionHeading className="text-[17px] font-semibold tracking-tight text-fg">Ultimate R&amp;D app</SectionHeading>
               <Badge tone={state.installed ? 'success' : 'neutral'} dot={state.installed}>
                 {state.installed ? 'Installed' : 'Not installed'}
               </Badge>

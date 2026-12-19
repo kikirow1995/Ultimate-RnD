@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft } from 'lucide-react';
-import { useLocation } from 'wouter';
+import { ChevronLeft, Search } from 'lucide-react';
+import { Link, useLocation } from 'wouter';
+import { paths } from '@/app/paths';
 import { cn } from '@/lib/utils';
 
 /**
@@ -32,6 +33,23 @@ export function Page({
 }
 
 /**
+ * Global search, for phones and tablets (the sidebar and ⌘K cover larger screens). Sized like
+ * the small header buttons next to it, with a 44px touch area.
+ */
+function SearchLink() {
+  return (
+    <Link
+      href={paths.search}
+      aria-label="Search"
+      title="Search"
+      className="relative grid size-9 shrink-0 place-items-center rounded-[11px] border border-line bg-surface-2 text-fg transition-[background-color,transform] duration-150 after:absolute after:-inset-1 after:content-[''] hover:bg-surface-3 active:scale-95 lg:hidden"
+    >
+      <Search size={17} strokeWidth={2.1} aria-hidden />
+    </Link>
+  );
+}
+
+/**
  * Large-title header. As the page scrolls, a compact glass bar with the title fades in
  * at the top (iOS-style). `back` shows a back button (href or history).
  */
@@ -41,6 +59,7 @@ export function PageHeader({
   eyebrow,
   back,
   actions,
+  search = true,
   className,
   children,
 }: {
@@ -51,6 +70,8 @@ export function PageHeader({
   /** Back target: a path, or true for history.back(). */
   back?: string | true;
   actions?: ReactNode;
+  /** Phones and tablets: a search button before the actions (the tab bar has no search tab). */
+  search?: boolean;
   className?: string;
   /** Extra content under the title (filters, tabs). */
   children?: ReactNode;
@@ -77,12 +98,14 @@ export function PageHeader({
   return (
     <>
       {/* Compact bar */}
+      {/* Hidden (and inert, so its copies of the controls can't take focus) until the large title scrolls away. */}
       <div
         className={cn(
           'fixed inset-x-0 top-0 z-40 transition-[opacity,transform] duration-200 lg:left-[var(--sidebar-w,0px)]',
           compact ? 'opacity-100' : 'pointer-events-none -translate-y-1 opacity-0',
         )}
         aria-hidden={!compact}
+        inert={!compact}
       >
         <div className="glass hairline-b pt-safe">
           <div className="mx-auto flex h-12 max-w-[1240px] items-center gap-2 px-3 sm:px-6 lg:px-10">
@@ -90,7 +113,6 @@ export function PageHeader({
               <button
                 type="button"
                 onClick={goBack}
-                tabIndex={compact ? 0 : -1}
                 className="grid size-9 place-items-center rounded-full text-fg-muted hover:bg-surface-2 hover:text-fg"
                 aria-label="Back"
               >
@@ -98,7 +120,12 @@ export function PageHeader({
               </button>
             )}
             <div className="min-w-0 flex-1 truncate text-[15px] font-semibold text-fg">{title}</div>
-            {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+            {(actions || search) && (
+              <div className="flex shrink-0 items-center gap-1">
+                {search && <SearchLink />}
+                {actions}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -117,7 +144,12 @@ export function PageHeader({
           ) : (
             <span />
           )}
-          {actions && <div className="flex items-center gap-1">{actions}</div>}
+          {(actions || search) && (
+            <div className="flex items-center gap-1">
+              {search && <SearchLink />}
+              {actions}
+            </div>
+          )}
         </div>
         {eyebrow && <div className="mt-1 text-[13px] text-fg-subtle">{eyebrow}</div>}
         <h1 className="mt-1 font-display text-[34px] leading-[1.05] font-medium tracking-[-0.02em] text-balance text-fg sm:text-[42px]">

@@ -1,10 +1,11 @@
+/// <reference types="vite-plugin-pwa/vanillajs" />
 /**
  * Service-worker registration (update-available and offline-ready toasts), the install
  * sheet, the offline pill, notification-click routing and the Web Share Target.
  * Mounted once in App.
  */
 import { useEffect, useRef } from 'react';
-import { useRegisterSW } from 'virtual:pwa-register/react';
+import { registerSW } from 'virtual:pwa-register';
 import { go, paths } from '@/app/paths';
 import { getSettings } from '@/stores/settings';
 import { toast, useUI } from '@/stores/ui';
@@ -13,7 +14,7 @@ import { InstallSheet } from './InstallSheet';
 import { DATA_CHANNEL, NAVIGATE_MESSAGE, isInAppPath } from './messages';
 import { OfflinePill } from './OfflinePill';
 import { parseShareTarget, stripShareParams } from './shareTarget';
-import { connectUpdates, reportUpdateState } from './updates';
+import { applyUpdate, connectUpdates, reportUpdateState, useUpdateState } from './updates';
 
 const HOUR = 60 * 60 * 1000;
 /** Visibility-triggered checks at most this often. */
@@ -38,6 +39,40 @@ function storageSet(key: string, value: string): void {
   }
 }
 
+interface ServiceWorkerHandle {
+  registration: ServiceWorkerRegistration | null;
+  failed: boolean;
+  /** Activate the waiting version (the page reloads once it takes over). */
+  update: (reloadPage?: boolean) => Promise<void>;
+}
+
+let serviceWorker: ServiceWorkerHandle | null = null;
+
+/**
+ * Register the service worker once per page. Not while rendering (as the useRegisterSW hook does):
+ * React may render a component several times before keeping one, each render registered again,
+ * and the copy that was kept could miss "installed", so the app never said it was ready offline.
+ */
+function startServiceWorker(): ServiceWorkerHandle {
+  if (serviceWorker) return serviceWorker;
+  const sw: ServiceWorkerHandle = { registration: null, failed: false, update: async () => {} };
+  serviceWorker = sw;
+  sw.update = registerSW({
+    immediate: true,
+    onRegisteredSW(_url, reg) {
+      if (reg) sw.registration = reg;
+    },
+    onRegisterError() {
+      // Unsupported or blocked (private mode, file://): the app still works, just not offline.
+      sw.failed = true;
+      connectUpdates(null);
+    },
+    onNeedRefresh: () => reportUpdateState({ needRefresh: true }),
+    onOfflineReady: () => reportUpdateState({ offlineReady: true }),
+  });
+  return sw;
+}
+
 /** If the app was opened by a share (?title=&text=&url=), start a research run about it. */
 export function consumeShareTarget(): boolean {
   const share = parseShareTarget(location.search);
@@ -50,28 +85,15 @@ export function consumeShareTarget(): boolean {
 }
 
 export function PwaHost() {
-  const registration = useRef<ServiceWorkerRegistration | null>(null);
   const lastCheck = useRef(0);
   const updateToast = useRef<string | null>(null);
-
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    offlineReady: [offlineReady, setOfflineReady],
-    updateServiceWorker,
-  } = useRegisterSW({
-    onRegisteredSW(_url, reg) {
-      if (reg) registration.current = reg;
-    },
-    onRegisterError() {
-      // Unsupported or blocked (private mode, file://): the app still works, just not offline.
-      connectUpdates(null);
-    },
-  });
+  const { needRefresh, offlineReady } = useUpdateState();
 
   // Look for a new version every hour and whenever the app comes back to the foreground.
   useEffect(() => {
+    const sw = startServiceWorker();
     const check = async () => {
-      const reg = registration.current;
+      const reg = sw.registration;
       if (!reg || reg.installing || !navigator.onLine) return;
       lastCheck.current = Date.now();
       try {
@@ -87,43 +109,41 @@ export function PwaHost() {
     document.addEventListener('visibilitychange', onVisible);
     connectUpdates({
       check: async () => {
-        const reg = registration.current ?? (await navigator.serviceWorker?.getRegistration().catch(() => undefined)) ?? null;
+        const reg = sw.registration ?? (await navigator.serviceWorker?.getRegistration().catch(() => undefined)) ?? null;
         if (!reg) throw new Error('No service worker');
-        registration.current = reg;
+        sw.registration = reg;
         lastCheck.current = Date.now();
         await reg.update();
       },
-      apply: () => updateServiceWorker(true),
+      apply: () => sw.update(true),
     });
     // No service worker in development (or in this browser): nothing to check.
-    if (import.meta.env.DEV || !('serviceWorker' in navigator)) connectUpdates(null);
+    if (import.meta.env.DEV || !('serviceWorker' in navigator) || sw.failed) connectUpdates(null);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
       connectUpdates(null);
     };
-  }, [updateServiceWorker]);
+  }, []);
 
   // A new version is waiting: a sticky toast until the person reloads.
   useEffect(() => {
-    reportUpdateState({ needRefresh });
     if (needRefresh && !updateToast.current) {
       updateToast.current = toast({
         tone: 'accent',
         title: 'A new version is ready',
         description: 'Reload to get the latest Ultimate R&D.',
         duration: 0,
-        action: { label: 'Reload', onClick: () => void updateServiceWorker(true) },
+        action: { label: 'Reload', onClick: () => void applyUpdate() },
       });
     } else if (!needRefresh && updateToast.current) {
       useUI.getState().dismissToast(updateToast.current);
       updateToast.current = null;
     }
-  }, [needRefresh, updateServiceWorker]);
+  }, [needRefresh]);
 
   // First time the app is fully cached: say so, once.
   useEffect(() => {
-    reportUpdateState({ offlineReady });
     if (!offlineReady || storageGet(OFFLINE_READY_SHOWN)) return;
     storageSet(OFFLINE_READY_SHOWN, '1');
     toast({ tone: 'success', title: 'Ready to work offline', description: 'Your library now opens even without a connection.' });
@@ -186,17 +206,17 @@ export function PwaHost() {
       openInstallSheet,
       closeInstallSheet,
       setInstallOverride,
-      simulateUpdate: () => setNeedRefresh(true),
+      simulateUpdate: () => reportUpdateState({ needRefresh: true }),
       simulateOfflineReady: () => {
         localStorage.removeItem(OFFLINE_READY_SHOWN);
-        setOfflineReady(true);
+        reportUpdateState({ offlineReady: true });
       },
       consumeShareTarget,
     };
     return () => {
       delete w.__urndPwa;
     };
-  }, [setNeedRefresh, setOfflineReady]);
+  }, []);
 
   return (
     <>

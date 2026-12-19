@@ -7,8 +7,8 @@ import { DocCover } from '@/components/Brand';
 import { paths } from '@/app/paths';
 import { restoreDocs } from '@/db/repo';
 import { toast } from '@/stores/ui';
-import { timeAgo } from '@/lib/utils';
 import type { Doc } from '@/types';
+import { timeAgoInline } from './lib/when';
 
 export function DocSkeleton() {
   return (
@@ -95,7 +95,7 @@ export function DocTrashed({ doc }: { doc: Doc }) {
         description={
           <>
             <span className="font-medium text-fg">{doc.title}</span>
-            {doc.deletedAt ? <> was moved to the Trash {timeAgo(doc.deletedAt)}.</> : null} Restore it to read and edit it again.
+            {doc.deletedAt ? <> was moved to the Trash {timeAgoInline(doc.deletedAt)}.</> : null} Restore it to read and edit it again.
           </>
         }
         action={

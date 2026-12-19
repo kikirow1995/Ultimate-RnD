@@ -4,10 +4,11 @@ import { Segmented, Switch } from '@/components/ui';
 import type { PreviewNode } from '@/db/organize';
 import { cn } from '@/lib/utils';
 import type { FolderColor, ID, OrganizePlan } from '@/types';
-import type { PlanStats } from '../../logic/plan';
+import type { PlanChoiceGroup, PlanStats } from '../../logic/plan';
+import { ChangeList } from './ChangeList';
 import { PlanTree } from './PlanTree';
 
-export type ReviewView = 'after' | 'before';
+export type ReviewView = 'after' | 'before' | 'changes';
 
 interface ReviewProps {
   plan: OrganizePlan;
@@ -29,12 +30,30 @@ interface ReviewProps {
   removeEmpty: boolean;
   onRemoveEmpty: (v: boolean) => void;
   removed: ReadonlySet<string>;
+  /** Every change, for ticking and unticking. */
+  choices: PlanChoiceGroup[];
+  onToggleChoice: (key: string) => void;
+  onGroupChoice: (group: PlanChoiceGroup, skipped: boolean) => void;
+  /** Summaries, tags and titles Claude wrote while planning (saved only with the plan). */
+  metadata: { docs: number; summaries: number; tags: number; titles: number };
+  saveMetadata: boolean;
+  onSaveMetadata: (v: boolean) => void;
+}
+
+function metadataDescription(m: ReviewProps['metadata']): string {
+  const parts = [
+    m.summaries && `summaries for ${m.summaries} ${m.summaries === 1 ? 'document' : 'documents'}`,
+    m.tags && `tags for ${m.tags}`,
+    m.titles && `titles for ${m.titles} untitled`,
+  ].filter(Boolean);
+  const text = parts.join(', ').replace(/, ([^,]*)$/, ' and $1');
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}. Undo takes them back too.`;
 }
 
 function Stat({ n, label }: { n: number; label: string }) {
   return (
     <div className={cn('rounded-[16px] border border-line bg-surface-2/50 px-3.5 py-3', !n && 'opacity-55')}>
-      <div className="font-display text-[26px] leading-none text-fg tabular">{n}</div>
+      <div className="font-display text-[26px] leading-none text-fg tabular">{n.toLocaleString()}</div>
       <div className="mt-1.5 text-[12.5px] leading-tight text-fg-subtle">{label}</div>
     </div>
   );
@@ -97,25 +116,32 @@ export function Review(p: ReviewProps) {
           options={[
             { value: 'after', label: 'After' },
             { value: 'before', label: 'Before' },
+            { value: 'changes', label: 'Pick changes' },
           ]}
         />
-        <span className="text-[12.5px] text-fg-subtle">{p.view === 'after' ? 'Changes are highlighted' : 'Arrows show where things go'}</span>
+        <span className="text-[12.5px] text-fg-subtle">
+          {p.view === 'after' ? 'Changes are highlighted' : p.view === 'before' ? 'Arrows show where things go' : 'Untick anything to leave as it is'}
+        </span>
       </div>
 
       <div className="rounded-[18px] border border-line bg-surface-2/35 p-1.5">
-        <PlanTree
-          key={p.view}
-          root={p.view === 'after' ? p.after : p.before}
-          mode={p.view}
-          open={p.open}
-          onToggle={p.onToggle}
-          colorOf={p.colorOf}
-          destinationOf={p.destinationOf}
-          oldNameOf={p.oldNameOf}
-          newNameOf={p.newNameOf}
-          folderDestinationOf={p.folderDestinationOf}
-          removed={p.view === 'before' ? p.removed : undefined}
-        />
+        {p.view === 'changes' ? (
+          <ChangeList groups={p.choices} onToggle={p.onToggleChoice} onGroup={p.onGroupChoice} />
+        ) : (
+          <PlanTree
+            key={p.view}
+            root={p.view === 'after' ? p.after : p.before}
+            mode={p.view}
+            open={p.open}
+            onToggle={p.onToggle}
+            colorOf={p.colorOf}
+            destinationOf={p.destinationOf}
+            oldNameOf={p.oldNameOf}
+            newNameOf={p.newNameOf}
+            folderDestinationOf={p.folderDestinationOf}
+            removed={p.view === 'before' ? p.removed : undefined}
+          />
+        )}
       </div>
 
       {p.emptyCount > 0 && (
@@ -124,6 +150,15 @@ export function Review(p: ReviewProps) {
           onChange={p.onRemoveEmpty}
           label={p.emptyCount === 1 ? 'Remove the empty folder' : `Remove ${p.emptyCount} empty folders`}
           description="Folders left with nothing inside after the move."
+        />
+      )}
+
+      {p.metadata.docs > 0 && (
+        <Switch
+          checked={p.saveMetadata}
+          onChange={p.onSaveMetadata}
+          label="Keep what Claude wrote about your documents"
+          description={metadataDescription(p.metadata)}
         />
       )}
     </div>

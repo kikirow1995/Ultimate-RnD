@@ -7,7 +7,7 @@ import { db } from '@/db/db';
 import { ensureFolderPath, folderPathLabel, getAllFolders } from '@/db/repo';
 import { truncate } from '@/lib/utils';
 import { ROOT_ID, type Folder, type ID, type ResearchRequest } from '@/types';
-import { cleanFolderName, normalizeEmoji, type PlacementChoice } from './schemas';
+import { cleanFolderName, normalizeEmoji, shortFolderName, type PlacementChoice } from './schemas';
 
 const MAX_FOLDERS_LISTED = 250;
 const TITLES_PER_FOLDER = 3;
@@ -76,7 +76,7 @@ function ensurePath(names: string[], opts: Parameters<typeof ensureFolderPath>[1
 /** Turn Claude's filing choice into a real folder, creating new folders when it asked for them. */
 async function autoPlacement(choice: PlacementChoice | undefined): Promise<Placement> {
   if (choice?.action === 'existing' && (await isLiveFolder(choice.folderId))) return { folderId: choice.folderId };
-  const names = (choice?.newPath ?? []).map(cleanFolderName).filter(Boolean).slice(0, MAX_NEW_LEVELS);
+  const names = (choice?.newPath ?? []).map(shortFolderName).filter(Boolean).slice(0, MAX_NEW_LEVELS);
   if (choice && names.length) {
     const parentId = choice.action === 'new' && (await isLiveFolder(choice.folderId)) ? choice.folderId : ROOT_ID;
     const emojis = names.map((_, i) => normalizeEmoji(choice.newEmojis[i], '') || undefined);

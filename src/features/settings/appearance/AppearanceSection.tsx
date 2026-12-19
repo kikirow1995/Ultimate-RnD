@@ -59,7 +59,7 @@ function ReadingPreview() {
     <div className="px-4 pt-1 pb-5 sm:px-5">
       <div className="rounded-2xl border border-line bg-bg-elev px-5 py-5 sm:px-6">
         <p className="text-[11px] font-semibold tracking-[0.08em] text-fg-subtle uppercase">Preview</p>
-        <h4 className="mt-2 font-display text-[22px] leading-tight font-medium tracking-[-0.01em] text-fg">The quiet power of compound interest</h4>
+        <p className="mt-2 font-display text-[22px] leading-tight font-medium tracking-[-0.01em] text-fg">The quiet power of compound interest</p>
         <p className="mt-2.5 leading-[1.7] text-fg-muted" style={{ fontFamily: 'var(--reading-font)', fontSize: 'var(--reading-size)' }}>
           Compound interest means you earn interest on your interest. Each year the gain joins the balance, so the next year’s
           interest is worked out on a bigger number. Over decades, that small loop does most of the work.

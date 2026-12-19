@@ -1,5 +1,8 @@
+import type { ButtonHTMLAttributes } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { FolderInput, Sparkles, Star, StarOff, Trash2, X, type LucideIcon } from 'lucide-react';
+import { FolderInput, MoreHorizontal, Sparkles, Star, StarOff, Tag, Trash2, X, type LucideIcon } from 'lucide-react';
+import { Menu } from '@/components/ui';
+import { useMediaQuery } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 
 function Action({
@@ -8,16 +11,18 @@ function Action({
   onClick,
   disabled,
   danger,
+  ...rest
 }: {
   icon: LucideIcon;
   label: string;
-  onClick: () => void;
+  onClick?: () => void;
   disabled?: boolean;
   danger?: boolean;
-}) {
+} & Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-haspopup' | 'aria-expanded'>) {
   return (
     <button
       type="button"
+      {...rest}
       onClick={onClick}
       disabled={disabled}
       className={cn(
@@ -41,6 +46,7 @@ export function SelectionBar({
   onClose,
   onMove,
   onFavorite,
+  onTag,
   onOrganize,
   onTrash,
   canOrganize,
@@ -52,11 +58,14 @@ export function SelectionBar({
   onClose: () => void;
   onMove: () => void;
   onFavorite: () => void;
+  onTag: () => void;
   onOrganize: () => void;
   onTrash: () => void;
   canOrganize: boolean;
 }) {
   const reduce = useReducedMotion();
+  // Phones have room for four actions: Favourite and Tag share a "More" menu when Organise is there too.
+  const compact = !useMediaQuery('(min-width: 640px)') && canOrganize;
   return (
     <AnimatePresence>
       {open && (
@@ -90,12 +99,27 @@ export function SelectionBar({
             </div>
             <div className="mx-0.5 h-7 w-px shrink-0 bg-line-strong" aria-hidden />
             <Action icon={FolderInput} label="Move" onClick={onMove} disabled={!count} />
-            <Action
-              icon={allFavorite ? StarOff : Star}
-              label={allFavorite ? 'Unstar' : 'Favourite'}
-              onClick={onFavorite}
-              disabled={!docCount}
-            />
+            {compact ? (
+              <Menu
+                title="Selected documents"
+                items={[
+                  { label: allFavorite ? 'Remove from Favourites' : 'Add to Favourites', icon: allFavorite ? StarOff : Star, onSelect: onFavorite, disabled: !docCount },
+                  { label: 'Add tag…', icon: Tag, onSelect: onTag, disabled: !docCount },
+                ]}
+              >
+                <Action icon={MoreHorizontal} label="More" disabled={!count} />
+              </Menu>
+            ) : (
+              <>
+                <Action
+                  icon={allFavorite ? StarOff : Star}
+                  label={allFavorite ? 'Unstar' : 'Favourite'}
+                  onClick={onFavorite}
+                  disabled={!docCount}
+                />
+                <Action icon={Tag} label="Tag" onClick={onTag} disabled={!docCount} />
+              </>
+            )}
             {canOrganize && <Action icon={Sparkles} label="Organise" onClick={onOrganize} disabled={count < 2} />}
             <Action icon={Trash2} label="Trash" onClick={onTrash} disabled={!count} danger />
           </div>

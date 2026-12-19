@@ -30,20 +30,31 @@ function Crumb({ id, label, dropContext, root }: { id: ID; label: string; dropCo
 
 const Sep = () => <ChevronRight size={14} className="shrink-0 text-fg-faint" aria-hidden />;
 
+/** Wider screens show up to this many folder levels before the middle collapses. */
+const WIDE_MAX_LEVELS = 4;
+
 /**
  * "Library › Work › Clients" — every level is a link (and a drop target on desktop).
- * On phones the middle collapses into "…", which lists the hidden levels.
+ * On phones the middle collapses into "…", which lists the hidden levels; wider screens
+ * collapse it too once a path is deeper than four levels (first level and last two stay).
  */
 export function Breadcrumbs({ ancestors, dropContext }: { ancestors: Folder[]; dropContext: DropContext | null }) {
   const narrow = !useMediaQuery('(min-width: 640px)');
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
-  const collapse = narrow && ancestors.length > 1;
-  const hidden = collapse ? ancestors.slice(0, -1) : [];
-  const shown = collapse ? ancestors.slice(-1) : ancestors;
+  const collapse = narrow ? ancestors.length > 1 : ancestors.length > WIDE_MAX_LEVELS;
+  const head = collapse && !narrow ? ancestors.slice(0, 1) : [];
+  const hidden = collapse ? ancestors.slice(head.length, narrow ? -1 : -2) : [];
+  const shown = collapse ? ancestors.slice(narrow ? -1 : -2) : ancestors;
 
   return (
     <nav aria-label="Folder path" className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
       <Crumb id={ROOT_ID} label="Library" dropContext={dropContext} root />
+      {head.map((f) => (
+        <Fragment key={f.id}>
+          <Sep />
+          <Crumb id={f.id} label={f.name} dropContext={dropContext} />
+        </Fragment>
+      ))}
       {collapse && (
         <>
           <Sep />

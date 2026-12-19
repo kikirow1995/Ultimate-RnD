@@ -88,6 +88,14 @@ export function formatClock(ms: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
+/**
+ * How long a finished run took, as on the stopwatch. A run that finished in under a second
+ * reads "0:01" rather than "0:00", which looks as if nothing happened.
+ */
+export function formatTook(ms: number): string {
+  return formatClock(ms > 0 && ms < 1000 ? 1000 : ms);
+}
+
 /** "About 3 min left", "Less than a minute left". */
 export function formatRemaining(ms: number): string {
   if (ms < 60_000) return 'Less than a minute left';

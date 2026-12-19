@@ -75,6 +75,15 @@ export class JobContext {
     runtime().setDetail(this.id, text);
   }
 
+  /** Show `text` as the status line for `ms`, then restore the line it replaced (unless that changed meanwhile). */
+  private flashDetail(text: string, ms: number): void {
+    const previous = runtime().jobs[this.id]?.detail ?? '';
+    this.detail(text);
+    setTimeout(() => {
+      if (previous && runtime().jobs[this.id]?.detail === text) this.detail(previous);
+    }, ms);
+  }
+
   enter(status: JobStatus, phase: JobPhase): void {
     this.job.status = status;
     this.job.phase = phase;
@@ -85,11 +94,19 @@ export class JobContext {
     if (agent) agent.usage = addUsage(agent.usage ?? emptyUsage(), usage);
   }
 
-  /** Log lines for automatic retries and server-side model fallbacks. */
+  /**
+   * Log lines for automatic retries and server-side model fallbacks. A retry is also shown
+   * where the user is looking: on the agent's card, or as the run's status line while the
+   * wait lasts.
+   */
   notices(label: string, agentId?: string): Pick<CallHandlers, 'onRetry' | 'onFallback'> {
     return {
-      onRetry: (_attempt, waitMs, reason) =>
-        this.log('warn', `${label}: ${reason}. Trying again in ${Math.max(1, Math.round(waitMs / 1000))}s.`, agentId),
+      onRetry: (_attempt, waitMs, reason) => {
+        const secs = Math.max(1, Math.round(waitMs / 1000));
+        this.log('warn', `${label}: ${reason}. Trying again in ${secs}s.`, agentId);
+        if (agentId) runtime().patchAgent(this.id, agentId, { activity: `${reason}. Trying again in ${secs}s` });
+        else this.flashDetail(`${reason}. Trying again in ${secs}s`, waitMs);
+      },
       onFallback: (from, to) =>
         this.log('warn', `${label}: ${modelName(from)} declined part of the request, so ${modelName(to)} took over.`, agentId),
     };

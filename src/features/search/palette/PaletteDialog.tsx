@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { useLocation } from 'wouter';
 import { Search, SearchX, X } from 'lucide-react';
 import { paths } from '@/app/paths';
@@ -54,7 +54,7 @@ export function PaletteDialog({ onClose }: { onClose: (opts?: { restoreFocus?: b
   const items = useMemo(() => flatten(groups), [groups]);
   // A new query (or new results for it) resets the selection to the best row.
   const selectionKey = `${query}\u0000${search.query}\u0000${search.mode}`;
-  const index = selection?.key === selectionKey ? Math.min(selection.index, items.length - 1) : defaultIndex(groups, search.mode);
+  const index = selection?.key === selectionKey ? Math.min(selection.index, items.length - 1) : defaultIndex(groups, search.mode, query);
   const select = (i: number) => setSelection({ key: selectionKey, index: i });
   const optionId = (i: number) => `${baseId}-opt-${i}`;
   const announce = useDebounced(summary(items, search.query), 600);
@@ -62,7 +62,11 @@ export function PaletteDialog({ onClose }: { onClose: (opts?: { restoreFocus?: b
   const searching = typed && search.status !== 'ready';
   const nothing = typed && !searching && items.length === 1;
 
+  // Reopened while still closing, the dialog is reused rather than mounted again: take focus
+  // and lock the page each time it is (re)presented.
+  const present = useIsPresent();
   useEffect(() => {
+    if (!present) return;
     inputRef.current?.focus({ preventScroll: true });
     const html = document.documentElement;
     const previous = html.style.overflow;
@@ -70,7 +74,7 @@ export function PaletteDialog({ onClose }: { onClose: (opts?: { restoreFocus?: b
     return () => {
       html.style.overflow = previous;
     };
-  }, []);
+  }, [present]);
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
@@ -166,7 +170,7 @@ export function PaletteDialog({ onClose }: { onClose: (opts?: { restoreFocus?: b
             autoCapitalize="off"
             spellCheck={false}
             enterKeyHint="search"
-            className="h-14 min-w-0 flex-1 bg-transparent text-[17px] text-fg outline-none placeholder:text-fg-faint sm:h-[60px] sm:text-[17px]"
+            className="h-14 min-w-0 flex-1 bg-transparent text-[17px] text-fg outline-none placeholder:text-fg-subtle sm:h-[60px] sm:text-[17px]"
           />
           {typed && (
             <button
@@ -209,7 +213,7 @@ export function PaletteDialog({ onClose }: { onClose: (opts?: { restoreFocus?: b
             return (
               <div key={group.id} role="group" aria-labelledby={group.label ? headingId : undefined} aria-label={group.label ? undefined : 'Ask Claude'}>
                 {group.label && (
-                  <div id={headingId} className="px-5 pt-3 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-fg-faint uppercase">
+                  <div id={headingId} className="px-5 pt-3 pb-1.5 text-[11px] font-semibold tracking-[0.08em] text-fg-subtle uppercase">
                     {group.label}
                   </div>
                 )}

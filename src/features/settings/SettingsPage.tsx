@@ -8,7 +8,7 @@ import { Page, PageHeader, Skeleton } from '@/components/ui';
 import { ErrorBoundary } from '@/app/ErrorBoundary';
 import { paths, type SettingsSection } from '@/app/paths';
 import { useIsDesktop } from '@/lib/hooks';
-import { cn } from '@/lib/utils';
+import { cn, focusInDialog } from '@/lib/utils';
 import { AboutSection } from './about/AboutSection';
 import { AccountSection } from './account/AccountSection';
 import { AppearanceSection } from './appearance/AppearanceSection';
@@ -16,6 +16,7 @@ import { InstallSection } from './install/InstallSection';
 import { ResearchSection } from './research/ResearchSection';
 import { SettingsList, SettingsRail } from './SettingsNav';
 import { SECTIONS, findSection, type SectionMeta } from './sections';
+import { SectionLevel } from './ui';
 
 // Charts (ECharts) and backup tools load only when their section is opened.
 const UsageSection = lazy(() => import('./usage/UsageSection').then((m) => ({ default: m.UsageSection })));
@@ -57,7 +58,7 @@ function DesktopSettings({ meta, focusHeading }: { meta: SectionMeta; focusHeadi
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     // Moving between sections re-renders the page: put keyboard and screen-reader focus on the new section.
-    if (focusHeading) heading.current?.focus({ preventScroll: true });
+    if (focusHeading && !focusInDialog()) heading.current?.focus({ preventScroll: true });
   }, [focusHeading]);
 
   return (
@@ -102,7 +103,10 @@ export function SettingsPage({ section }: { section?: SettingsSection }) {
     <Page width="reading">
       <PageHeader title={meta.label} subtitle={meta.description} back={paths.settings()} />
       <div className="mt-7">
-        <SectionBody id={meta.id} />
+        {/* The section's name is this page's h1, so its own headings start at h2. */}
+        <SectionLevel.Provider value={2}>
+          <SectionBody id={meta.id} />
+        </SectionLevel.Provider>
       </div>
     </Page>
   );

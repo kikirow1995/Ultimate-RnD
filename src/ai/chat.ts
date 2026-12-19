@@ -20,7 +20,8 @@ const WEB_SEARCHES = 4;
 /** Documents shorter than this (plain text) get no suggested questions. */
 const SUGGEST_MIN_CHARS = 200;
 
-const STOPPED = 'Stopped before Claude finished.';
+/** The error saved on an answer the reader stopped (the panel shows it as their choice, not a failure). */
+export const STOPPED = 'Stopped before Claude finished.';
 const CUT_OFF = 'The answer was cut off because it got too long. Ask for a shorter answer, or about one part at a time.';
 const NO_ANSWER = "Claude didn't write an answer. Try asking again.";
 

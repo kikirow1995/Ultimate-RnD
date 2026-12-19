@@ -83,8 +83,9 @@ const MAX_TOKENS = 64000;
  * Markdown valid and citations intact. Streams the new body through onText. Does not save:
  * the caller previews, then saves with a version snapshot.
  *
- * Resolves with the whole document's new content (a section edit is spliced back in place)
- * and a one-sentence summary of the change. Rich blocks that are still invalid after one
+ * Resolves with the whole document's new content (a section edit is spliced back in place),
+ * a one-sentence summary of the change and, for a section edit, the new section on its own
+ * (to preview: its heading may have changed). Rich blocks that are still invalid after one
  * repair attempt are removed. Rejects with a plain-English error when nothing usable came back.
  */
 export async function editDocument(opts: {
@@ -98,7 +99,7 @@ export async function editDocument(opts: {
   onThinking?: (delta: string) => void;
   /** Everything streamed so far is void (the request is being sent again): clear it. */
   onRestart?: () => void;
-}): Promise<{ content: string; summary: string }> {
+}): Promise<{ content: string; summary: string; section?: string }> {
   const { doc, signal } = opts;
   const instruction = opts.instruction.trim();
   if (!instruction) throw new Error('Describe the change you want first.');
@@ -142,6 +143,7 @@ export async function editDocument(opts: {
   return {
     content: section ? spliceSection(doc.content, section, body) : tidyMarkdown(body),
     summary: reply.summary ? truncate(reply.summary, 200) : fallbackSummary(instruction, section?.title),
+    ...(section ? { section: body.trim() } : {}),
   };
 }
 

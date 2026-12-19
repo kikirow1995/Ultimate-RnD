@@ -3,10 +3,22 @@
  * grouped cards with hairline rows, switch rows, icon tiles, notes and
  * keyboard support for custom radio groups.
  */
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import { createContext, useContext, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Switch } from '@/components/ui';
 import { cn } from '@/lib/utils';
+
+/**
+ * The level a section's own headings start at: h3 on a desktop (under the "Settings" h1 and the
+ * section's h2), h2 on a phone, where the section's name is the page's h1.
+ */
+export const SectionLevel = createContext<2 | 3>(3);
+
+/** A heading at the section's level, or one below it with `sub`. */
+export function SectionHeading({ sub = false, className, children }: { sub?: boolean; className?: string; children: ReactNode }) {
+  const Tag = `h${useContext(SectionLevel) + (sub ? 1 : 0)}` as 'h2' | 'h3' | 'h4';
+  return <Tag className={className}>{children}</Tag>;
+}
 
 /** A titled card of rows, iOS-settings style: title above, optional footnote below. */
 export function SettingsGroup({
@@ -30,7 +42,7 @@ export function SettingsGroup({
     <section className={cn('min-w-0', className)}>
       {(title || action) && (
         <div className="mb-2 flex min-h-6 items-end justify-between gap-3 px-1">
-          {title && <h3 className="text-[13px] font-semibold tracking-[-0.005em] text-fg-muted">{title}</h3>}
+          {title && <SectionHeading className="text-[13px] font-semibold tracking-[-0.005em] text-fg-muted">{title}</SectionHeading>}
           {action}
         </div>
       )}

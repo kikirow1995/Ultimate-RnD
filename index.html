@@ -76,6 +76,7 @@
           var root = document.documentElement;
           root.setAttribute('data-theme', theme);
           root.setAttribute('data-accent', s.accent || 'solar');
+          if (localStorage.getItem('urnd-sidebar-collapsed') === '1') root.setAttribute('data-sidebar', 'collapsed');
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f5f1' : '#0a0b0e');
         } catch (e) {}

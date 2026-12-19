@@ -1,5 +1,5 @@
 /** Helpers for the AI organiser's review screen. */
-import { ROOT_ID, type ID, type OrganizePlan } from '@/types';
+import { ROOT_ID, type Doc, type FolderColor, type ID, type OrganizePlan } from '@/types';
 import type { PreviewNode } from '@/db/organize';
 import { truncate } from '@/lib/utils';
 import type { LibraryIndex } from './tree';
@@ -53,7 +53,7 @@ export function restrictPlan(plan: OrganizePlan, selection: { docIds: readonly I
   };
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
 
 /** "14 documents moved · 3 new folders · 1 renamed" */
 export function describePlanStats(s: PlanStats): string {
@@ -194,4 +194,147 @@ export function folderHint(
   if (to) return `→ ${truncate(to, 24)}`;
   if (into) return `→ ${truncate(into, 24)}`;
   return undefined;
+}
+
+/* ─────────────── Picking which changes to make ─────────────── */
+
+/**
+ * The parent chain of a new folder, nearest first, stopping at existing folders. Guarded
+ * against cycles in malformed plans.
+ */
+function newFolderChain(ref: string, parentOf: ReadonlyMap<string, string>): string[] {
+  const out: string[] = [];
+  for (let cur: string | undefined = ref; cur !== undefined && parentOf.has(cur) && !out.includes(cur); cur = parentOf.get(cur)) out.push(cur);
+  return out;
+}
+
+/** New folders left out by `skip`: the skipped ones and every new folder inside them. */
+export function droppedNewFolders(plan: OrganizePlan, skip: ReadonlySet<string>): Set<string> {
+  const parentOf = new Map(plan.newFolders.map((n) => [n.ref, n.parentRef]));
+  return new Set(plan.newFolders.filter((n) => newFolderChain(n.ref, parentOf).some((r) => skip.has(r))).map((n) => n.ref));
+}
+
+/**
+ * The plan without the changes unticked in the review. `skip` holds document ids (don't
+ * move), existing folder ids (don't rename or move) and new-folder refs (don't create: nothing
+ * goes into it, and new folders inside it go too). Normalise the result before applying it:
+ * folders it no longer empties must not be removed.
+ */
+export function skipPlanItems(plan: OrganizePlan, skip: ReadonlySet<string>): OrganizePlan {
+  if (!skip.size) return plan;
+  const dropped = droppedNewFolders(plan, skip);
+  return {
+    ...plan,
+    newFolders: plan.newFolders.filter((n) => !dropped.has(n.ref)),
+    folderMoves: plan.folderMoves.filter((m) => !skip.has(m.folderId) && !dropped.has(m.parentRef)),
+    folderRenames: plan.folderRenames.filter((r) => !skip.has(r.folderId)),
+    docMoves: plan.docMoves.filter((m) => !skip.has(m.docId) && !dropped.has(m.folderRef)),
+  };
+}
+
+export interface PlanChoice {
+  /** Document id, existing folder id or new-folder ref (the key used in `skip`). */
+  key: string;
+  kind: 'folder' | 'doc';
+  title: string;
+  detail: string;
+  emoji?: string;
+  color?: FolderColor;
+  /** Part of the plan as it stands. */
+  on: boolean;
+  /** Left out because this skipped new folder is needed for it. */
+  blockedBy?: string;
+}
+
+export interface PlanChoiceGroup {
+  id: 'newFolders' | 'folders' | 'docs';
+  title: string;
+  items: PlanChoice[];
+}
+
+/** Every change in a plan as a row someone can untick, grouped for the review screen. */
+export function planChoices(
+  plan: OrganizePlan,
+  index: Pick<LibraryIndex, 'byId'>,
+  docs: ReadonlyMap<ID, Pick<Doc, 'title' | 'emoji'>>,
+  skip: ReadonlySet<string>,
+): PlanChoiceGroup[] {
+  const parentOf = new Map(plan.newFolders.map((n) => [n.ref, n.parentRef]));
+  const newName = new Map(plan.newFolders.map((n) => [n.ref, n.name]));
+  const name = (ref: string) => truncate(refName(ref, plan, index), 40);
+  /** The skipped new folder (at or above `ref`) that something going into `ref` depends on. */
+  const blocker = (ref: string): string | undefined => {
+    const hit = newFolderChain(ref, parentOf).find((r) => skip.has(r));
+    return hit ? newName.get(hit) : undefined;
+  };
+
+  const newFolders = plan.newFolders.map((n): PlanChoice => {
+    const blockedBy = blocker(n.parentRef);
+    return {
+      key: n.ref,
+      kind: 'folder',
+      title: n.name,
+      detail: blockedBy ? `Skipped with “${truncate(blockedBy, 40)}”` : `In ${name(n.parentRef)}`,
+      emoji: n.emoji,
+      color: n.color,
+      on: !blockedBy && !skip.has(n.ref),
+      blockedBy,
+    };
+  });
+
+  const renames = new Map(plan.folderRenames.map((r) => [r.folderId, r]));
+  const moves = new Map(plan.folderMoves.map((m) => [m.folderId, m]));
+  const folders = [...new Set([...renames.keys(), ...moves.keys()])].map((id): PlanChoice => {
+    const f = index.byId.get(id);
+    const rename = renames.get(id);
+    const move = moves.get(id);
+    const moveBlocked = move ? blocker(move.parentRef) : undefined;
+    const blockedBy = moveBlocked && !rename ? moveBlocked : undefined;
+    const parts = [
+      rename && f && rename.name !== f.name ? `Renamed from “${truncate(f.name, 40)}”` : rename ? 'New emoji' : '',
+      move && !moveBlocked ? `Moves to ${name(move.parentRef)}` : '',
+    ].filter(Boolean);
+    return {
+      key: id,
+      kind: 'folder',
+      title: rename?.name ?? f?.name ?? 'Folder',
+      detail: blockedBy ? `Skipped with “${truncate(blockedBy, 40)}”` : parts.join(' · '),
+      emoji: rename?.emoji ?? f?.emoji,
+      color: f?.color,
+      on: !blockedBy && !skip.has(id),
+      blockedBy,
+    };
+  });
+
+  const docMoves = plan.docMoves.map((m): PlanChoice => {
+    const d = docs.get(m.docId);
+    const blockedBy = blocker(m.folderRef);
+    return {
+      key: m.docId,
+      kind: 'doc',
+      title: d?.title || 'Untitled',
+      detail: blockedBy ? `Skipped with “${truncate(blockedBy, 40)}”` : `Moves to ${name(m.folderRef)}`,
+      emoji: d?.emoji,
+      on: !blockedBy && !skip.has(m.docId),
+      blockedBy,
+    };
+  });
+
+  const groups: PlanChoiceGroup[] = [
+    { id: 'newFolders', title: 'New folders', items: newFolders },
+    { id: 'folders', title: 'Folders renamed or moved', items: folders },
+    { id: 'docs', title: 'Documents moved', items: docMoves },
+  ];
+  return groups.filter((g) => g.items.length > 0);
+}
+
+/** Tick or untick every change in a group (rows held back by a skipped new folder stay as they are). */
+export function setGroupSkipped(skip: ReadonlySet<string>, group: PlanChoiceGroup, skipped: boolean): Set<string> {
+  const next = new Set(skip);
+  for (const item of group.items) {
+    if (item.blockedBy) continue;
+    if (skipped) next.add(item.key);
+    else next.delete(item.key);
+  }
+  return next;
 }

@@ -23,6 +23,8 @@ export interface ItemWiring {
 }
 
 const stagger = (i: number) => Math.min(i, 12) * 22;
+/** Documents rendered at first, and added each time the end of the list nears the viewport. */
+const DOC_STEP = 36;
 
 export const DOC_GRID = 'grid grid-cols-1 gap-3 min-[460px]:grid-cols-2 sm:gap-4 md:grid-cols-[repeat(auto-fill,minmax(236px,1fr))]';
 export const FOLDER_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-[repeat(auto-fill,minmax(188px,1fr))]';
@@ -43,7 +45,7 @@ export function DocCollection({
   resetKey?: unknown;
   className?: string;
 }) {
-  const { visible, hasMore, sentinel } = useProgressive(docs, 60, resetKey);
+  const { visible, hasMore, sentinel } = useProgressive(docs, DOC_STEP, resetKey);
   return (
     <>
       <div className={cn(view === 'list' ? LIST : DOC_GRID, className)}>
@@ -60,7 +62,8 @@ export function DocCollection({
                 onSelectedChange={wiring?.onSelect(key)}
                 hoverSelect={wiring?.hoverSelect}
                 dragPayload={wiring?.dragPayload(key)}
-                enterDelay={stagger(i)}
+                // Later pages fade in straight away: a fast scroll shouldn't wait on the stagger.
+                enterDelay={i < DOC_STEP ? stagger(i) : 0}
               />
             </div>
           );
@@ -115,7 +118,7 @@ export function Section({ title, count, action, children, className }: { title: 
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="flex items-baseline gap-2 text-[15px] font-semibold tracking-tight text-fg">
           {title}
-          {count != null && <span className="text-[13px] font-medium text-fg-faint tabular">{count}</span>}
+          {count != null && <span className="text-[13px] font-medium text-fg-faint tabular">{count.toLocaleString()}</span>}
         </h2>
         {action}
       </div>

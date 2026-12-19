@@ -16,6 +16,7 @@ import {
   Star,
   StarOff,
   Telescope,
+  Tag,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -23,7 +24,7 @@ import type { MenuItem } from '@/components/ui';
 import { togglePinned } from '@/db/repo';
 import { paths } from '@/app/paths';
 import type { Doc, Folder } from '@/types';
-import { canShare, duplicate, goDeeper, newResearchIn, renameDoc, setFavorite, shareDoc, trashItems } from './ops';
+import { addTag, canShare, duplicate, goDeeper, newResearchIn, renameDoc, setFavorite, shareDoc, trashItems } from './ops';
 import { openExport, openFolderEditor, openImporter, openMoveSheet, openOrganizer } from './sheets';
 
 export interface DocMenuContext {
@@ -50,6 +51,7 @@ export function docMenuItems(doc: Doc, ctx: DocMenuContext): MenuItem[] {
     },
     { label: doc.pinned ? 'Unpin' : 'Pin to top', icon: doc.pinned ? PinOff : Pin, onSelect: () => void togglePinned(doc.id) },
     { label: 'Rename…', icon: Pencil, onSelect: () => void renameDoc(doc) },
+    { label: 'Add tag…', icon: Tag, onSelect: () => void addTag([doc.id]) },
     { label: 'Move to…', icon: FolderInput, onSelect: () => openMoveSheet({ docIds: [doc.id] }) },
     { label: 'Duplicate', icon: Copy, onSelect: () => void duplicate(doc) },
   );

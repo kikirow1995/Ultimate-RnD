@@ -107,7 +107,7 @@ function Group({ title, count, action, delay, children }: { title: string; count
     <section className="animate-fade-up" style={{ animationDelay: `${delay}ms` }} aria-label={title}>
       <SectionTitle action={action}>
         {title}
-        <span className="tabular text-[13px] font-medium text-fg-faint">{count}</span>
+        <span className="tabular text-[13px] font-medium text-fg-subtle">{count}</span>
       </SectionTitle>
       {children}
     </section>

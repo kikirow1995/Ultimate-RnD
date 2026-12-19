@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { BookOpenText, Clock, FileInput, Link2, NotebookPen, Sparkles } from 'lucide-react';
 import { getModelInfo } from '@/lib/models';
-import { cn, formatDate, formatUsd, timeAgo } from '@/lib/utils';
+import { cn, formatDate, formatUsd } from '@/lib/utils';
 import type { Doc } from '@/types';
+import { timeAgoInline } from '../lib/when';
 
 function Item({ icon: Icon, children, title, className }: { icon?: typeof Clock; children: ReactNode; title?: string; className?: string }) {
   return (
@@ -35,7 +36,7 @@ export function DocMeta({ doc, onSources }: { doc: Doc; onSources: () => void })
       )}
       <Item title={edited ? `Created ${formatDate(made, true)} · edited ${formatDate(doc.updatedAt, true)}` : formatDate(made, true)}>
         <time dateTime={new Date(made).toISOString()}>{formatDate(made)}</time>
-        {edited && <span className="text-fg-faint">· edited {timeAgo(doc.updatedAt)}</span>}
+        {edited && <span className="text-fg-faint">· edited {timeAgoInline(doc.updatedAt)}</span>}
       </Item>
       <Item icon={Clock}>{doc.readingMinutes ?? 1} min read</Item>
       {sources > 0 && (

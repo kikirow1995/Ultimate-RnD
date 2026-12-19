@@ -11,6 +11,7 @@ export function DocTitle({ doc }: { doc: Pick<Doc, 'id' | 'title'> }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(doc.title);
   const area = useRef<HTMLTextAreaElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const done = useRef(false);
 
   useLayoutEffect(() => {
@@ -30,10 +31,12 @@ export function DocTitle({ doc }: { doc: Pick<Doc, 'id' | 'title'> }) {
     });
   };
 
-  const finish = (save: boolean) => {
+  /** `refocus`: finished from the keyboard (Enter or Escape), so focus goes back to the title. */
+  const finish = (save: boolean, refocus = false) => {
     if (done.current) return;
     done.current = true;
     setEditing(false);
+    if (refocus) requestAnimationFrame(() => button.current?.focus());
     const next = value.replace(/\s+/g, ' ').trim();
     if (!save || !next || next === doc.title) return;
     updateDoc(doc.id, { title: next }).catch((err: unknown) => {
@@ -55,11 +58,11 @@ export function DocTitle({ doc }: { doc: Pick<Doc, 'id' | 'title'> }) {
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
-            finish(true);
+            finish(true, true);
           } else if (e.key === 'Escape') {
             e.preventDefault();
             e.stopPropagation();
-            finish(false);
+            finish(false, true);
           }
         }}
         className={cn(
@@ -73,6 +76,7 @@ export function DocTitle({ doc }: { doc: Pick<Doc, 'id' | 'title'> }) {
   return (
     <h1 id="doc-title" className={cn(TYPE, 'text-balance')}>
       <button
+        ref={button}
         type="button"
         onClick={start}
         title="Rename"

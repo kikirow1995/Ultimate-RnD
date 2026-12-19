@@ -62,17 +62,31 @@ export function Sheet({
   const isDesktop = useMediaQuery('(min-width: 640px)');
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  // The latest values, so re-rendering the parent (a new onClose each render, typing in a field)
+  // never re-runs the open/close effect, which would move focus out and back.
+  const latest = useRef({ onClose, dismissible });
+  useEffect(() => {
+    latest.current = { onClose, dismissible };
+  });
+
+  // What had focus when it opened, read while rendering: a field inside with autoFocus takes
+  // focus during the commit, before any effect could look.
   const restoreRef = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current && typeof document !== 'undefined') {
+    restoreRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+  wasOpen.current = open;
 
   useEffect(() => {
     if (!open) return;
-    restoreRef.current = document.activeElement as HTMLElement | null;
+    const restoreTo = restoreRef.current;
     openCount++;
     document.documentElement.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && dismissible) {
+      if (e.key === 'Escape' && latest.current.dismissible) {
         e.stopPropagation();
-        onClose();
+        latest.current.onClose();
       }
       if (e.key === 'Tab' && panelRef.current) {
         const focusables = panelRef.current.querySelectorAll<HTMLElement>(
@@ -102,9 +116,11 @@ export function Sheet({
       window.removeEventListener('keydown', onKey);
       openCount = Math.max(0, openCount - 1);
       if (openCount === 0) document.documentElement.style.overflow = '';
-      restoreRef.current?.focus?.({ preventScroll: true });
+      // Back to what opened it; if that has gone (a toast, a menu item), to the page.
+      const target = restoreTo?.isConnected && restoreTo !== document.body ? restoreTo : document.getElementById('main');
+      target?.focus({ preventScroll: true });
     };
-  }, [open, dismissible, onClose]);
+  }, [open]);
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     if (dismissible && (info.offset.y > 120 || info.velocity.y > 600)) onClose();

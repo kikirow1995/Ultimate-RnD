@@ -177,6 +177,12 @@ export function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
+/**
+ * True while focus is inside an open dialog or sheet. Page-level focus moves (a new route's
+ * heading) must not pull focus out from under it, or typing goes nowhere.
+ */
+export const focusInDialog = (): boolean => typeof document !== 'undefined' && !!document.activeElement?.closest('[aria-modal="true"]');
+
 export const isStandalone = (): boolean =>
   typeof window !== 'undefined' &&
   (window.matchMedia?.('(display-mode: standalone)').matches ||

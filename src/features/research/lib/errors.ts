@@ -21,15 +21,20 @@ export interface JobErrorInfo {
   needsSettings: boolean;
 }
 
+// Matched against the sentences describeError() (src/ai/client.ts) and the pipeline write,
+// so keep these in step with that copy (tests/unit/qa-r-job-errors.test.ts checks it).
 const RULES: { kind: JobErrorKind; test: RegExp }[] = [
-  { kind: 'no_key', test: /connect your claude api key|no api key|api key (is )?missing|add (an|your) api key/i },
+  { kind: 'no_key', test: /connect your claude (api key|account)|add your (claude )?api key|no api key|api key (is )?missing|add an api key/i },
   { kind: 'billing', test: /credit|billing|balance|payment|spend(ing)? limit|quota/i },
-  { kind: 'auth', test: /invalid (x-)?api[ -]key|authenticat|unauthori[sz]ed|\b401\b|key (was |has been )?(revoked|disabled|expired)/i },
-  { kind: 'permission', test: /permission|access to (this|the|that) model|not allowed|forbidden|\b403\b/i },
+  {
+    kind: 'auth',
+    test: /invalid (x-)?api[ -]key|authenticat|unauthori[sz]ed|\b401\b|key (was |has been )?(revoked|disabled|expired)|(didn't|did not) accept (this|your) api key|key not accepted/i,
+  },
+  { kind: 'permission', test: /permission|access to (this|the|that) model|not allowed|isn't allowed|forbidden|\b403\b|(can't|cannot) use this model|model not available/i },
   { kind: 'rate_limit', test: /rate.?limit|\b429\b|too many requests/i },
   { kind: 'overloaded', test: /overload|\b529\b|capacity|busy/i },
-  { kind: 'network', test: /network|offline|failed to fetch|connection|timed? ?out/i },
-  { kind: 'refusal', test: /declin|refus/i },
+  { kind: 'network', test: /network|offline|failed to fetch|connection|internet|timed? ?out/i },
+  { kind: 'refusal', test: /declin|refus|safety checks|private reasoning/i },
 ];
 
 const COPY: Record<JobErrorKind, { title: string; hint: string }> = {

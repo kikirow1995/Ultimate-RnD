@@ -17,7 +17,7 @@ const EXAMPLES = [
 ] as const;
 
 const card =
-  'group relative flex min-w-0 rounded-[22px] border border-line bg-surface text-left shadow-card transition-[border-color,transform,box-shadow] duration-200 outline-none hover:-translate-y-0.5 hover:border-line-strong focus-visible:shadow-[0_0_0_2px_var(--accent)] active:scale-[0.99]';
+  'group relative flex min-w-0 rounded-[22px] border border-line bg-surface text-left shadow-card transition-[border-color,transform,box-shadow] duration-200 outline-none hover:-translate-y-0.5 hover:border-line-strong focus-visible:shadow-[0_0_0_2px_var(--focus-ring)] active:scale-[0.99]';
 
 /** The empty library: example topics, the sample document and importing. */
 export function WelcomeMain({ step }: { step: number }) {
