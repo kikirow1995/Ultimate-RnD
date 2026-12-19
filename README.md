@@ -251,7 +251,9 @@ npm run preview   # serve dist/ locally
 nothing. Playwright and Chromium must be installed.
 
 ```bash
-npm run build && node tests/e2e/smoke.e2e.mjs
+npm run build && npm run e2e:smoke   # quick smoke test against the production build
+npm run e2e                          # every suite: research, documents, library, shell, PWA
+npm run e2e -- qa-l                  # only suites whose file name contains "qa-l"
 ```
 
 **Stack**

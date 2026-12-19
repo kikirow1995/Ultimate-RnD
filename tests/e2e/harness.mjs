@@ -39,7 +39,24 @@ export async function startServer({ port = 4300 + Math.floor(Math.random() * 500
     cwd: ROOT,
     env: { ...process.env, VITE_CACHE_DIR: `/tmp/vite-cache-e2e-${port}`, BROWSER: 'none' },
     stdio: ['ignore', 'pipe', 'pipe'],
+    // Own process group, so stop() reaches vite itself and not only the npx wrapper.
+    detached: true,
   });
+  /** Signal the whole group (npx and the vite process it started). */
+  const killGroup = (signal) => {
+    try {
+      process.kill(-child.pid, signal);
+    } catch {
+      child.kill(signal);
+    }
+  };
+  // Never leave a server behind if the test script exits early or is interrupted.
+  process.once('exit', () => killGroup('SIGKILL'));
+  for (const sig of ['SIGINT', 'SIGTERM'])
+    process.once(sig, () => {
+      killGroup('SIGKILL');
+      process.exit(130);
+    });
   let log = '';
   child.stdout.on('data', (d) => (log += d));
   child.stderr.on('data', (d) => (log += d));
@@ -54,20 +71,31 @@ export async function startServer({ port = 4300 + Math.floor(Math.random() * 500
       /* not up yet */
     }
     if (Date.now() > deadline) {
-      child.kill();
+      killGroup('SIGKILL');
       throw new Error(`Server did not start on ${url}:\n${log}`);
     }
     await new Promise((r) => setTimeout(r, 250));
   }
   return {
     url,
-    stop: () =>
-      new Promise((done) => {
-        if (child.exitCode !== null) return done();
-        child.once('exit', () => done());
-        child.kill('SIGTERM');
-        setTimeout(() => child.kill('SIGKILL'), 3000).unref();
-      }),
+    stop: async () => {
+      if (child.exitCode === null) {
+        const exited = new Promise((done) => child.once('exit', done));
+        killGroup('SIGTERM');
+        const force = setTimeout(() => killGroup('SIGKILL'), 3000);
+        await exited;
+        clearTimeout(force);
+      }
+      // Wait until the port is really free, so the next suite can start on it.
+      for (let i = 0; i < 40; i++) {
+        try {
+          await fetch(url, { signal: AbortSignal.timeout(500) });
+        } catch {
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    },
   };
 }
 

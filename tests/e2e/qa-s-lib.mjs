@@ -13,7 +13,7 @@ import { OUT_DIR, openApp, startServer } from './harness.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
-export const PORT = 5204;
+export const PORT = Number(process.env.QA_PORT) || 5204;
 export const SHOTS = join(OUT_DIR, 'qa-s');
 mkdirSync(SHOTS, { recursive: true });
 
@@ -36,8 +36,8 @@ export async function devServer() {
 }
 
 /** Production checks build into their own folder (never dist/, which other checks share) and serve it here. */
-export const PROD_PORT = 5214;
-export const PROD_DIR = '/tmp/urnd-qa-s-dist';
+export const PROD_PORT = Number(process.env.QA_PROD_PORT) || 5214;
+export const PROD_DIR = process.env.QA_PROD_DIR || '/tmp/urnd-qa-s-dist';
 
 function run(cmd, args) {
   return new Promise((resolve, reject) => {

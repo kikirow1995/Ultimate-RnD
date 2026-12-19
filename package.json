@@ -11,7 +11,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "e2e": "node tests/e2e/run-all.mjs",
+    "e2e:smoke": "node tests/e2e/smoke.e2e.mjs"
   },
   "engines": {
     "node": ">=20"

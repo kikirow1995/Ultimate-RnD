@@ -18,7 +18,7 @@ import { OUT_DIR, openApp, startServer } from './harness.mjs';
 import { DEFAULT_MODELS, fakeFromSchema, lastUserText, researchScenario, systemText, topicOf } from '../mocks/anthropic.ts';
 
 export const QA_DIR = join(OUT_DIR, 'qa-r');
-export const PORT = 5201;
+export const PORT = Number(process.env.QA_PORT) || 5201;
 
 // A held route that is fulfilled after its page went away rejects inside Playwright; that is
 // expected when a test cancels or reloads mid-request.

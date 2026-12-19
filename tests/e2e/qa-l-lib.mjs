@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT_DIR, openApp, startServer } from './harness.mjs';
 
-export const PORT = 5203;
+export const PORT = Number(process.env.QA_PORT) || 5203;
 export const SHOTS = join(OUT_DIR, 'qa-l');
 mkdirSync(SHOTS, { recursive: true });
 
