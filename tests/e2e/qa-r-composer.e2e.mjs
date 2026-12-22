@@ -14,6 +14,7 @@ import {
   messageCalls,
   openQa,
   qaHandler,
+  sleep,
   startFromComposer,
   waitJob,
 } from './qa-r-lib.mjs';
@@ -350,6 +351,98 @@ await checks.step('composer switches and pickers have accessible names; keyboard
   await page.keyboard.press('ArrowRight');
   const focused = await page.evaluate(() => document.activeElement?.textContent ?? '');
   expect(/Deep dive/.test(focused), `ArrowRight in depth group focused "${focused}"`);
+  app.assertNoErrors();
+  await app.close();
+});
+
+/* ─────────────── Saved templates, one-tap teams, "New research like this" ─────────────── */
+
+await checks.step('phone: a saved template fills in everything but the topic, here and on Home', async () => {
+  const handler = qaHandler();
+  const app = await openQa(browser, server.url, { device: 'phone', theme: 'light', handler });
+  const { page } = app;
+  const card = (name) => page.getByRole('list', { name: 'Your templates' }).getByRole('button', { name: new RegExp(`^${name}`) });
+  const instructions = page.locator('#research-instructions');
+  const templates = () => page.evaluate(() => JSON.parse(localStorage.getItem('urnd-settings')).state.templates);
+  const saveAs = async (name) => {
+    await page.getByRole('button', { name: 'Save as template…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Save as template' });
+    const field = dialog.getByRole('textbox', { name: 'Name' });
+    await field.waitFor();
+    if (name) await field.fill(name);
+    const value = await field.inputValue();
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    return value;
+  };
+
+  // Set the page up once and save it.
+  await app.go('/new');
+  expect((await page.getByText('Your templates', { exact: true }).count()) === 0, 'an empty "Your templates" section is shown');
+  await instructions.fill('Focus on the UK.');
+  await page.getByRole('radio', { name: /Comparison/ }).click();
+  await page.getByRole('radio', { name: /Deep dive.*fact-checked/i }).click();
+  await page.getByRole('group', { name: 'Model for the whole team' }).getByRole('button', { name: 'Faster' }).click();
+  await page.getByText('Claude Sonnet 5.6 for everything').waitFor();
+  await saveAs('Supplier check');
+  await card('Supplier check').waitFor();
+  expect((await card('Supplier check').getAttribute('aria-pressed')) === 'true', 'the template just saved is not marked as in use');
+  await card('Supplier check').scrollIntoViewIfNeeded();
+  await sleep(300);
+  await app.snap('templates-composer-phone-light');
+
+  // On Home it needs a topic and one tap.
+  await app.go('/');
+  const chip = page.getByRole('radio', { name: 'Supplier check' });
+  await chip.click();
+  await page.getByText('6 agents').first().waitFor();
+  await sleep(400);
+  await app.snap('templates-home-phone-light');
+  await page.locator('#quick-research').fill('Acme Batteries Ltd');
+  await page.getByRole('button', { name: 'Research', exact: true }).click();
+  await page.waitForURL(/#\/job\//, { timeout: 20_000 });
+  const job = await waitJob(app, page.url().split('/job/')[1], ['done', 'error'], 60_000);
+  expect(job.status === 'done', `run ended ${job.status}: ${job.error}`);
+  const r = job.request;
+  expect(r.topic === 'Acme Batteries Ltd' && r.instructions === 'Focus on the UK.' && r.templateId === 'compare' && r.depth === 'deep', `request ${JSON.stringify(r)}`);
+  expect(r.agents === 6 && r.factCheck && Object.values(r.models).every((m) => m === 'claude-sonnet-5-6'), `team ${JSON.stringify(r)}`);
+
+  // From the document: the same way again, in the same folder.
+  await app.go(`/doc/${job.docId}`);
+  await page.locator('.urnd-prose').first().waitFor();
+  await page.getByRole('button', { name: 'More', exact: true }).first().click();
+  await page.getByRole('menuitem', { name: 'New research like this' }).click();
+  await page.waitForURL(/#\/new/);
+  expect((await page.locator('#research-topic').inputValue()) === 'Acme Batteries Ltd', 'topic not carried over');
+  expect((await instructions.inputValue()) === 'Focus on the UK.', 'instructions not carried over');
+  expect((await team(page)).agents === 6, 'team not carried over');
+  expect((await page.getByRole('radio', { name: 'Choose folder' }).getAttribute('aria-checked')) === 'true', 'not set to the document’s folder');
+
+  // It never throws away what was typed: Undo brings that back and keeps the topic.
+  await instructions.fill('My own words');
+  await page.locator('#research-topic').fill('Beta Cells plc');
+  await card('Supplier check').click();
+  expect((await instructions.inputValue()) === 'Focus on the UK.', 'template not applied');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  expect((await instructions.inputValue()) === 'My own words', 'Undo did not bring the instructions back');
+  expect((await page.locator('#research-topic').inputValue()) === 'Beta Cells plc', 'Undo changed the topic');
+
+  // Use it, change it, save it under its own name: still one template, with the change.
+  await card('Supplier check').click();
+  await setAgents(page, 3);
+  expect((await card('Supplier check').getAttribute('aria-pressed')) === 'false', 'still marked as in use after a change');
+  expect((await saveAs()) === 'Supplier check', 'the name of the template in use is not offered');
+  let list = await templates();
+  expect(list.length === 1 && list[0].team.agents === 3, `templates ${JSON.stringify(list)}`);
+
+  // Delete, and get it back.
+  await page.getByRole('button', { name: 'Options for “Supplier check”' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await card('Supplier check').waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await card('Supplier check').waitFor();
+  list = await templates();
+  expect(list.length === 1 && list[0].name === 'Supplier check', 'Undo did not bring the template back');
   app.assertNoErrors();
   await app.close();
 });

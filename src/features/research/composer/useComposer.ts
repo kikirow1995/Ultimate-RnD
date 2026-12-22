@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useRef, type Dispatch } from 'react';
-import type { Depth, RoleModels } from '@/types';
+import type { Depth, RoleModels, SavedTemplate } from '@/types';
 import { getSettings, type ResearchDefaults } from '@/stores/settings';
 import { useUI, type ComposerPrefill } from '@/stores/ui';
-import { applyDepth, applyPrefill, initialComposerState, stateFromDefaults, type ComposerState } from '../lib/request';
+import { applyDepth, applyPrefill, initialComposerState, prefillFromTemplate, stateFromDefaults, type ComposerState } from '../lib/request';
 
 export type ComposerAction =
   | { type: 'patch'; patch: Partial<Omit<ComposerState, 'custom' | 'agents' | 'searchesPerAgent' | 'factCheck' | 'depth'>> }
@@ -12,6 +12,9 @@ export type ComposerAction =
   | { type: 'depth'; value: Depth }
   | { type: 'model'; role: keyof RoleModels | 'all'; value: string }
   | { type: 'prefill'; prefill: ComposerPrefill }
+  | { type: 'template'; template: SavedTemplate }
+  /** Undo: back to an earlier state, but keep the topic. */
+  | { type: 'restore'; state: ComposerState }
   | { type: 'reset'; defaults: ResearchDefaults };
 
 export function composerReducer(state: ComposerState, action: ComposerAction): ComposerState {
@@ -32,6 +35,10 @@ export function composerReducer(state: ComposerState, action: ComposerAction): C
         : { ...state, models: { ...state.models, [action.role]: action.value } };
     case 'prefill':
       return applyPrefill(state, action.prefill);
+    case 'template':
+      return applyPrefill(state, { ...prefillFromTemplate(action.template), appendToDocId: state.appendToDocId });
+    case 'restore':
+      return { ...action.state, topic: state.topic };
     case 'reset': {
       const fresh = stateFromDefaults(action.defaults);
       const { topic, instructions, appendToDocId, update } = state;

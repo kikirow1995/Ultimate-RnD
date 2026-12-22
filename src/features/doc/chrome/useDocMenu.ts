@@ -5,6 +5,7 @@ import {
   ALargeSmall,
   Braces,
   ClipboardCopy,
+  CopyPlus,
   Download,
   FileCode2,
   FileText,
@@ -21,6 +22,9 @@ import type { MenuItem } from '@/components/ui';
 import { db } from '@/db/db';
 import { paths } from '@/app/paths';
 import { docMenuItems } from '@/features/library/actions';
+import { prefillFromDoc } from '@/features/research/lib/request';
+import { getSettings } from '@/stores/settings';
+import { useUI } from '@/stores/ui';
 import type { Doc, ID } from '@/types';
 import { useDocUI } from '../DocUIContext';
 import { useUpdating } from '../hooks/useUpdating';
@@ -75,6 +79,15 @@ export function useDocMenu(doc: Doc, mode: 'desktop' | 'phone'): MenuItem[] {
       items.push({ label: 'Contents', icon: ListTree, hint: 'T', onSelect: () => ui.openSheet('contents') });
     }
     if (canDeepen && !updating) items.push({ label: 'Bring up to date', icon: RefreshCw, onSelect: () => ui.openSheet('update') });
+    if (canDeepen && doc.kind === 'research')
+      items.push({
+        label: 'New research like this',
+        icon: CopyPlus,
+        onSelect: () => {
+          useUI.getState().setComposerPrefill(prefillFromDoc(doc, getSettings().defaults));
+          navigate(paths.newResearch);
+        },
+      });
     items.push({ label: 'Versions', icon: History, hint: versions ? String(versions) : undefined, onSelect: () => ui.openSheet('versions') });
     if (phone) items.push({ label: 'Export…', icon: Download, hint: 'PDF · MD · HTML', onSelect: () => ui.openSheet('export') });
     items.push({ label: 'Reading settings', icon: ALargeSmall, onSelect: () => ui.openSheet('reading') }, { type: 'separator' }, ...organise);

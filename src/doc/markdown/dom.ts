@@ -1,9 +1,8 @@
 /** Small DOM helpers shared by the renderer's components. */
+import { prefersReducedMotion, scrollBehavior } from '@/lib/scroll';
 import { toast } from '@/stores/ui';
 
-export const prefersReducedMotion = (): boolean =>
-  typeof window !== 'undefined' &&
-  (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.reduceMotion === 'true');
+export { prefersReducedMotion };
 
 /** Touch-first devices get sheets instead of hover cards. */
 export const isTouchLike = (): boolean =>
@@ -16,7 +15,7 @@ export const isTouchLike = (): boolean =>
 export function scrollToId(id: string): boolean {
   const el = document.getElementById(id);
   if (!el) return false;
-  el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  el.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
   if (!el.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.setAttribute('tabindex', '-1');
   el.focus({ preventScroll: true });
   el.removeAttribute('data-flash');

@@ -1,11 +1,8 @@
 /** Small DOM helpers for the document page. */
+import { prefersReducedMotion, scrollBehavior } from '@/lib/scroll';
 import { toast } from '@/stores/ui';
 
-export const prefersReducedMotion = (): boolean =>
-  typeof window !== 'undefined' &&
-  (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.reduceMotion === 'true');
-
-export const scrollBehavior = (): ScrollBehavior => (prefersReducedMotion() ? 'auto' : 'smooth');
+export { prefersReducedMotion, scrollBehavior };
 
 /** Touch-first screens get sheets instead of hover cards. */
 export const isTouchLike = (): boolean =>

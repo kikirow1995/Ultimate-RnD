@@ -12,8 +12,9 @@ import type { EntityTable } from 'dexie';
 import { db, kvSet } from '@/db/db';
 import { snapshotVersion } from '@/db/repo';
 import { getApiKey } from '@/stores/apiKey';
+import { addTemplates } from '@/lib/savedTemplates';
 import { useSettings } from '@/stores/settings';
-import { ROOT_ID, type Doc, type Folder, type ID, type UsageRecord } from '@/types';
+import { ROOT_ID, type Destination, type Doc, type Folder, type ID, type SavedTemplate, type UsageRecord } from '@/types';
 import {
   BACKUP_FORMAT,
   BACKUP_VERSION,
@@ -283,15 +284,23 @@ async function mergeDocs(rows: Doc[]): Promise<ID[]> {
   return changed;
 }
 
-/** The backup's folders and documents with folders that are already here under another id swapped for ours. */
-function intoOurFolders(data: BackupData, mine: Folder[]): Pick<BackupData, 'folders' | 'docs'> {
+/** What a backup holds that points at folders, with folders that are already here under another id swapped for ours. */
+function intoOurFolders(data: BackupData, mine: Folder[]): Pick<BackupData, 'folders' | 'docs'> & { templates: SavedTemplate[] } {
   const same = matchFolders(mine, data.folders);
-  if (!same.size) return data;
+  const templates = data.settings.templates ?? [];
+  if (!same.size) return { folders: data.folders, docs: data.docs, templates };
   const ours = (id: ID) => same.get(id) ?? id;
   return {
     folders: data.folders.filter((f) => !same.has(f.id)).map((f) => ({ ...f, parentId: ours(f.parentId) })),
     docs: data.docs.map((d) => ({ ...d, folderId: ours(d.folderId) })),
+    templates: templates.map((t) => ({ ...t, destination: destinationIn(t.destination, ours) })),
   };
+}
+
+function destinationIn(to: Destination, ours: (id: ID) => ID): Destination {
+  if (to.mode === 'folder') return { ...to, folderId: ours(to.folderId) };
+  if (to.mode === 'new-folder') return { ...to, parentId: ours(to.parentId) };
+  return to;
 }
 
 const usageSignature = (u: UsageRecord) => `${u.at}|${u.model}|${u.kind}|${u.inputTokens}|${u.outputTokens}|${u.costUsd}`;
@@ -334,6 +343,7 @@ export interface AppliedBackup extends BackupSummary {
  */
 export async function applyBackup(data: BackupData, mode: 'merge' | 'replace'): Promise<AppliedBackup> {
   const tables = [db.folders, db.docs, db.versions, db.chats, db.snapshots, db.jobs, db.usage];
+  let templates: SavedTemplate[] = [];
   const result = await db.transaction('rw', tables, async (): Promise<AppliedBackup> => {
     let out: AppliedBackup;
     if (mode === 'replace') {
@@ -360,7 +370,9 @@ export async function applyBackup(data: BackupData, mode: 'merge' | 'replace'): 
       const known = new Set((await db.usage.toArray()).map(usageSignature));
       const usage = data.usage.filter((u) => !known.has(usageSignature(u)));
       if (usage.length) await db.usage.bulkAdd(usage);
-      const { folders, docs } = intoOurFolders(data, await db.folders.toArray());
+      const mapped = intoOurFolders(data, await db.folders.toArray());
+      const { folders, docs } = mapped;
+      templates = mapped.templates;
       const docIds = await mergeDocs(docs);
       out = {
         folders: (await mergeRows(db.folders, folders)).length,
@@ -377,6 +389,8 @@ export async function applyBackup(data: BackupData, mode: 'merge' | 'replace'): 
     return out;
   });
   if (mode === 'replace') applySettings(data.settings);
+  // This device's preferences stay as they are, but templates belong to the library as much as documents do.
+  else addTemplates(templates);
   return result;
 }
 

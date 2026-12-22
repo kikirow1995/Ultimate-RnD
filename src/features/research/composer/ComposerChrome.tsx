@@ -1,4 +1,4 @@
-import { Clock, Coins, MoreHorizontal, RefreshCw, RotateCcw, Save, Sparkles, Telescope, X } from 'lucide-react';
+import { BookmarkPlus, Clock, Coins, MoreHorizontal, RefreshCw, RotateCcw, Save, Sparkles, Telescope, X } from 'lucide-react';
 import type { ID } from '@/types';
 import { Button, IconButton, Kbd, Menu, Skeleton } from '@/components/ui';
 import { DocCover } from '@/components/Brand';
@@ -9,15 +9,17 @@ import { useScrolled } from '../ui/hooks';
 import { FROSTED } from '../ui/surfaces';
 import { MOD_KEY } from './TopicFields';
 
-/** Sticky top bar: close, a title that appears on scroll, and the defaults menu. */
+/** Sticky top bar: close, a title that appears on scroll, and a menu to keep or reset the settings. */
 export function ComposerTopBar({
   title,
   onClose,
+  onSaveTemplate,
   onSaveDefaults,
   onResetDefaults,
 }: {
   title: string;
   onClose: () => void;
+  onSaveTemplate?: () => void;
   onSaveDefaults: () => void;
   onResetDefaults: () => void;
 }) {
@@ -37,8 +39,9 @@ export function ComposerTopBar({
           {title}
         </p>
         <Menu
-          title="Your defaults"
+          title="These settings"
           items={[
+            ...(onSaveTemplate ? [{ label: 'Save as template…', icon: BookmarkPlus, onSelect: onSaveTemplate }] : []),
             { label: 'Save as my defaults', icon: Save, onSelect: onSaveDefaults },
             { label: 'Reset to my defaults', icon: RotateCcw, onSelect: onResetDefaults },
           ]}

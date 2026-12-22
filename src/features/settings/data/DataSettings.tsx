@@ -48,19 +48,19 @@ function ResetRow() {
     const ok = await confirmDialog({
       title: 'Reset settings?',
       message:
-        'Theme, research defaults, budget and other preferences go back to how they started. Your API key, documents and usage history are kept.',
+        'Theme, research defaults, budget and other preferences go back to how they started. Your API key, saved templates, documents and usage history are kept.',
       confirmLabel: 'Reset settings',
       danger: true,
     });
     if (!ok) return;
-    const { rememberKey, liveModels, liveModelsAt } = getSettings();
+    const { rememberKey, liveModels, liveModelsAt, templates } = getSettings();
     getSettings().reset();
-    // The key's storage choice and its model list describe the account, not preferences.
-    getSettings().set({ rememberKey, liveModels, liveModelsAt });
+    // The key's storage choice and its model list describe the account, not preferences; saved templates are the user's work.
+    getSettings().set({ rememberKey, liveModels, liveModelsAt, templates });
     toast({ tone: 'success', title: 'Settings reset', description: 'Everything is back to the defaults.' });
   };
   return (
-    <SettingsRow icon={RotateCcw} label="Reset settings to defaults" description="Your key, documents and usage history are kept.">
+    <SettingsRow icon={RotateCcw} label="Reset settings to defaults" description="Your key, saved templates, documents and usage history are kept.">
       <Button size="sm" variant="danger" onClick={reset}>
         Reset
       </Button>

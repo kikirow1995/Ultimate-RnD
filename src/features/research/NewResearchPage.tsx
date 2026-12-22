@@ -1,25 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, Save } from 'lucide-react';
+import { BookmarkPlus, RotateCcw, Save } from 'lucide-react';
+import type { ID, SavedTemplate } from '@/types';
 import { Button } from '@/components/ui';
 import { db } from '@/db/db';
 import { useFolders } from '@/db/hooks';
 import { go, paths } from '@/app/paths';
 import { getApiKey } from '@/stores/apiKey';
 import { getSettings, useSettings } from '@/stores/settings';
-import { toast, useUI } from '@/stores/ui';
+import { promptDialog, toast, useUI } from '@/stores/ui';
 import { useModelInfo } from '@/lib/modelsLive';
 import { useHotkeys } from '@/lib/hooks';
+import { saveTemplate } from '@/lib/savedTemplates';
+import { scrollBehavior } from '@/lib/scroll';
 import { cn } from '@/lib/utils';
 import { haptic } from '@/pwa/system';
 import { launchResearch } from './actions';
 import { useComposer } from './composer/useComposer';
 import { InstructionsField, TopicField } from './composer/TopicFields';
+import { SavedTemplates } from './composer/SavedTemplates';
 import { DepthPicker, TemplatePicker } from './composer/ShapePickers';
 import { TeamSection } from './composer/TeamSection';
 import { DestinationPicker } from './composer/DestinationPicker';
 import { ActionBar, ComposerTopBar, DeepenBanner } from './composer/ComposerChrome';
 import { NoKeySheet } from './ui/NoKeySheet';
-import { buildResearchRequest, defaultsFromState, effectiveEffort, hasErrors, prefillFromState, validateComposer } from './lib/request';
+import { buildResearchRequest, defaultsFromState, effectiveEffort, hasErrors, prefillFromState, templateFromState, validateComposer } from './lib/request';
 import { estimateCost, estimateDuration, formatCostRange, formatMinutesRange } from './lib/estimate';
 
 const close = () => {
@@ -83,7 +87,7 @@ export function NewResearchPage() {
       setShowErrors(true);
       haptic([10, 40, 10]);
       if (errors.topic) topicRef.current?.focus();
-      else document.getElementById('destination')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      else document.getElementById('destination')?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
       return;
     }
     if (!getApiKey()) {
@@ -114,6 +118,38 @@ export function NewResearchPage() {
     dispatch({ type: 'reset', defaults: getSettings().defaults });
     toast({ title: 'Back to your defaults' });
   };
+  /** The template last used here: saving again offers to change it. */
+  const using = useRef<ID | null>(null);
+  const applyTemplate = (template: SavedTemplate) => {
+    const typed = state.instructions.trim();
+    const kept = !typed || typed === template.instructions || getSettings().templates.some((t) => t.instructions === typed);
+    dispatch({ type: 'template', template });
+    using.current = template.id;
+    if (!kept) {
+      toast({
+        title: `“${template.name}” filled in`,
+        description: 'It replaced the instructions you had typed.',
+        action: { label: 'Undo', onClick: () => dispatch({ type: 'restore', state }) },
+      });
+    }
+  };
+  const saveAsTemplate = async () => {
+    const name = await promptDialog({
+      title: 'Save as template',
+      message: 'Keeps everything on this page except the topic. A template with the same name is replaced.',
+      label: 'Name',
+      placeholder: 'For example: Weekly market scan',
+      initialValue: getSettings().templates.find((t) => t.id === using.current)?.name,
+    });
+    if (!name) return;
+    const { template, replaced } = saveTemplate(templateFromState(state, name));
+    using.current = template.id;
+    toast({
+      title: `${replaced ? 'Updated' : 'Saved'} “${template.name}”`,
+      description: replaced ? undefined : 'You’ll find it under “Your templates”, and on Home.',
+      tone: 'success',
+    });
+  };
   const connect = () => {
     setNoKey(false);
     go(paths.settings('account'));
@@ -122,7 +158,7 @@ export function NewResearchPage() {
 
   return (
     <div className="min-h-dvh">
-      <ComposerTopBar title={update ? 'Bring up to date' : deepen ? 'Go deeper' : 'New research'} onClose={close} onSaveDefaults={saveDefaults} onResetDefaults={resetDefaults} />
+      <ComposerTopBar title={update ? 'Bring up to date' : deepen ? 'Go deeper' : 'New research'} onClose={close} onSaveTemplate={update ? undefined : saveAsTemplate} onSaveDefaults={saveDefaults} onResetDefaults={resetDefaults} />
 
       <div className="mx-auto max-w-[760px] px-4 pt-3 pb-[calc(var(--safe-bottom)+136px)] sm:px-6 sm:pt-8">
         {state.appendToDocId && <DeepenBanner docId={state.appendToDocId} update={update} onExit={newDocument} />}
@@ -141,6 +177,7 @@ export function NewResearchPage() {
         )}
 
         <div className={cn('flex flex-col gap-12', update ? 'mt-7' : 'mt-11')}>
+          {!update && <SavedTemplates state={state} onUse={applyTemplate} />}
           <InstructionsField update={update} value={state.instructions} onChange={(instructions) => dispatch({ type: 'patch', patch: { instructions } })} />
           {!deepen && <TemplatePicker value={state.templateId} onChange={(templateId) => dispatch({ type: 'patch', patch: { templateId } })} />}
           {/* An updated document stays about as long as it is. */}
@@ -154,6 +191,11 @@ export function NewResearchPage() {
             />
           )}
           <div className="-mt-4 flex flex-wrap items-center justify-center gap-1 border-t border-line pt-5">
+            {!update && (
+              <Button variant="ghost" size="sm" icon={BookmarkPlus} onClick={() => void saveAsTemplate()}>
+                Save as template…
+              </Button>
+            )}
             <Button variant="ghost" size="sm" icon={Save} onClick={saveDefaults}>
               Save as my defaults
             </Button>

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Depth, Effort, RoleModels } from '@/types';
+import { ROOT_ID, type Depth, type Destination, type Effort, type RoleModels, type SavedTemplate } from '@/types';
 import { DEFAULT_ROLE_MODELS, type LiveModel } from '@/lib/models';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -39,6 +39,8 @@ export interface Settings {
   readingSize: ReadingSize;
   readingFont: 'serif' | 'sans';
   defaults: ResearchDefaults;
+  /** Set-ups saved from the composer, newest first. */
+  templates: SavedTemplate[];
   /** Max simultaneous API requests across all running research. */
   maxParallel: number;
   /** Optional monthly spending alert in USD (0 = off). */
@@ -87,6 +89,7 @@ export const DEFAULT_SETTINGS: Settings = {
     templateId: 'auto',
     autoFile: true,
   },
+  templates: [],
   maxParallel: 4,
   monthlyBudgetUsd: 0,
   serverFallbacks: true,
@@ -145,6 +148,33 @@ function sanitizeDefaults(raw: unknown): Partial<ResearchDefaults> | undefined {
   return out;
 }
 
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+function sanitizeDestination(raw: unknown): Destination {
+  if (isRecord(raw)) {
+    if (raw.mode === 'folder' && typeof raw.folderId === 'string') return { mode: 'folder', folderId: raw.folderId };
+    const name = text(raw.name, 120);
+    if (raw.mode === 'new-folder' && name) return { mode: 'new-folder', parentId: typeof raw.parentId === 'string' ? raw.parentId : ROOT_ID, name };
+  }
+  return { mode: 'auto' };
+}
+
+/** Saved templates that can be used: a damaged value falls back to its default, one without a name is dropped. */
+export function sanitizeTemplates(raw: unknown): SavedTemplate[] {
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? raw : []).flatMap((t: unknown) => {
+    if (!isRecord(t)) return [];
+    const name = text(t.name, 60);
+    if (!name || typeof t.id !== 'string' || !t.id || seen.has(t.id)) return [];
+    seen.add(t.id);
+    const base = DEFAULT_SETTINGS.defaults;
+    const saved = sanitizeDefaults({ ...(isRecord(t.team) ? t.team : {}), depth: t.depth, templateId: t.templateId }) ?? {};
+    const { depth, templateId, autoFile: _autoFile, ...team } = { ...base, ...saved, models: { ...base.models, ...saved.models } };
+    void _autoFile;
+    return [{ id: t.id, name, templateId, instructions: text(t.instructions, 2000), depth, team, destination: sanitizeDestination(t.destination) }];
+  });
+}
+
 /**
  * The saved settings (localStorage), keeping only values of the right type and range.
  * Anything else is dropped one value at a time, so its default applies.
@@ -166,6 +196,9 @@ export function sanitizePersistedSettings(raw: unknown): Partial<Settings> {
         if (d) out.defaults = d;
         break;
       }
+      case 'templates':
+        out.templates = sanitizeTemplates(v);
+        break;
       case 'maxParallel': {
         const n = intIn(v, 1, 12);
         if (n !== undefined) out.maxParallel = n;

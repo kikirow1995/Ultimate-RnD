@@ -284,7 +284,7 @@ reduceMotion, readingSize, readingFont, `defaults: ResearchDefaults` (models per
 effort, depth, agents, webSearch, webFetch, searchesPerAgent, factCheck, templateId,
 autoFile), maxParallel, monthlyBudgetUsd, serverFallbacks, showThinking, keepAwake,
 autoResume, notifyOnComplete, libraryView, librarySort, rememberKey, liveModels,
-liveModelsAt. `DEPTH_PRESETS` maps depth → agents/searches/factCheck/words.
+liveModelsAt, `templates: SavedTemplate[]`. `DEPTH_PRESETS` maps depth → agents/searches/factCheck/words.
 
 API key (`src/stores/apiKey.ts`): `getApiKey()`, `setApiKey(key, remember)`, `clearApiKey()`,
 `useApiKey()`, `maskKey()`, `looksLikeApiKey()`. Stored only in localStorage (remember) or
@@ -298,6 +298,14 @@ Models (`src/lib/models.ts`): `MODEL_CATALOG`, `DEFAULT_MODEL` (`claude-opus-5-6
 
 Templates (`src/lib/templates.ts`): `TEMPLATES` (auto, deep-dive, market, compare, buying,
 literature, trend, explainer, due-diligence, plan) and `getTemplate(id)`.
+
+Saved templates (`src/lib/savedTemplates.ts`): `saveTemplate(setup)` (the same name replaces),
+`renameTemplate`, `deleteTemplate(id)` → undo, `addTemplates(list)`. A `SavedTemplate` is a
+research request without its topic. It lives in the settings: "Reset settings" keeps it, a
+restored backup brings it along, and a merge adds only the ones this device doesn't have. The
+composer works with them through `templateFromState`, `prefillFromTemplate`, `matchesTemplate`
+and `prefillFromDoc` in `src/features/research/lib/request.ts`. One-tap teams are `TEAM_PRESETS`
+in `src/lib/teamPresets.ts`, shared by the welcome screens and the composer.
 
 Runtime store (`src/stores/runtime.ts`): ephemeral streaming state per job — `detail`,
 `agents[agentId] {activity, thinking, text, lastResults}`, `draft`, `leadThinking`,

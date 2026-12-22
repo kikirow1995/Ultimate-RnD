@@ -182,6 +182,18 @@ export type ResearchTeam = Pick<
   'agents' | 'models' | 'effort' | 'webSearch' | 'webFetch' | 'searchesPerAgent' | 'factCheck'
 >;
 
+/** A set-up the user saved from the composer under a name: everything about a request except its topic. */
+export interface SavedTemplate {
+  id: ID;
+  name: string;
+  /** The built-in template that shapes the document. */
+  templateId: string;
+  instructions: string;
+  depth: Depth;
+  team: ResearchTeam;
+  destination: Destination;
+}
+
 /* ───────────────────────────── Jobs ───────────────────────────── */
 
 export type JobStatus =

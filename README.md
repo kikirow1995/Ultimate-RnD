@@ -107,7 +107,7 @@ or choose **Customise** to change them for this run.
 
 | Choice | Options |
 | --- | --- |
-| Models | A model for each role: lead planner, research agents, writer, utility. The default is Claude Opus 5.6 for every role. Fable, Opus, Sonnet and Haiku models are available, and your key's model list is read from the API. |
+| Models | One tap sets the whole team: Best quality, Recommended, Faster or Budget. Or pick a model for each role: lead planner, research agents, writer, utility. The default is Claude Opus 5.6 for every role. Fable, Opus, Sonnet and Haiku models are available, and your key's model list is read from the API. |
 | Effort | Low, Medium, High, Extra high or Max. This is clamped to what each model supports. |
 | Agents | 1–12 research agents, with 1–20 web searches each. |
 | Depth | Quick brief, Standard or Deep dive. These are presets for agents, searches, length and fact-checking. |
@@ -115,6 +115,12 @@ or choose **Customise** to change them for this run.
 | Instructions | Free text, such as "focus on the UK", "include a cost calculator" or "compare the top 5 options in a table". There are also quick-add chips. |
 | Destination | Let the AI file it, choose a folder, or create a new folder. |
 | Web | Web search and web fetch, each on or off. |
+
+**Save a set-up to use again.** Choose **Save as template…** and give it a name, such as
+"Weekly market scan". It keeps everything you chose except the topic: instructions, team, depth
+and folder. Your templates appear under **New research** and as chips on Home, so the next run
+needs only a topic. To repeat how a document was made, choose **New research like this** in its
+menu.
 
 **While it runs**
 
@@ -208,6 +214,7 @@ Documents are written in Research Markdown: normal Markdown plus live blocks.
   - **Back up now** saves a .zip with your whole library, plus every document as Markdown in
     its folder path.
   - You can restore a backup by merging it into your library or by replacing your library.
+    Your saved templates come along either way.
 
 ---
 

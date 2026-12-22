@@ -10,7 +10,7 @@ import { ROOT_ID, type ChatThread, type Doc, type DocVersion, type Folder, type 
 import { FILING_FIELDS } from '@/db/bookkeeping';
 import { FOLDER_PALETTE } from '@/features/library/logic/look';
 import { countWords, readingMinutes } from '@/lib/utils';
-import { DEFAULT_SETTINGS, type ResearchDefaults, type Settings } from '@/stores/settings';
+import { DEFAULT_SETTINGS, sanitizeTemplates, type ResearchDefaults, type Settings } from '@/stores/settings';
 
 export const BACKUP_FORMAT = 'ultimate-rnd/backup';
 export const BACKUP_VERSION = 1;
@@ -196,6 +196,7 @@ export function pickBackupSettings(state: Settings): SettingsPatch {
 /** Keep only well-formed, known settings from a backup (invalid values are dropped one by one). */
 export function sanitizeSettings(raw: Record<string, unknown>): SettingsPatch {
   const out: Record<string, unknown> = {};
+  if ('templates' in raw) out.templates = sanitizeTemplates(raw.templates);
   const shape = settingsSchema.shape;
   for (const [key, schema] of Object.entries(shape)) {
     if (!(key in raw) || NOT_BACKED_UP.has(key as keyof Settings)) continue;

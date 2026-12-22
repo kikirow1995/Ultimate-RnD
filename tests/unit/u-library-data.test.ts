@@ -38,8 +38,9 @@ import { pruneDrafts, readDraft } from '@/features/doc/edit/useDraft';
 import { addTag, moveItems, removeTag, trashItems } from '@/features/library/ops';
 import { revertTags } from '@/features/library/logic/tags';
 import { folderColorVar } from '@/components/Brand';
+import { getSettings } from '@/stores/settings';
 import { useUI } from '@/stores/ui';
-import { ROOT_ID, type Doc, type Folder, type FolderColor, type Job } from '@/types';
+import { ROOT_ID, type Destination, type Doc, type Folder, type FolderColor, type Job, type SavedTemplate } from '@/types';
 import { plan } from './a2-fixtures';
 
 const T0 = Date.UTC(2026, 0, 10);
@@ -263,6 +264,28 @@ describe('merging a backup', () => {
     expect((await db.folders.get('o2'))?.name).toBe('Archive');
     // A folder both sides know is never matched to another one by name.
     expect(matchFolders([folder('a', 'Same'), folder('b', 'Same')], [folder('b', 'Same')]).size).toBe(0);
+  });
+
+  it('points templates at the folder of the same name too', async () => {
+    getSettings().reset();
+    await db.folders.bulkAdd([folder('w1', 'Work')]);
+    const template = (id: string, destination: Destination): SavedTemplate => ({
+      id,
+      name: id,
+      templateId: 'auto',
+      instructions: '',
+      depth: 'quick',
+      team: { ...getSettings().defaults, agents: 2 },
+      destination,
+    });
+    const templates = [
+      template('in-work', { mode: 'folder', folderId: 'w2' }),
+      template('new-in-work', { mode: 'new-folder', parentId: 'w2', name: 'Suppliers' }),
+      template('anywhere', { mode: 'auto' }),
+    ];
+    await applyBackup(backup({ folders: [folder('w2', 'Work')], settings: { templates } }), 'merge');
+    expect(getSettings().templates.map((t) => t.destination)).toEqual([{ mode: 'folder', folderId: 'w1' }, { mode: 'new-folder', parentId: 'w1', name: 'Suppliers' }, { mode: 'auto' }]);
+    getSettings().reset();
   });
 
   it('never leaves a document where nobody can find it', async () => {

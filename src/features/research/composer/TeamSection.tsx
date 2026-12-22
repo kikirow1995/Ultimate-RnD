@@ -5,13 +5,14 @@ import type { RoleModels } from '@/types';
 import { Slider, Stepper, Switch } from '@/components/ui';
 import { ROLE_INFO, WEB_SEARCH_PRICE } from '@/lib/models';
 import { useModelChoices } from '@/lib/modelsLive';
+import { TEAM_PRESETS, presetForModels } from '@/lib/teamPresets';
 import { cn, formatUsd } from '@/lib/utils';
 import { EffortPicker, ModelSelect } from '../pickers';
 import { MAX_AGENTS, MAX_SEARCHES, MIN_AGENTS, MIN_SEARCHES, type ComposerState } from '../lib/request';
-import { allSameModel, modelSummary } from '../lib/summary';
+import { allSameModel, modelSummary, shortModelName } from '../lib/summary';
 import { PlainOrb } from '../ui/Orbs';
 import type { ComposerAction } from './useComposer';
-import { IconTile, SectionHeading } from './parts';
+import { IconTile, SectionHeading, optionCard } from './parts';
 
 const ROLES: (keyof RoleModels)[] = ['lead', 'research', 'writer', 'utility'];
 
@@ -87,7 +88,11 @@ function ModelsRow({ models, dispatch, focus }: { models: RoleModels; dispatch: 
   const [single, setSingle] = useState(() => allSameModel(models));
   const row = useRef<HTMLDivElement>(null);
   const nameOf = (id: string) => choices.find((c) => c.id === id)?.name ?? id;
-  const blocked = [...new Set(ROLES.map((r) => models[r]))].filter((id) => choices.find((c) => c.id === id)?.available === false);
+  const unavailable = (id: string) => choices.find((c) => c.id === id)?.available === false;
+  const blocked = [...new Set(ROLES.map((r) => models[r]))].filter(unavailable);
+  const preset = presetForModels(models);
+  // Models this key can't use aren't offered, unless one is chosen already.
+  const presets = TEAM_PRESETS.filter((p) => p.id === preset || !unavailable(p.model));
 
   useEffect(() => {
     if (focus) row.current?.scrollIntoView({ block: 'center' });
@@ -106,6 +111,24 @@ function ModelsRow({ models, dispatch, focus }: { models: RoleModels; dispatch: 
           <ChevronDown size={16} className={cn('transition-transform duration-200', open && 'rotate-180')} aria-hidden />
         </span>
       </button>
+      <div role="group" aria-label="Model for the whole team" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {presets.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            aria-pressed={p.id === preset}
+            title={p.blurb}
+            onClick={() => {
+              setSingle(true);
+              dispatch({ type: 'model', role: 'all', value: p.model });
+            }}
+            className={cn(optionCard(p.id === preset), 'rounded-[14px] px-3 py-2 text-left')}
+          >
+            <span className="block text-[13px] font-semibold text-fg">{p.label}</span>
+            <span className="mt-px block text-[12px] text-fg-subtle">{shortModelName(nameOf(p.model))}</span>
+          </button>
+        ))}
+      </div>
       {blocked.length > 0 && (
         <p className="mt-3 flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-[12.5px] leading-snug text-warning">
           <TriangleAlert size={15} className="mt-px shrink-0" aria-hidden />

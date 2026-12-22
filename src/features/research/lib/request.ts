@@ -7,6 +7,7 @@ import {
   ROOT_ID,
   type Depth,
   type Destination,
+  type Doc,
   type Effort,
   type Folder,
   type ID,
@@ -15,6 +16,7 @@ import {
   type ResearchRequest,
   type ResearchTeam,
   type RoleModels,
+  type SavedTemplate,
 } from '@/types';
 import { DEPTH_PRESETS, type ResearchDefaults } from '@/stores/settings';
 import type { ComposerPrefill } from '@/stores/ui';
@@ -276,4 +278,60 @@ export function swapModel(job: Pick<Job, 'phase' | 'request'>, to: string): Role
   const from = modelInPhase(job);
   const swap = (id: string) => (id === from ? to : id);
   return { lead: swap(models.lead), research: swap(models.research), writer: swap(models.writer), utility: swap(models.utility) };
+}
+
+/* ───────────── Saved templates and documents as a starting point ───────────── */
+
+/** What "Save as template" stores: everything but the topic. */
+export function templateFromState(state: ComposerState, name: string): Omit<SavedTemplate, 'id'> {
+  return {
+    name: name.trim().slice(0, 60),
+    templateId: getTemplate(state.templateId).id,
+    instructions: state.instructions.trim(),
+    depth: state.depth,
+    team: teamOf(state),
+    destination: state.destination,
+  };
+}
+
+/** Start from a saved template. The topic stays whatever it is. */
+export function prefillFromTemplate({ templateId, instructions, depth, team, destination }: SavedTemplate): ComposerPrefill {
+  return { templateId, instructions, depth, team, destination };
+}
+
+/** Is the composer set up exactly as this template says? */
+export function matchesTemplate(state: ComposerState, saved: SavedTemplate): boolean {
+  const { name: _name, ...mine } = templateFromState(state, saved.name);
+  const { id: _id, name: _theirs, ...theirs } = saved;
+  void [_name, _id, _theirs];
+  return fingerprintOf(mine) === fingerprintOf(theirs);
+}
+
+/** The same text for equal set-ups, whatever order their fields are in. */
+const fingerprintOf = (v: unknown): string =>
+  JSON.stringify(v, (_key, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value,
+  );
+
+/** "New research like this": the way a document was made, in the same folder, ready for another topic. */
+export function prefillFromDoc(doc: Pick<Doc, 'folderId' | 'meta' | 'title'>, defaults: ResearchDefaults): ComposerPrefill {
+  const m = doc.meta ?? {};
+  const depth = m.depth ?? defaults.depth;
+  const preset = DEPTH_PRESETS[depth];
+  return {
+    topic: m.topic?.trim() || doc.title,
+    instructions: m.instructions,
+    templateId: m.templateId,
+    depth,
+    destination: { mode: 'folder', folderId: doc.folderId },
+    team: {
+      agents: m.agents ?? preset.agents,
+      models: m.models ?? defaults.models,
+      effort: m.effort ?? defaults.effort,
+      webSearch: m.webSearch ?? defaults.webSearch,
+      webFetch: defaults.webFetch,
+      searchesPerAgent: preset.searches,
+      factCheck: preset.factCheck,
+    },
+  };
 }

@@ -6,14 +6,15 @@ import { getApiKey } from '@/stores/apiKey';
 import { getSettings, useSettings } from '@/stores/settings';
 import { useUI } from '@/stores/ui';
 import { radioGroupKeys, radioTabIndex } from '@/lib/radioKeys';
-import { TEMPLATES, TEMPLATE_IDS } from '@/lib/templates';
+import { scrollBehavior } from '@/lib/scroll';
+import { TEMPLATES, TEMPLATE_IDS, getTemplate } from '@/lib/templates';
 import { useModelChoices, useModelInfo } from '@/lib/modelsLive';
 import { cn } from '@/lib/utils';
 import { haptic } from '@/pwa/system';
 import { launchResearch } from './actions';
 import { estimateCost, estimateDuration, formatCostRange, formatMinutesRange } from './lib/estimate';
-import { buildResearchRequest, effectiveEffort, initialComposerState } from './lib/request';
-import { teamSummary } from './lib/summary';
+import { buildResearchRequest, effectiveEffort, initialComposerState, prefillFromTemplate } from './lib/request';
+import { teamSummary, templateSummary } from './lib/summary';
 import { RotatingPlaceholder, exampleTopics, useAutoGrow } from './ui/RotatingPlaceholder';
 import { NoKeySheet } from './ui/NoKeySheet';
 import { PlainOrb } from './ui/Orbs';
@@ -27,23 +28,36 @@ const topicType = 'font-display text-[21px] leading-[1.35] sm:text-[24px]';
  */
 export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean; className?: string }) {
   const defaults = useSettings((s) => s.defaults);
-  const researchModel = useModelInfo(defaults.models.research);
+  const saved = useSettings((s) => s.templates);
   const [topic, setTopic] = useState('');
-  const [templateId, setTemplateId] = useState(() => getSettings().defaults.templateId);
+  /** A built-in template's id, or the id of one the user saved. */
+  const [choice, setChoice] = useState(() => getSettings().defaults.templateId);
+  const mine = saved.find((t) => t.id === choice);
+  const templateId = mine?.templateId ?? (TEMPLATE_IDS.includes(choice) ? choice : TEMPLATE_IDS[0]);
+  const chips = [
+    ...saved.map((t) => ({ id: t.id, emoji: getTemplate(t.templateId).emoji, label: t.name, title: templateSummary(t) })),
+    ...TEMPLATES.map((t) => ({ id: t.id, emoji: t.emoji, label: SHORT_NAME[t.id] ?? t.name, title: t.tagline })),
+  ];
+  const chipIds = chips.map((c) => c.id);
+  const chosen = mine?.id ?? templateId;
+  /** What the composer would start from: the defaults, with the chosen template on top. */
+  const prefill = useMemo(() => (mine ? prefillFromTemplate(mine) : { templateId }), [mine, templateId]);
+  const setup = useMemo(() => initialComposerState(defaults, prefill), [defaults, prefill]);
+  const researchModel = useModelInfo(setup.models.research);
   const [hint, setHint] = useState('');
   const [starting, setStarting] = useState(false);
   const [noKey, setNoKey] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   const mounted = useRef(true);
   const examples = useMemo(() => exampleTopics(templateId), [templateId]);
-  const team = teamSummary({ agents: defaults.agents, effort: defaults.effort }, researchModel).split(' · ');
+  const team = teamSummary(setup, researchModel).split(' · ');
   const maxParallel = useSettings((s) => s.maxParallel);
   const estimate = useMemo(() => {
-    const input = { ...defaults, effort: effectiveEffort(defaults.effort, researchModel) };
+    const input = { ...setup, effort: effectiveEffort(setup.effort, researchModel) };
     return { cost: formatCostRange(estimateCost(input)), time: formatMinutesRange(estimateDuration(input, maxParallel)) };
-  }, [defaults, researchModel, maxParallel]);
+  }, [setup, researchModel, maxParallel]);
   const choices = useModelChoices();
-  const blocked = Object.values(defaults.models).some((id) => choices.find((c) => c.id === id)?.available === false);
+  const blocked = Object.values(setup.models).some((id) => choices.find((c) => c.id === id)?.available === false);
   useAutoGrow(ref, topic, 220);
 
   useEffect(() => {
@@ -55,7 +69,7 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
   }, [autoFocus]);
 
   const customise = (focus?: 'models') => {
-    useUI.getState().setComposerPrefill({ topic: topic.trim() || undefined, templateId, focus });
+    useUI.getState().setComposerPrefill({ ...prefill, topic: topic.trim() || undefined, focus });
     go(paths.newResearch);
   };
 
@@ -78,8 +92,7 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
       return;
     }
     setStarting(true);
-    const state = initialComposerState(getSettings().defaults, { topic: t, templateId });
-    void launchResearch(buildResearchRequest(state, researchModel)).then((res) => {
+    void launchResearch(buildResearchRequest({ ...setup, topic: t }, researchModel)).then((res) => {
       if (!mounted.current) return;
       setStarting(false);
       if (res.ok) {
@@ -92,7 +105,7 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
   const connect = () => {
     setNoKey(false);
     go(paths.settings('account'));
-    useUI.getState().setComposerPrefill({ topic: topic.trim(), templateId });
+    useUI.getState().setComposerPrefill({ ...prefill, topic: topic.trim() });
   };
 
   return (
@@ -141,26 +154,30 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
           className="mt-2 flex gap-1.5 overflow-x-auto px-4 pr-10 pb-1 scrollbar-none [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)] sm:px-5 sm:pr-12"
           role="radiogroup"
           aria-label="Template"
-          onKeyDown={radioGroupKeys(TEMPLATE_IDS, templateId, setTemplateId)}
+          onKeyDown={radioGroupKeys(chipIds, chosen, setChoice)}
         >
-          {TEMPLATES.map((t) => {
-            const on = t.id === templateId;
+          {chips.map((t) => {
+            const on = t.id === chosen;
             return (
               <button
                 key={t.id}
                 type="button"
                 role="radio"
                 aria-checked={on}
-                tabIndex={radioTabIndex(TEMPLATE_IDS, templateId, t.id)}
-                onClick={() => setTemplateId(t.id)}
-                title={t.tagline}
+                tabIndex={radioTabIndex(chipIds, chosen, t.id)}
+                onClick={(e) => {
+                  setChoice(t.id);
+                  // One at the edge would stay half hidden under the fade.
+                  e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: scrollBehavior() });
+                }}
+                title={t.title}
                 className={cn(
                   'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors',
                   on ? 'border-transparent bg-fg text-bg' : 'border-line bg-surface-2/60 text-fg-muted hover:border-line-strong hover:text-fg',
                 )}
               >
                 <span aria-hidden>{t.emoji}</span>
-                {SHORT_NAME[t.id] ?? t.name}
+                <span className="max-w-[190px] truncate">{t.label}</span>
               </button>
             );
           })}

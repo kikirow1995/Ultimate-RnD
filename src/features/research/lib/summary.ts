@@ -2,8 +2,10 @@
  * Short, human summaries of a research team: "Claude Opus 5.6 for everything",
  * "4 agents · Opus 5.6 · High effort".
  */
-import type { Effort, RoleModels } from '@/types';
+import type { Effort, RoleModels, SavedTemplate } from '@/types';
 import { EFFORT_INFO, effortFor, type ModelInfo } from '@/lib/models';
+import { liveModelInfo } from '@/lib/modelsLive';
+import { DEPTH_PRESETS } from '@/stores/settings';
 
 /** "Claude Opus 5.6" → "Opus 5.6". */
 export function shortModelName(name: string): string {
@@ -47,4 +49,9 @@ export function teamSummary(team: { agents: number; effort: Effort }, researchMo
   const effort = effortFor(researchModel, team.effort);
   if (effort) parts.push(`${EFFORT_INFO[effort].label} effort`);
   return parts.join(' · ');
+}
+
+/** "Deep dive · 6 agents · Opus 5.6" */
+export function templateSummary({ depth, team }: Pick<SavedTemplate, 'depth' | 'team'>): string {
+  return [DEPTH_PRESETS[depth].label, `${team.agents} ${team.agents === 1 ? 'agent' : 'agents'}`, shortModelName(liveModelInfo(team.models.research).name)].join(' · ');
 }
