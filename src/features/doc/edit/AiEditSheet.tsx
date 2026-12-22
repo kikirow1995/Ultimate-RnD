@@ -11,7 +11,7 @@ import { countWords, truncate } from '@/lib/utils';
 import { useApiKey } from '@/stores/apiKey';
 import { toast } from '@/stores/ui';
 import type { Doc } from '@/types';
-import { applyEdit, undoEdit, type AppliedEdit } from '../lib/saveEdit';
+import { applyEdit, undoWithToast } from '../lib/saveEdit';
 import { contentToApply } from '../logic/applyEdit';
 import { formatWordDelta } from '../logic/reading';
 import { extractSection } from '../logic/sections';
@@ -111,19 +111,6 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
     setPhase({ name: 'compose' });
   };
 
-  const undo = async (applied: AppliedEdit) => {
-    try {
-      const undone = await undoEdit(doc.id, applied);
-      toast(
-        undone
-          ? { title: 'Edit undone' }
-          : { title: 'Not undone', description: 'The document has changed since. The text from before the edit is in Versions.', tone: 'warning' },
-      );
-    } catch {
-      toast({ title: 'Couldn’t undo the edit', description: 'The text from before it is in Versions.', tone: 'danger' });
-    }
-  };
-
   const apply = async (result: Extract<Phase, { name: 'result' }>) => {
     if (saving) return;
     setSaving(true);
@@ -138,7 +125,7 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
         title: 'Changes applied',
         description: 'The previous text is saved in Versions.',
         tone: 'success',
-        action: { label: 'Undo', onClick: () => void undo(applied) },
+        action: { label: 'Undo', onClick: () => void undoWithToast(doc.id, applied) },
       });
     } catch {
       toast({ title: 'Couldn’t save the changes', description: 'Please try again.', tone: 'danger' });

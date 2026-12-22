@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { LucideIcon } from 'lucide-react';
-import { ChevronLeft, CircleDot, History, PenLine, RefreshCw, RotateCcw, Sparkles, Telescope } from 'lucide-react';
+import { ChevronLeft, CircleDot, History, MessageCircle, PenLine, RefreshCw, RotateCcw, Sparkles, Telescope } from 'lucide-react';
 import { Badge, Button, EmptyState, Sheet, Skeleton } from '@/components/ui';
 import { DocRenderer } from '@/doc/DocRenderer';
 import { db } from '@/db/db';
@@ -14,6 +14,7 @@ import { timeAgoInline } from '../lib/when';
 function reasonIcon(reason: string): LucideIcon {
   if (/up to date/i.test(reason)) return RefreshCw;
   if (/ai edit/i.test(reason)) return Sparkles;
+  if (/answer/i.test(reason)) return MessageCircle;
   if (/manual|edit/i.test(reason)) return PenLine;
   if (/follow|deeper|research/i.test(reason)) return Telescope;
   if (/restor/i.test(reason)) return RotateCcw;

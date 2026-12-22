@@ -140,7 +140,12 @@ so a state shown by colour alone also needs a rule in `index.css`.
 Groups of options (`role="radiogroup"`) are one Tab stop with arrow keys: use `Segmented`, or
 `radioGroupKeys` and `radioTabIndex` from `@/lib/radioKeys`. `ProgressBar` needs a `label`.
 Bars fixed to the bottom of the screen carry `data-bottom-bar`, so keyboard focus scrolls clear
-of them. F8 moves focus to the newest notification.
+of them and, on large screens, messages appear above them (`data-side-panel` does the same for
+the panel beside a document). F8 moves focus to the newest message.
+
+Anything that opens over the page and listens for keys on the window (`Sheet`, `Menu`,
+`AnchoredPopover`) calls `useLayer(open)` from `@/components/ui/layers` and acts only while it is
+on top, so Escape closes one layer at a time. Messages are drawn above all of them.
 
 On an iPhone's Home Screen the app runs behind the status bar, whose text is always white:
 `index.css` puts a dark band behind it on the light theme.
@@ -270,7 +275,7 @@ Mutations (`src/db/repo.ts`): `createFolder`, `updateFolder`, `moveFolder` (cycl
 `deleteFolderForever`, `createDoc`, `updateDoc(id, patch, {touch})`, `markDocOpened`,
 `toggleFavorite`, `togglePinned`, `moveDocs`, `trashDocs` → batch, `restoreDocs`,
 `deleteDocsForever`, `emptyTrash`, `duplicateDoc`, `snapshotVersion(docId, reason)` (keeps
-25), `restoreVersion`, `mergeSources(existing, incoming)` → `{merged, renumber}`,
+25), `restoreVersion`, `mergeSources(existing, incoming, taken)` → `{merged, renumber}`,
 `folderPath`, `folderPathLabel`, `descendantFolderIds`.
 
 Live hooks (`src/db/hooks.ts`, return `undefined` while loading): `useFolders`, `useFolder`,
@@ -406,6 +411,9 @@ Signatures below are already present as stubs. Keep them; extend if needed.
 
 ### F · Document page
 - `DocPage({docId})`.
+- Changes to a stored text go through `lib/saveEdit.ts`: `applyEdit` (AI edits) and `addAnswer`
+  (an answer from Ask as the last section, `logic/addAnswer.ts`). Both keep a version first and
+  return what `undoWithToast` needs.
 
 ### G · PWA & data
 - `PwaHost`, `install.ts`: `useInstallState()`, `promptInstall()`, `openInstallSheet()`.

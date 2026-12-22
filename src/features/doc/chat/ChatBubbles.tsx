@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react';
-import { CircleAlert, CircleStop, Copy, Globe, KeyRound, NotebookPen, RotateCcw, Sparkles } from 'lucide-react';
+import { CircleAlert, CircleStop, Copy, FileCheck2, FilePlus2, Globe, KeyRound, NotebookPen, RotateCcw, Sparkles } from 'lucide-react';
 import { STOPPED } from '@/ai/chat';
 import { Link } from 'wouter';
 import { Button } from '@/components/ui';
@@ -60,13 +60,17 @@ interface AnswerProps {
   sources: Source[];
   onCitation: (n: number) => void;
   onSaveToNotes: (message: ChatMessage) => void;
+  onAddToDoc: (message: ChatMessage) => void;
+  /** Its heading, when the answer is in the document already. */
+  headingId: string | null | undefined;
+  onShowInDoc: (headingId: string) => void;
   /** Offered on a failed answer that is the last message. */
   onRetry?: () => void;
 }
 
-/** A saved answer: rendered Markdown with citations, web sources, Copy and Save to notes. */
+/** A saved answer: rendered Markdown with citations, web sources, and what can be done with it. */
 export const AssistantBubble = memo(
-  function AssistantBubble({ message, index, sources, onCitation, onSaveToNotes, onRetry }: AnswerProps) {
+  function AssistantBubble({ message, index, sources, onCitation, onSaveToNotes, onAddToDoc, headingId, onShowInDoc, onRetry }: AnswerProps) {
     const text = message.text.trim();
     // Stopping is the reader's choice: say so calmly rather than as a failure.
     const stopped = message.error === STOPPED;
@@ -113,6 +117,18 @@ export const AssistantBubble = memo(
             <Button size="xs" variant="ghost" icon={NotebookPen} onClick={() => onSaveToNotes(message)}>
               Save to notes
             </Button>
+            {headingId ? (
+              <Button size="xs" variant="ghost" icon={FileCheck2} onClick={() => onShowInDoc(headingId)}>
+                Show in document
+              </Button>
+            ) : (
+              // Half an answer doesn't belong in the document.
+              !message.error && (
+                <Button size="xs" variant="ghost" icon={FilePlus2} onClick={() => onAddToDoc(message)}>
+                  Add to document
+                </Button>
+              )
+            )}
           </div>
         )}
       </div>
@@ -123,6 +139,7 @@ export const AssistantBubble = memo(
     a.message.text === b.message.text &&
     a.message.error === b.message.error &&
     a.index === b.index &&
+    a.headingId === b.headingId &&
     !!a.onRetry === !!b.onRetry &&
     sourcesKey(a.sources) === sourcesKey(b.sources),
 );

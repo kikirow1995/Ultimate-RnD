@@ -185,6 +185,30 @@ try {
     await toggle.click();
   });
 
+  await checks.step('desktop: Add to document makes the answer a section, its page a numbered source; Show goes there; Undo takes it out', async () => {
+    const stored = () => page.evaluate((id) => window.__urnd.db.docs.get(id).then((d) => JSON.stringify([d.content, d.sources])), id);
+    const before = await stored();
+    await page.getByRole('button', { name: 'Add to document' }).last().click();
+    const show = page.getByRole('button', { name: 'Show in document' });
+    await show.waitFor({ timeout: 5000 });
+    const [content, sources] = JSON.parse(await stored());
+    expect(content.startsWith(JSON.parse(before)[0].trimEnd()), 'the text before it is unchanged');
+    const at = /## What do savings accounts pay now\?\n\nEasy-access accounts currently pay about 4% \[(\d+)\], so/.exec(content);
+    expect(at && sources.find((s) => s.n === Number(at[1]))?.url === 'https://rates.example.org/savings', `the page is a source: ${content.slice(-300)}`);
+    await show.click();
+    await page.waitForFunction(() => {
+      const top = [...document.querySelectorAll('article h2')].find((h) => h.textContent.includes('What do savings accounts pay now?'))?.getBoundingClientRect().top;
+      return top !== undefined && top >= 0 && top < innerHeight;
+    }, null, { timeout: 5000 });
+    await sleep(700);
+    await app.shotTo('chat-desktop-added');
+    const [toast, box] = await Promise.all([page.getByRole('status').filter({ hasText: 'Added to the end' }).boundingBox(), page.locator('aside[data-side-panel]').boundingBox()]);
+    expect(toast.x + toast.width <= box.x, `the message leaves the panel free: ${JSON.stringify({ toast, box })}`);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await show.waitFor({ state: 'detached', timeout: 5000 });
+    expect((await stored()) === before, 'Undo brings the text and the sources back');
+  });
+
   await checks.step('desktop: Clear asks first, then empties the chat', async () => {
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
     const confirm = page.getByRole('dialog').filter({ hasText: 'Clear this chat?' });
@@ -243,6 +267,25 @@ try {
       await sheet.waitFor({ timeout: 3000 });
       await app2.shotTo('chat-phone-citation');
       await p.keyboard.press('Escape');
+      await sheet.waitFor({ state: 'detached' });
+    });
+    await checks.step('phone: an answer can be added to the document and shown there', async () => {
+      const add = p.getByRole('button', { name: 'Add to document' });
+      await add.tap();
+      // The message is on top of the sheet, so Undo can be tapped with the sheet open.
+      await p.getByRole('button', { name: 'Undo' }).tap({ timeout: 4000 });
+      await add.tap();
+      await p.getByRole('button', { name: 'Show in document' }).waitFor({ timeout: 5000 });
+      await sleep(500);
+      await app2.shotTo('chat-phone-added');
+      await p.getByRole('button', { name: 'Show in document' }).tap();
+      await p.locator('#doc-ask-input').waitFor({ state: 'hidden', timeout: 5000 });
+      await p.waitForFunction((q) => {
+        const top = [...document.querySelectorAll('article h2')].find((h) => h.textContent.includes(q))?.getBoundingClientRect().top;
+        return top !== undefined && top >= 0 && top < innerHeight / 2;
+      }, SUGGESTED[1], { timeout: 6000 });
+      await sleep(600);
+      await app2.shotTo('chat-phone-shown');
     });
     await checks.step('phone: no console or page errors', async () => app2.assertNoErrors());
     await p.evaluate((sid) => window.__urnd.db.docs.update(sid, { notes: '' }), sid);

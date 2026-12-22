@@ -157,7 +157,8 @@ Documents are written in Research Markdown: normal Markdown plus live blocks.
 
 **What you can do with a document**
 
-- **Ask.** Chat with the document, optionally with web search, and save useful answers to notes.
+- **Ask.** Chat with the document, optionally with web search. Save useful answers to your
+  notes, or add one to the document as a new section with its sources.
 - **Go deeper.** A follow-up research run adds new sections to the same document and merges
   the sources.
 - **Bring up to date.** A research team checks the document against current sources and
