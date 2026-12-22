@@ -109,6 +109,12 @@
     color: var(--fg-subtle);
     transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
   }
+  @media (pointer: coarse) {
+    .chart-view-toggle button {
+      width: 38px;
+      height: 32px;
+    }
+  }
   @media (hover: hover) {
     .chart-view-toggle button:hover {
       color: var(--fg);

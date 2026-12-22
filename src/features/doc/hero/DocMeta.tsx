@@ -41,7 +41,7 @@ export function DocMeta({ doc, onSources }: { doc: Doc; onSources: () => void })
       <Item icon={Clock}>{doc.readingMinutes ?? 1} min read</Item>
       {sources > 0 && (
         <li>
-          <button type="button" onClick={onSources} className="inline-flex items-center gap-1.5 rounded-md hover:text-fg">
+          <button type="button" onClick={onSources} className="tap-y inline-flex items-center gap-1.5 rounded-md hover:text-fg">
             <Link2 size={14} strokeWidth={2} className="text-fg-faint" aria-hidden />
             {sources} {sources === 1 ? 'source' : 'sources'}
           </button>

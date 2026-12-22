@@ -6,7 +6,7 @@ import { useFolderPath } from '@/db/hooks';
 import { paths } from '@/app/paths';
 import { ROOT_ID, type ID } from '@/types';
 
-const crumb = 'inline-flex min-w-0 items-center gap-1.5 rounded-md text-fg-subtle transition-colors hover:text-fg';
+const crumb = 'tap-y inline-flex min-w-0 items-center gap-1.5 rounded-md text-fg-subtle transition-colors hover:text-fg';
 
 /** Where the document lives: "Work › Market research", each part a link. Phones show the last two. */
 export function FolderCrumbs({ folderId }: { folderId: ID }) {

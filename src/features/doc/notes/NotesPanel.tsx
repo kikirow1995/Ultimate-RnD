@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Eye, Lock, PenLine } from 'lucide-react';
 import { Segmented, Spinner } from '@/components/ui';
 import { DocRenderer } from '@/doc/DocRenderer';
+import { STORAGE_COPY, storageProblem } from '@/db/errors';
 import { updateDoc } from '@/db/repo';
 import { toast } from '@/stores/ui';
 import type { Doc } from '@/types';
@@ -34,10 +35,15 @@ export function NotesPanel({ doc, onCitation, autoFocus }: { doc: Doc; onCitatio
       try {
         await updateDoc(doc.id, { notes: latest.current }, { touch: false });
         setState('saved');
-      } catch {
+      } catch (err) {
         dirty.current = true;
         setState('idle');
-        toast({ title: 'Couldn’t save your notes', description: 'Your text is still here. Try again in a moment.', tone: 'danger' });
+        const problem = storageProblem(err);
+        toast({
+          title: 'Couldn’t save your notes',
+          description: `Your text is still here. ${problem ? STORAGE_COPY[problem].message : 'Try again in a moment.'}`,
+          tone: 'danger',
+        });
       }
     };
     return {

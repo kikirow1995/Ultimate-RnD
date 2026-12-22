@@ -102,7 +102,7 @@ export function PlanCard({ job, live, showThinking }: { job: Job; live: boolean;
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-accent-ink"
+          className="tap-y mt-4 inline-flex items-center gap-1 text-[13px] font-semibold text-accent-ink"
         >
           {open ? 'Show less' : plan.outline.length > 3 ? `Show all ${plan.outline.length} sections` : 'Show more'}
           <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} aria-hidden />

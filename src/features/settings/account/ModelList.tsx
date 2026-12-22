@@ -33,12 +33,17 @@ function ModelRow({ model }: { model: PickerModel }) {
           <span className="text-[14.5px] font-semibold text-fg">{model.name}</span>
           {unavailable ? (
             <Badge>Not on your key</Badge>
+          ) : model.deprecated ? (
+            <Badge tone="warning">Retiring</Badge>
           ) : (
             model.badge && <Badge tone={model.badge === 'Recommended' ? 'accent' : 'neutral'}>{model.badge}</Badge>
           )}
         </div>
         <p className="mt-0.5 font-mono text-[11.5px] text-fg-subtle">{model.id}</p>
-        <p className="mt-1 text-[13px] leading-snug text-fg-muted">{model.blurb}</p>
+        <p className="mt-1 text-[13px] leading-snug text-fg-muted">
+          {model.blurb}
+          {model.note && <span className="mt-0.5 block text-[12.5px] text-fg-subtle">{model.note}</span>}
+        </p>
         <p className="mt-1.5 text-[12.5px] text-fg-subtle sm:hidden">
           <span className="font-semibold text-fg">
             {formatPrice(model.inputPrice)} / {formatPrice(model.outputPrice)}

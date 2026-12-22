@@ -4,6 +4,7 @@
  * precision; prefixes ("$", "USD") and units ("%", "years", "/month") are attached with the
  * spacing a careful typesetter would use.
  */
+import { LOCALE } from '@/lib/utils';
 
 export interface NumberStyle {
   prefix?: string;
@@ -15,8 +16,8 @@ export interface NumberStyle {
 const MINUS = '\u2212';
 const formatters = new Map<string, Intl.NumberFormat>();
 
-function formatter(locale: string | undefined, min: number, max: number): Intl.NumberFormat {
-  const key = `${locale ?? ''}|${min}|${max}`;
+function formatter(locale = LOCALE, min: number, max: number): Intl.NumberFormat {
+  const key = `${locale}|${min}|${max}`;
   let f = formatters.get(key);
   if (!f) {
     f = new Intl.NumberFormat(locale, { minimumFractionDigits: min, maximumFractionDigits: max });
