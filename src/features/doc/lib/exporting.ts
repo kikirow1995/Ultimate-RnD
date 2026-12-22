@@ -8,6 +8,7 @@ import { toast, useUI } from '@/stores/ui';
 import { downloadBlob } from '@/lib/utils';
 import { toPaper, toScreen } from '@/doc/blocks/parts/paper';
 import { copyWithToast } from './dom';
+import { HOSTED } from '@/lib/hosted';
 
 type ExportModule = typeof import('@/doc/export');
 
@@ -35,13 +36,14 @@ export async function downloadDoc(doc: Doc, format: ExportFormat): Promise<void>
   try {
     const ex = await loadExporter();
     const base = ex.exportFileBase(doc);
-    if (format === 'md') downloadBlob(new Blob([ex.exportMarkdown(doc)], { type: 'text/markdown;charset=utf-8' }), `${base}.md`);
-    else if (format === 'json') downloadBlob(new Blob([ex.exportJson(doc)], { type: 'application/json;charset=utf-8' }), `${base}.json`);
+    let saved: boolean;
+    if (format === 'md') saved = await downloadBlob(new Blob([ex.exportMarkdown(doc)], { type: 'text/markdown;charset=utf-8' }), `${base}.md`);
+    else if (format === 'json') saved = await downloadBlob(new Blob([ex.exportJson(doc)], { type: 'application/json;charset=utf-8' }), `${base}.json`);
     else {
       const html = await ex.exportHtml(doc);
-      downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${base}.html`);
+      saved = await downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${base}.html`);
     }
-    toast({ title: `Saved as ${FORMAT_LABEL[format]}`, description: `${base}.${format}`, tone: 'success' });
+    if (saved) toast({ title: `Saved as ${FORMAT_LABEL[format]}`, description: `${base}.${format}`, tone: 'success' });
   } catch (err) {
     fail(`Couldn’t export as ${FORMAT_LABEL[format]}`, err);
   }
@@ -113,7 +115,7 @@ async function openShareSheet(doc: Doc, data: ShareData, fresh = false): Promise
   }
 }
 
-export const canShare = (): boolean => typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+export const canShare = (): boolean => !HOSTED && typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
 /** The system share sheet with the document as a web page (or text); copies it where there is none. */
 export async function shareDoc(doc: Doc): Promise<void> {

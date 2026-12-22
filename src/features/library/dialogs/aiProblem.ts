@@ -1,4 +1,5 @@
 /** Turn errors from AI features into short, friendly messages (and spot a missing key). */
+import { CONNECT_COPY } from '@/stores/connection';
 
 export interface AiProblem {
   title: string;
@@ -17,7 +18,7 @@ export function isAbortLike(err: unknown, signal?: AbortSignal): boolean {
 
 export async function toProblem(err: unknown, feature = 'This AI feature'): Promise<AiProblem> {
   if (nameOf(err) === 'NoApiKeyError') {
-    return { title: 'Connect your Claude account', message: 'Add your Claude API key in Settings to use AI features.', needsKey: true };
+    return { title: CONNECT_COPY.title, message: CONNECT_COPY.message, needsKey: true };
   }
   const raw = err instanceof Error ? err.message : '';
   if (/not implemented/i.test(raw)) {

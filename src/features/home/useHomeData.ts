@@ -45,6 +45,7 @@ export function useHomeData() {
   return {
     ready: derived !== null,
     docCount: docs?.length ?? 0,
+    folderCount: folders?.filter((f) => !f.deletedAt).length ?? 0,
     derived,
     running: (active ?? []).filter((j) => j.status !== 'interrupted'),
     active: active ?? [],

@@ -3,10 +3,12 @@ import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
 import { BookOpenText, Brain, ChevronDown, Gauge, Globe, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react';
 import type { RoleModels } from '@/types';
 import { Slider, Stepper, Switch } from '@/components/ui';
+import { HOSTED } from '@/lib/hosted';
 import { ROLE_INFO, WEB_SEARCH_PRICE } from '@/lib/models';
 import { useModelChoices } from '@/lib/modelsLive';
 import { TEAM_PRESETS, presetForModels } from '@/lib/teamPresets';
 import { cn, formatUsd } from '@/lib/utils';
+import { usePlan } from '@/hosted/plan';
 import { EffortPicker, ModelSelect } from '../pickers';
 import { MAX_AGENTS, MAX_SEARCHES, MIN_AGENTS, MIN_SEARCHES, type ComposerState } from '../lib/request';
 import { allSameModel, modelSummary, shortModelName } from '../lib/summary';
@@ -179,6 +181,7 @@ function ModelsRow({ models, dispatch, focus }: { models: RoleModels; dispatch: 
 export function TeamSection({ state, dispatch, focusModels = false }: { state: ComposerState; dispatch: Dispatch<ComposerAction>; focusModels?: boolean }) {
   const totalSearches = state.agents * state.searchesPerAgent;
   const ids = useId();
+  const searchable = usePlan((s) => !HOSTED || s.webSearch);
   return (
     <section className="animate-fade-up" style={{ animationDelay: '150ms' }}>
       <SectionHeading title="Your research team" hint="Who does the work, and how hard they think." />
@@ -200,7 +203,7 @@ export function TeamSection({ state, dispatch, focusModels = false }: { state: C
         <Row
           icon={Globe}
           title="Search the web"
-          description="Agents look up current sources and cite them."
+          description={searchable ? 'Agents look up current sources and cite them.' : 'Web search isn’t available on your Claude account right now, so agents would use what they already know.'}
           labelFor={state.update ? undefined : `${ids}-web`}
           // An update can't do without.
           trailing={!state.update && <Switch id={`${ids}-web`} checked={state.webSearch} onChange={(v) => dispatch({ type: 'patch', patch: { webSearch: v } })} />}
@@ -222,18 +225,20 @@ export function TeamSection({ state, dispatch, focusModels = false }: { state: C
                 className="mt-3"
               />
               <p className="mt-2.5 text-[12.5px] text-fg-subtle tabular">
-                Up to {totalSearches} searches in all · {formatUsd(totalSearches * WEB_SEARCH_PRICE)} in search fees at most
+                Up to {totalSearches} searches in all{!HOSTED && <> · {formatUsd(totalSearches * WEB_SEARCH_PRICE)} in search fees at most</>}
               </p>
             </div>
           ) : undefined}
         </Row>
-        <Row
-          icon={BookOpenText}
-          title="Read full pages"
-          description="Agents open the most useful pages and read them in full. Slower, more thorough."
-          labelFor={`${ids}-fetch`}
-          trailing={<Switch id={`${ids}-fetch`} checked={state.webFetch} onChange={(v) => dispatch({ type: 'patch', patch: { webFetch: v } })} />}
-        />
+        {!HOSTED && (
+          <Row
+            icon={BookOpenText}
+            title="Read full pages"
+            description="Agents open the most useful pages and read them in full. Slower, more thorough."
+            labelFor={`${ids}-fetch`}
+            trailing={<Switch id={`${ids}-fetch`} checked={state.webFetch} onChange={(v) => dispatch({ type: 'patch', patch: { webFetch: v } })} />}
+          />
+        )}
         <Row
           icon={ShieldCheck}
           title="Fact-check"

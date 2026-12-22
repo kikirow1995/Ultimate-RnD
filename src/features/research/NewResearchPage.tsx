@@ -5,7 +5,7 @@ import { Button } from '@/components/ui';
 import { db } from '@/db/db';
 import { useFolders } from '@/db/hooks';
 import { go, paths } from '@/app/paths';
-import { getApiKey } from '@/stores/apiKey';
+import { isConnected } from '@/stores/connection';
 import { getSettings, useSettings } from '@/stores/settings';
 import { promptDialog, toast, useUI } from '@/stores/ui';
 import { useModelInfo } from '@/lib/modelsLive';
@@ -90,7 +90,7 @@ export function NewResearchPage() {
       else document.getElementById('destination')?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
       return;
     }
-    if (!getApiKey()) {
+    if (!isConnected()) {
       setNoKey(true);
       return;
     }

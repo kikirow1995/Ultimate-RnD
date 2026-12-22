@@ -7,6 +7,7 @@ import { useRuntime } from '@/stores/runtime';
 import { DEPTH_PRESETS } from '@/stores/settings';
 import { getTemplate } from '@/lib/templates';
 import { useModelInfo } from '@/lib/modelsLive';
+import { HOSTED } from '@/lib/hosted';
 import { cn } from '@/lib/utils';
 import { IconTile } from '../composer/parts';
 import { useThrottled } from '../ui/hooks';
@@ -273,7 +274,7 @@ export function BriefCard({ job, onEdit }: { job: Job; onEdit: () => void }) {
     ['Template', `${template.emoji} ${template.name}`],
     ['Depth', DEPTH_PRESETS[r.depth].label],
     ['Team', teamSummary({ agents: r.agents, effort: r.effort }, researchModel)],
-    ['Web', r.webSearch ? `Up to ${r.searchesPerAgent} searches per agent${r.webFetch ? ', reads full pages' : ''}` : 'Off'],
+    ['Web', r.webSearch ? `Up to ${r.searchesPerAgent} searches per agent${r.webFetch && !HOSTED ? ', reads full pages' : ''}` : 'Off'],
     ['Fact-check', r.factCheck ? 'On' : 'Off'],
   ];
   return (

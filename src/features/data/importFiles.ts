@@ -19,6 +19,7 @@ import { htmlToMarkdown } from './convert/html';
 import { DocxError, docxToMarkdown } from './convert/docx';
 import { csvToMarkdown } from './convert/table';
 import { XlsxError, xlsxToMarkdown } from './convert/xlsx';
+import { HOSTED } from '@/lib/hosted';
 
 /** accept= attribute for file inputs. */
 export const IMPORT_ACCEPT =
@@ -29,7 +30,7 @@ export interface ImportResult {
   skipped: { name: string; reason: string }[];
 }
 
-export const PDF_NEEDS_AI = "PDFs need Claude to convert — turn on 'Use Claude for PDFs'";
+export const PDF_NEEDS_AI = HOSTED ? 'PDFs can’t be imported here. Save it as Word or text first.' : "PDFs need Claude to convert — turn on 'Use Claude for PDFs'";
 export const IMPORT_CANCELLED = 'Import cancelled';
 
 const LIMITS = IMPORT_LIMITS;

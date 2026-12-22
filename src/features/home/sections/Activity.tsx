@@ -1,4 +1,5 @@
 import { Activity as ActivityIcon, History } from 'lucide-react';
+import { HOSTED } from '@/lib/hosted';
 import { paths } from '@/app/paths';
 import { JobCard } from '@/features/research/JobCard';
 import type { JobSummary } from '@/types';
@@ -47,7 +48,7 @@ export function RecentRuns({ jobs, step }: { jobs: JobSummary[]; step: number })
         </div>
       ) : (
         <p className="rounded-[18px] border border-dashed border-line px-4 py-5 text-center text-[13px] leading-relaxed text-fg-subtle">
-          Finished research runs show up here, with what they cost and how many sources they read.
+          Finished research runs show up here, with {HOSTED ? 'how many sources they read' : 'what they cost and how many sources they read'}.
         </p>
       )}
     </Section>

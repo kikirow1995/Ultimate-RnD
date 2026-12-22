@@ -8,6 +8,7 @@ import { backupFileName, exportBackup } from './backup';
 import { ERASE_WORD, eraseEverything } from './erase';
 import { useLibraryCounts } from './StorageCard';
 import { Group, Row, plural } from './ui';
+import { HOSTED } from '@/lib/hosted';
 
 function EraseSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const counts = useLibraryCounts();
@@ -26,8 +27,7 @@ function EraseSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
     setBusy('backup');
     try {
       const blob = await exportBackup();
-      downloadBlob(blob, backupFileName());
-      toast({ tone: 'success', title: 'Backup saved', description: 'Check that it downloaded before you erase.' });
+      if (await downloadBlob(blob, backupFileName())) toast({ tone: 'success', title: 'Backup saved', description: 'Check that it downloaded before you erase.' });
     } catch {
       toast({ tone: 'danger', title: 'Couldn’t make a backup', description: 'Nothing was erased.' });
     } finally {
@@ -52,7 +52,7 @@ function EraseSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       : 'All documents and folders',
     'Versions, chats and research history',
     'Usage history and settings',
-    'Your Claude API key',
+    ...(HOSTED ? ['The copy in your Claude account, on every device'] : ['Your Claude API key']),
   ];
 
   return (
@@ -62,7 +62,7 @@ function EraseSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       dismissible={busy !== 'erase'}
       size="sm"
       title="Erase everything?"
-      description="This removes all of Ultimate R&D’s data from this device. It can’t be undone."
+      description={HOSTED ? 'This removes your whole library, here and in your Claude account. It can’t be undone.' : 'This removes all of Ultimate R&D’s data from this device. It can’t be undone.'}
       footer={
         <>
           <Button variant="ghost" onClick={close} disabled={busy === 'erase'}>
@@ -128,7 +128,7 @@ export function EraseGroup() {
         icon={Trash2}
         tone="danger"
         label="Erase everything"
-        description="Delete every document, folder, setting and your API key from this device, and start again."
+        description={HOSTED ? 'Delete every document, folder and setting, and start again.' : 'Delete every document, folder, setting and your API key from this device, and start again.'}
       >
         <Button size="sm" variant="danger" onClick={() => setOpen(true)}>
           Erase…

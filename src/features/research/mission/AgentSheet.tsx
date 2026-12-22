@@ -5,6 +5,7 @@ import { AgentOrb, initials } from '@/components/Brand';
 import { Badge, Sheet } from '@/components/ui';
 import { useRuntime } from '@/stores/runtime';
 import { useSettings } from '@/stores/settings';
+import { HOSTED } from '@/lib/hosted';
 import { cn, domainOf, formatUsd, safeHref } from '@/lib/utils';
 import { useNow } from '@/lib/hooks';
 import { DomainAvatar } from '../ui/DomainAvatar';
@@ -89,7 +90,7 @@ export function AgentSheet({ job, agentId, jobLive, onClose }: { job: Job; agent
               {meta.label}
             </Badge>
             {took !== undefined && took > 0 && <Badge>{formatClock(took)}</Badge>}
-            {state.usage && <Badge>{formatUsd(state.usage.costUsd)}</Badge>}
+            {!HOSTED && state.usage && <Badge>{formatUsd(state.usage.costUsd)}</Badge>}
           </div>
 
           <p className={cn('mt-3 text-[14px] leading-snug', status === 'error' || status === 'declined' ? 'text-danger' : 'text-fg-muted')}>
@@ -144,7 +145,7 @@ export function AgentSheet({ job, agentId, jobLive, onClose }: { job: Job; agent
                   ))}
                 </ol>
               ) : (
-                <p className="text-[13.5px] text-fg-subtle">No searches yet.</p>
+                <p className="text-[13.5px] text-fg-subtle">{HOSTED ? 'Claude doesn’t say what it searches for here. The sources it used are listed below.' : 'No searches yet.'}</p>
               )}
             </Block>
 

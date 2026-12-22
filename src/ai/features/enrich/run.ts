@@ -56,7 +56,7 @@ export interface EnrichOutcome {
 }
 
 /** Errors that would hit every batch the same way: stop instead of trying the rest. */
-const STOP_KINDS = new Set(['no_key', 'auth', 'permission', 'billing', 'not_found', 'storage', 'aborted']);
+const STOP_KINDS = new Set(['no_key', 'auth', 'permission', 'billing', 'plan_limit', 'not_found', 'storage', 'aborted']);
 
 const wantsTakeaways = (doc: Doc, text: string) => (doc.wordCount ?? text.split(/\s+/).length) >= TAKEAWAY_WORDS;
 

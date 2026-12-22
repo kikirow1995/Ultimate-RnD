@@ -8,6 +8,7 @@ import { getSettings } from '@/stores/settings';
 import { confirmDialog, toast } from '@/stores/ui';
 import { openOrAddSample } from '../sample';
 import { SettingsGroup, SettingsRow } from '../ui';
+import { HOSTED } from '@/lib/hosted';
 
 const DataSection = lazy(() => import('@/features/data/DataSection').then((m) => ({ default: m.DataSection })));
 const DataDangerZone = lazy(() => import('@/features/data/DataSection').then((m) => ({ default: m.DataDangerZone })));
@@ -34,7 +35,7 @@ function SampleRow() {
     <SettingsRow
       icon={BookOpenCheck}
       label="Add the sample document"
-      description="A finished report on compound interest, with charts, a calculator and a quiz. See what research produces without spending credit."
+      description={`A finished report on compound interest, with charts, a calculator and a quiz. See what research produces without ${HOSTED ? 'using your plan' : 'spending credit'}.`}
     >
       <Button size="sm" variant="secondary" loading={busy} onClick={add}>
         Add sample
@@ -47,8 +48,9 @@ function ResetRow() {
   const reset = async () => {
     const ok = await confirmDialog({
       title: 'Reset settings?',
-      message:
-        'Theme, research defaults, budget and other preferences go back to how they started. Your API key, saved templates, documents and usage history are kept.',
+      message: HOSTED
+        ? 'Theme, research defaults and other preferences go back to how they started. Your saved templates and documents are kept.'
+        : 'Theme, research defaults, budget and other preferences go back to how they started. Your API key, saved templates, documents and usage history are kept.',
       confirmLabel: 'Reset settings',
       danger: true,
     });
@@ -60,7 +62,7 @@ function ResetRow() {
     toast({ tone: 'success', title: 'Settings reset', description: 'Everything is back to the defaults.' });
   };
   return (
-    <SettingsRow icon={RotateCcw} label="Reset settings to defaults" description="Your key, saved templates, documents and usage history are kept.">
+    <SettingsRow icon={RotateCcw} label="Reset settings to defaults" description={HOSTED ? 'Your saved templates and documents are kept.' : 'Your key, saved templates, documents and usage history are kept.'}>
       <Button size="sm" variant="danger" onClick={reset}>
         Reset
       </Button>

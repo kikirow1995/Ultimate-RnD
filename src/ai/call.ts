@@ -5,12 +5,14 @@
  * concurrency limit (settings.maxParallel).
  *
  * Request building lives in transport/params.ts, stream handling in transport/collector.ts,
- * cost in transport/meter.ts and retry timing in transport/retry.ts.
+ * cost in transport/meter.ts and retry timing in transport/retry.ts. Inside Claude, requests go
+ * through the viewer's own plan instead (transport/plan.ts).
  */
 import type { z } from 'zod';
 import type { BetaMessage, BetaMessageStreamParams } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Effort, ID, UsageKind, UsageTotals } from '@/types';
+import { HOSTED } from '@/lib/hosted';
 import { addUsage, emptyUsage } from '@/lib/models';
 import { liveModelInfo } from '@/lib/modelsLive';
 import { getSettings } from '@/stores/settings';
@@ -22,6 +24,7 @@ import { isCutOff, resumable } from './transport/blocks';
 import { CallCollector, safeCall } from './transport/collector';
 import { meterMessage, totalOf, type MeteredMessage } from './transport/meter';
 import { buildRequest, toMessageParams } from './transport/params';
+import { runOnPlan } from './transport/plan';
 import { abortError, retryDelay, retryPolicy, sleep, waitUntilReachable } from './transport/retry';
 import { streamMessage, type StreamProgress } from './transport/stream';
 
@@ -65,8 +68,11 @@ export interface CallHandlers {
   onSearchResults?: (results: FoundSource[], query?: string) => void;
   /** The model fetched a page. */
   onFetch?: (url: string) => void;
-  /** The request was refused and re-run on another model (server-side fallback). */
-  onFallback?: (from: string, to: string) => void;
+  /**
+   * Another model answered: the first one refused the request (server-side fallback), or, on the
+   * viewer's own plan, wasn't available to them.
+   */
+  onFallback?: (from: string, to: string, why?: 'unavailable') => void;
   /** Automatic retry after a transient error. `attempt` is 1 for the first retry. */
   onRetry?: (attempt: number, waitMs: number, reason: string) => void;
   /**
@@ -188,6 +194,7 @@ async function requestWithRetries(
 
 async function run(opts: CallOptions, format?: Record<string, unknown>): Promise<CallResult> {
   if (opts.signal?.aborted) throw abortError();
+  if (HOSTED) return runOnPlan(opts, format);
   const client = getClient();
   const settings = getSettings();
   const { params, fallbacks } = buildRequest(

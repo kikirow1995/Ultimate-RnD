@@ -3,6 +3,7 @@
  * clocks. Estimates are deliberately ranges: real runs vary with how much the agents read
  * and how long the models think.
  */
+import { HOSTED } from '@/lib/hosted';
 import type { Depth, Effort, RoleModels } from '@/types';
 import { estimateResearchCost, getModelInfo, type ModelFamily } from '@/lib/models';
 import { formatUsd } from '@/lib/utils';
@@ -50,7 +51,7 @@ export function estimateDuration(input: EstimateInput, maxParallel: number): Ran
   const searches = input.webSearch ? input.searchesPerAgent : 0;
   const plan = 40_000 * e * speed(input.models.lead);
   const perAgent = (25_000 + searches * 9_000 + (input.webFetch ? searches * 3_500 : 0)) * e * speed(input.models.research);
-  const waves = Math.ceil(Math.max(1, input.agents) / Math.max(1, maxParallel));
+  const waves = Math.ceil(Math.max(1, input.agents) / Math.max(1, HOSTED ? Math.min(2, maxParallel) : maxParallel));
   const write = (wordTarget(input.depth) / 45) * 1000 * e * speed(input.models.writer);
   const review = input.factCheck ? 60_000 * e * speed(input.models.writer) : 15_000;
   const finalize = 15_000 * speed(input.models.utility);

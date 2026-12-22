@@ -8,7 +8,7 @@ import { go, paths } from '@/app/paths';
 import { Button, Sheet } from '@/components/ui';
 import { importFiles, type ImportResult } from '@/features/data/importFiles';
 import { useModelInfo } from '@/lib/modelsLive';
-import { useApiKey } from '@/stores/apiKey';
+import { useConnected } from '@/stores/connection';
 import { useSettings } from '@/stores/settings';
 import { toast } from '@/stores/ui';
 import { truncate } from '@/lib/utils';
@@ -23,6 +23,7 @@ import { PickStep, type ImportOptions } from './importer/PickStep';
 import { ProgressStep, type ImportProgress } from './importer/ProgressStep';
 import { ResultStep, type EnrichNote } from './importer/ResultStep';
 import { useSticky } from './useSticky';
+import { HOSTED } from '@/lib/hosted';
 
 const closeImporter = () => closeSheet('importer');
 
@@ -38,7 +39,7 @@ export function Importer() {
 
 function ImporterDialog({ open, req }: { open: boolean; req: ImporterRequest }) {
   const index = useFolderIndex();
-  const hasKey = !!useApiKey();
+  const hasKey = useConnected();
   const utility = useSettings((s) => s.defaults.models.utility);
   const model = useModelInfo(utility);
 
@@ -103,7 +104,7 @@ function ImporterDialog({ open, req }: { open: boolean; req: ImporterRequest }) 
   const folderList = useMemo(() => (index ? folderOptions(index) : []), [index]);
   const target = index && (folderId === ROOT_ID || index.byId.has(folderId)) ? folderId : ROOT_ID;
   const destination = target === ROOT_ID ? 'your Library' : `“${truncate(index ? pathLabel(target, index.byId) : '', 48)}”`;
-  const pdfAI = options.pdfAI && hasKey;
+  const pdfAI = options.pdfAI && hasKey && !HOSTED;
 
   const pdf = useMemo(() => {
     const pdfs = files.filter((f) => describeFile(f, { pdfWithClaude: true }).kind === 'pdf');

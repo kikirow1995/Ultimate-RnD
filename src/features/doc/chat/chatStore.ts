@@ -4,7 +4,7 @@
  * what is still in flight, so a question keeps streaming when the panel is closed.
  */
 import { create } from 'zustand';
-import { getApiKey } from '@/stores/apiKey';
+import { CONNECT_COPY, isConnected } from '@/stores/connection';
 import type { ID } from '@/types';
 
 export interface PendingAnswer {
@@ -72,8 +72,8 @@ export function stopAsking(docId: ID): void {
 
 const NO_KEY: Omit<ChatProblem, 'question' | 'webSearch' | 'at'> = {
   kind: 'no_key',
-  title: 'Connect your Claude account',
-  message: 'Add your Claude API key in Settings to ask questions about your documents.',
+  title: CONNECT_COPY.title,
+  message: CONNECT_COPY.to('ask questions about your documents'),
   retryable: false,
 };
 
@@ -84,7 +84,7 @@ const NO_KEY: Omit<ChatProblem, 'question' | 'webSearch' | 'at'> = {
 export async function askQuestion(docId: ID, question: string, webSearch: boolean): Promise<void> {
   const q = question.trim();
   if (!q || controllers.has(docId)) return;
-  if (!getApiKey()) {
+  if (!isConnected()) {
     // Keep the question in the box, ready to send once an account is connected.
     patch(docId, () => ({ draft: q, problem: { ...NO_KEY, question: q, webSearch, at: Date.now() } }));
     return;

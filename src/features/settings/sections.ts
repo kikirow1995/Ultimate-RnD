@@ -1,5 +1,6 @@
 import { ChartColumn, Database, FlaskConical, Info, KeyRound, Palette, Smartphone, type LucideIcon } from 'lucide-react';
 import type { SettingsSection } from '@/app/paths';
+import { HOSTED } from '@/lib/hosted';
 
 export interface SectionMeta {
   id: SettingsSection;
@@ -10,11 +11,11 @@ export interface SectionMeta {
   tint: string;
 }
 
-export const SECTIONS: SectionMeta[] = [
+const ALL: SectionMeta[] = [
   {
     id: 'account',
-    label: 'Claude account',
-    description: 'Connect your API key and see which models you can use.',
+    label: HOSTED ? 'Your Claude plan' : 'Claude account',
+    description: HOSTED ? 'How this app works with your plan, and the models you can pick.' : 'Connect your API key and see which models you can use.',
     icon: KeyRound,
     tint: 'var(--accent-gradient)',
   },
@@ -56,11 +57,14 @@ export const SECTIONS: SectionMeta[] = [
   {
     id: 'about',
     label: 'About',
-    description: 'Version and updates, privacy, keyboard shortcuts and credits.',
+    description: HOSTED ? 'Version, privacy, keyboard shortcuts and credits.' : 'Version and updates, privacy, keyboard shortcuts and credits.',
     icon: Info,
     tint: 'var(--folder-slate)',
   },
 ];
+
+/** Inside Claude there is nothing to pay or to install. */
+export const SECTIONS = HOSTED ? ALL.filter((s) => s.id !== 'usage' && s.id !== 'install') : ALL;
 
 export function findSection(id: string | undefined): SectionMeta | undefined {
   return SECTIONS.find((s) => s.id === id);

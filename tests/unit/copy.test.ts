@@ -23,6 +23,7 @@ const FILES = walk(join(ROOT, 'src')).map((path) => ({ rel: relative(ROOT, path)
 
 /** Text for Claude, code, CSS and test data: not interface wording. */
 const NOT_INTERFACE = [
+  /^src\/ai\/transport\/plan\.ts$/,
   /^src\/ai\/research\/prompts\//,
   /^src\/ai\/features\/[^/]+\/prompts?\.ts$/,
   /^src\/ai\/features\/organize\/(listing|refs)\.ts$/,

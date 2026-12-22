@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui';
 import { paths, type SettingsSection } from '@/app/paths';
 import { useMonthSpend } from '@/ai/usage';
 import { useInstallState } from '@/pwa/install';
+import { PLAN_COPY } from '@/hosted/PlanCard';
+import { planUsable, usePlan } from '@/hosted/plan';
 import { useApiKey } from '@/stores/apiKey';
 import { useSettings, type ThemeMode } from '@/stores/settings';
 import { cn } from '@/lib/utils';
@@ -15,11 +17,12 @@ import { PHONE_GROUPS, SECTIONS, findSection, type SectionMeta } from './section
 import { IconTile } from './ui';
 import { APP_VERSION } from './version';
 import { formatMoney } from './format';
+import { HOSTED } from '@/lib/hosted';
 
 const THEME_LABEL: Record<ThemeMode, string> = { dark: 'Dark', light: 'Light', system: 'System' };
 
 /** Sections that start a new visual group in the desktop rail. */
-const RAIL_BREAKS = new Set<SettingsSection>(['research', 'usage', 'install']);
+const RAIL_BREAKS = new Set<SettingsSection>(HOSTED ? ['research', 'data'] : ['research', 'usage', 'install']);
 
 export function SettingsRail({ active }: { active: SettingsSection }) {
   return (
@@ -58,6 +61,25 @@ function useSectionDetails(): Partial<Record<SettingsSection, string>> {
     usage: month === undefined ? undefined : `${formatMoney(month)} this month`,
     install: installed ? 'Installed' : undefined,
   };
+}
+
+/** Inside Claude: the viewer's plan instead of a key. */
+function PlanRow() {
+  const status = usePlan((s) => s.status);
+  const usable = planUsable(status);
+  return (
+    <Link href={paths.settings('account')} className="card flex items-center gap-4 p-4 transition-colors active:bg-surface-2">
+      <Logo size={52} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] font-semibold tracking-tight text-fg">Your Claude plan</span>
+        <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] text-fg-subtle">
+          <span className={cn('size-1.5 shrink-0 rounded-full', usable ? 'bg-success' : 'bg-warning')} aria-hidden />
+          <span className="truncate">{usable ? 'Research uses your own plan' : PLAN_COPY[status].title}</span>
+        </span>
+      </span>
+      <ChevronRight size={18} className="shrink-0 text-fg-faint" aria-hidden />
+    </Link>
+  );
 }
 
 function AccountCard() {
@@ -106,7 +128,7 @@ export function SettingsList() {
   const details = useSectionDetails();
   return (
     <nav aria-label="Settings sections" className="flex flex-col gap-6">
-      <AccountCard />
+      {HOSTED ? <PlanRow /> : <AccountCard />}
       {PHONE_GROUPS.map((group) => (
         <div key={group.join()} className="card overflow-hidden">
           {group.map((id) => {
@@ -116,7 +138,7 @@ export function SettingsList() {
         </div>
       ))}
       <p className="pt-2 text-center text-[12px] text-fg-subtle">
-        Ultimate R&amp;D {APP_VERSION} · Everything stays on this device
+        Ultimate R&amp;D {APP_VERSION} · {HOSTED ? 'Private to your Claude account' : 'Everything stays on this device'}
       </p>
     </nav>
   );

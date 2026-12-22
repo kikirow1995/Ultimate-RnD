@@ -9,6 +9,7 @@ import { confirmDialog, toast } from '@/stores/ui';
 import { applyBackup, type InspectedBackup } from './backup';
 import { useLibraryCounts } from './StorageCard';
 import { plural } from './ui';
+import { HOSTED } from '@/lib/hosted';
 
 type Mode = 'merge' | 'replace';
 
@@ -149,7 +150,7 @@ export function RestoreSheet({ backup, fileName, onClose }: { backup: InspectedB
               );
             })}
           </div>
-          <p className="text-[12.5px] leading-relaxed text-fg-subtle">Your API key stays as it is. Backups never contain it.</p>
+          {!HOSTED && <p className="text-[12.5px] leading-relaxed text-fg-subtle">Your API key stays as it is. Backups never contain it.</p>}
         </div>
       )}
     </Sheet>

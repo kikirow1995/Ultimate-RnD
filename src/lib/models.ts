@@ -5,6 +5,7 @@
  * live capability data overrides these defaults where present (see mergeLiveModel).
  * Prices are USD per million tokens (first-party Claude API, standard tier).
  */
+import { HOSTED } from '@/lib/hosted';
 import type { Effort, RoleModels, UsageTotals } from '@/types';
 
 export type ModelFamily = 'fable' | 'mythos' | 'opus' | 'sonnet' | 'haiku' | 'other';
@@ -73,7 +74,7 @@ const EFFORTS_NO_XHIGH: Effort[] = ['low', 'medium', 'high', 'max'];
 /** Some models only run for organisations that let Anthropic keep requests for 30 days (the normal setting). */
 const RETENTION_NOTE = 'Needs the standard 30-day data retention on your Claude account.';
 
-export const MODEL_CATALOG: ModelInfo[] = [
+const CATALOG: ModelInfo[] = [
   {
     ...base,
     ...prices(8, 40, 0.2, 10),
@@ -271,6 +272,11 @@ export const MODEL_CATALOG: ModelInfo[] = [
   },
 ];
 
+/** Inside Claude the person's plan decides about retention, and offers three effort levels. */
+export const MODEL_CATALOG: ModelInfo[] = HOSTED
+  ? CATALOG.map((m) => ({ ...m, note: m.note === RETENTION_NOTE ? undefined : m.note, efforts: m.efforts.filter((e) => e === 'low' || e === 'medium' || e === 'high') }))
+  : CATALOG;
+
 export const DEFAULT_MODEL = 'claude-opus-5-6';
 
 export const DEFAULT_ROLE_MODELS: RoleModels = {
@@ -326,6 +332,12 @@ function versionOf(id: string): number {
   return Number(m[1]) + (m[2] ? Number(m[2]) / 10 : 0);
 }
 
+/** "claude-sonnet" alone: some Sonnet, when Claude doesn't say which one answered. */
+function familyName(id: string): string | undefined {
+  const family = /^claude-(opus|sonnet|haiku)$/.exec(id)?.[1];
+  return family && `Claude ${family[0].toUpperCase()}${family.slice(1)}`;
+}
+
 /** Best-effort info for a model id that is not in the catalog. */
 function guessModel(id: string, live?: LiveModel): ModelInfo {
   const family = familyOf(id);
@@ -351,7 +363,7 @@ function guessModel(id: string, live?: LiveModel): ModelInfo {
       : prices(inP, outP, inP * 0.1, inP * 1.25)),
     ...(priced?.longPrompt ? { longPrompt: priced.longPrompt } : {}),
     id,
-    name: live?.display_name ?? id,
+    name: live?.display_name ?? familyName(id) ?? id,
     family,
     blurb: 'Available on your account.',
     efforts: v >= 4.7 || top ? ALL_EFFORTS : v >= 4.6 ? EFFORTS_NO_XHIGH : [],

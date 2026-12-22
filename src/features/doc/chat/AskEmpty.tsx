@@ -3,19 +3,21 @@ import { ArrowUpRight, MessageCircle } from 'lucide-react';
 import { Skeleton } from '@/components/ui';
 import { suggestQuestions } from '@/ai/chat';
 import { extractToc } from '@/doc/toc';
-import { useApiKey } from '@/stores/apiKey';
+import { HOSTED } from '@/lib/hosted';
+import { useConnected } from '@/stores/connection';
 import type { Doc } from '@/types';
 import { fallbackQuestions } from '../logic/suggestions';
 
 /** Starter questions: Claude's suggestions when it can be asked, otherwise ones made from the headings. */
 function useStarters(doc: Doc): { questions: string[]; loading: boolean } {
-  const hasKey = !!useApiKey();
+  // On the viewer's own plan nothing is sent that they didn't ask for.
+  const suggest = useConnected() && !HOSTED;
   const fallback = useMemo(() => fallbackQuestions(extractToc(doc.content, 'h-')), [doc.content]);
   const [suggested, setSuggested] = useState<string[] | null>(null);
-  const [loading, setLoading] = useState(hasKey);
+  const [loading, setLoading] = useState(suggest);
 
   useEffect(() => {
-    if (!hasKey) {
+    if (!suggest) {
       setLoading(false);
       return;
     }
@@ -30,7 +32,7 @@ function useStarters(doc: Doc): { questions: string[]; loading: boolean } {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [doc.id, hasKey]);
+  }, [doc.id, suggest]);
 
   return { questions: suggested?.length ? suggested : fallback, loading };
 }

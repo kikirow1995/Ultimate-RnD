@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'wouter';
+import { useLocation } from 'wouter';
 import type { LucideIcon } from 'lucide-react';
-import { Bot, Brain, CalendarClock, Coins, Cpu, KeyRound, RefreshCw, SlidersHorizontal, Telescope } from 'lucide-react';
+import { Bot, Brain, CalendarClock, Coins, Cpu, RefreshCw, SlidersHorizontal, Telescope } from 'lucide-react';
+import { ConnectNote } from '@/components/ConnectNote';
 import { Button, Chip, Sheet, Textarea } from '@/components/ui';
 import { describeError } from '@/ai/client';
 import { startDeepen } from '@/ai/jobs';
@@ -9,11 +10,12 @@ import { rewriteBlocker } from '@/ai/research/existing';
 import { paths } from '@/app/paths';
 import type { TocItem } from '@/doc/toc';
 import { prefillFromRequest } from '@/features/research/lib/request';
+import { HOSTED } from '@/lib/hosted';
 import { liveModelInfo } from '@/lib/modelsLive';
 import { researchedAt } from '@/lib/updating';
 import { formatDate } from '@/lib/utils';
 import { requestNotificationPermission } from '@/pwa/system';
-import { useApiKey } from '@/stores/apiKey';
+import { useConnected } from '@/stores/connection';
 import { getSettings, useSettings } from '@/stores/settings';
 import { toast, useUI } from '@/stores/ui';
 import type { Doc } from '@/types';
@@ -63,7 +65,7 @@ export function FollowUpSheet({ mode, doc, toc, open, onClose }: { mode: 'deeper
   const copy = COPY[mode];
   const update = mode === 'update';
   const [, navigate] = useLocation();
-  const hasKey = !!useApiKey();
+  const connected = useConnected();
   const defaults = useSettings((s) => s.defaults);
   const team = useMemo(() => teamSummary(defaults), [defaults]);
   const suggestions = useMemo(() => (update ? [] : deeperSuggestions(toc, doc.takeaways ?? [])), [update, toc, doc.takeaways]);
@@ -81,7 +83,7 @@ export function FollowUpSheet({ mode, doc, toc, open, onClose }: { mode: 'deeper
     return update ? buildUpdateRequest(doc, question, d, model, !blocker) : buildDeepenRequest(doc.id, question, d, model);
   };
 
-  const ready = hasKey && (update || !!question.trim());
+  const ready = connected && (update || !!question.trim());
   const start = async () => {
     if (!ready || starting) return;
     setStarting(true);
@@ -125,17 +127,7 @@ export function FollowUpSheet({ mode, doc, toc, open, onClose }: { mode: 'deeper
       }
     >
       <div className="flex flex-col gap-4 pb-1">
-        {!hasKey && (
-          <div className="flex items-start gap-3 rounded-[16px] border border-line bg-surface-2 p-3.5">
-            <KeyRound size={18} className="mt-0.5 shrink-0 text-accent-ink" aria-hidden />
-            <p className="flex-1 text-[13.5px] leading-snug text-fg-muted">
-              Connect your Claude account to run research.{' '}
-              <Link href={paths.settings('account')} className="font-semibold text-accent-ink underline-offset-2 hover:underline">
-                Open Settings
-              </Link>
-            </p>
-          </div>
-        )}
+        {!connected && <ConnectNote what="run research" />}
         {update && (
           <p className="flex items-center gap-2 text-[14px] text-fg-muted">
             <CalendarClock size={16} className="shrink-0 text-fg-subtle" aria-hidden />
@@ -178,7 +170,7 @@ export function FollowUpSheet({ mode, doc, toc, open, onClose }: { mode: 'deeper
             <Pill icon={Bot}>{team.agents}</Pill>
             <Pill icon={Cpu}>{team.models}</Pill>
             <Pill icon={Brain}>{team.effort}</Pill>
-            <Pill icon={Coins}>{`About ${team.cost}`}</Pill>
+            {!HOSTED && <Pill icon={Coins}>{`About ${team.cost}`}</Pill>}
           </div>
         </div>
       </div>

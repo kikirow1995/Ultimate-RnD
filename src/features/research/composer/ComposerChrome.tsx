@@ -4,6 +4,7 @@ import { Button, IconButton, Kbd, Menu, Skeleton } from '@/components/ui';
 import { DocCover } from '@/components/Brand';
 import { useDoc } from '@/db/hooks';
 import { useDebounced } from '@/lib/hooks';
+import { HOSTED } from '@/lib/hosted';
 import { cn } from '@/lib/utils';
 import { useScrolled } from '../ui/hooks';
 import { FROSTED } from '../ui/surfaces';
@@ -91,7 +92,7 @@ export function ActionBar({
   onStart: () => void;
 }) {
   // The estimate changes with every step of a slider: read out once it settles.
-  const spoken = useDebounced(`Estimated cost ${cost}, estimated time ${time}`, 700);
+  const spoken = useDebounced(HOSTED ? `Estimated time ${time}` : `Estimated cost ${cost}, estimated time ${time}`, 700);
   return (
     <div data-bottom-bar className="fixed inset-x-0 bottom-0 z-30 lg:left-[var(--sidebar-w)]">
       <div className="pointer-events-none h-8 bg-gradient-to-t from-bg/90 to-transparent" aria-hidden />
@@ -102,16 +103,22 @@ export function ActionBar({
           </p>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-[16px] font-semibold whitespace-nowrap text-fg tabular">
-              <Coins size={15} className="shrink-0 text-fg-subtle" aria-hidden />
-              <span className="sr-only">Estimated cost: </span>
-              {cost}
+              {HOSTED ? <Clock size={15} className="shrink-0 text-fg-subtle" aria-hidden /> : <Coins size={15} className="shrink-0 text-fg-subtle" aria-hidden />}
+              <span className="sr-only">Estimated {HOSTED ? 'time' : 'cost'}: </span>
+              {HOSTED ? time : cost}
             </p>
             <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-fg-subtle tabular">
-              <Clock size={13} className="shrink-0" aria-hidden />
-              <span className="truncate">
-                <span className="sr-only">Estimated time: </span>
-                {time} · estimate<span className="hidden sm:inline">, billed to your Claude account</span>
-              </span>
+              {HOSTED ? (
+                <span className="truncate">Uses your Claude plan</span>
+              ) : (
+                <>
+                  <Clock size={13} className="shrink-0" aria-hidden />
+                  <span className="truncate">
+                    <span className="sr-only">Estimated time: </span>
+                    {time} · estimate<span className="hidden sm:inline">, billed to your Claude account</span>
+                  </span>
+                </>
+              )}
             </p>
           </div>
           <Button variant="primary" size="lg" icon={Sparkles} loading={starting} onClick={onStart}>

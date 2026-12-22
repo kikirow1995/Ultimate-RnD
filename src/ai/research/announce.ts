@@ -5,6 +5,7 @@
  * at the same time are combined into one.
  */
 import type { FriendlyError } from '@/ai/client';
+import { currentPath } from '@/app/location';
 import { go, paths } from '@/app/paths';
 import { isUpdate } from '@/lib/updating';
 import { truncate } from '@/lib/utils';
@@ -51,7 +52,7 @@ export function dismissResumeToast(jobId: string): void {
 
 /** The run's own page is open at the top, where the result has just appeared: a toast would only repeat it. */
 function resultInView(jobId: string): boolean {
-  return document.visibilityState === 'visible' && location.hash === `#${paths.job(jobId)}` && window.scrollY < 200;
+  return document.visibilityState === 'visible' && currentPath() === paths.job(jobId) && window.scrollY < 200;
 }
 
 export function announceDone(job: Job): void {

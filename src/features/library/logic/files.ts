@@ -1,5 +1,6 @@
 /** File helpers for the importer: what each file is, sizes, de-duplication and PDF cost. */
 import { detectKind, formatBytes, IMPORT_LIMITS, type ImportKind } from '@/features/data/fileKinds';
+import { HOSTED } from '@/lib/hosted';
 
 export { formatBytes };
 
@@ -30,7 +31,7 @@ export function describeFile(file: Pick<File, 'name' | 'type'> & { size?: number
   if (k.kind === 'unsupported') return { kind: 'unsupported', problem: k.reason };
   // Said up front, rather than only after the import ran.
   if ((file.size ?? 0) > IMPORT_LIMITS[k.kind]) return { kind: k.kind, problem: `This file is too big to import (over ${formatBytes(IMPORT_LIMITS[k.kind])}).` };
-  if (k.kind === 'pdf' && !opts.pdfWithClaude) return { kind: 'pdf', problem: 'Turn on “Use Claude for PDFs” to import this.' };
+  if (k.kind === 'pdf' && !opts.pdfWithClaude) return { kind: 'pdf', problem: HOSTED ? 'PDFs can’t be imported here. Save it as Word or text first.' : 'Turn on “Use Claude for PDFs” to import this.' };
   return { kind: k.kind };
 }
 

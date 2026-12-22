@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'wouter';
-import { CircleAlert, KeyRound, RotateCcw, Sparkles, Square } from 'lucide-react';
+import { CircleAlert, RotateCcw, Sparkles, Square } from 'lucide-react';
+import { ConnectNote } from '@/components/ConnectNote';
 import { Badge, Button, Chip, Select, Sheet, Spinner, Textarea } from '@/components/ui';
 import { describeError } from '@/ai/client';
 import { EDIT_PRESETS, editDocument } from '@/ai/edit';
-import { paths } from '@/app/paths';
 import { DocRenderer } from '@/doc/DocRenderer';
 import type { TocItem } from '@/doc/toc';
 import { countWords, truncate } from '@/lib/utils';
-import { useApiKey } from '@/stores/apiKey';
+import { useConnected } from '@/stores/connection';
 import { toast } from '@/stores/ui';
 import type { Doc } from '@/types';
 import { applyEdit, undoWithToast } from '../lib/saveEdit';
@@ -37,7 +36,7 @@ type Phase =
 const ALL = '__all__';
 
 export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocItem[]; open: boolean; onClose: () => void }) {
-  const hasKey = !!useApiKey();
+  const connected = useConnected();
   const [instruction, setInstruction] = useState('');
   const [scope, setScope] = useState(ALL);
   const [phase, setPhase] = useState<Phase>({ name: 'compose' });
@@ -64,7 +63,7 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
 
   const run = async () => {
     const text = instruction.trim();
-    if (!text || !hasKey) return;
+    if (!text || !connected) return;
     const ctrl = new AbortController();
     controller.current = ctrl;
     const base = doc.content;
@@ -140,7 +139,7 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="primary" icon={Sparkles} disabled={!instruction.trim() || !hasKey} onClick={() => void run()}>
+        <Button variant="primary" icon={Sparkles} disabled={!instruction.trim() || !connected} onClick={() => void run()}>
           Preview changes
         </Button>
       </>
@@ -187,17 +186,7 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
     >
       {phase.name === 'compose' && (
         <div className="flex flex-col gap-4 pb-1">
-          {!hasKey && (
-            <div className="flex items-start gap-3 rounded-[16px] border border-line bg-surface-2 p-3.5">
-              <KeyRound size={18} className="mt-0.5 shrink-0 text-accent-ink" aria-hidden />
-              <p className="flex-1 text-[13.5px] leading-snug text-fg-muted">
-                Connect your Claude account to edit with AI.{' '}
-                <Link href={paths.settings('account')} className="font-semibold text-accent-ink underline-offset-2 hover:underline">
-                  Open Settings
-                </Link>
-              </p>
-            </div>
-          )}
+          {!connected && <ConnectNote what="edit with AI" />}
           <div>
             <label htmlFor="doc-ai-edit" className="text-[13px] font-medium text-fg-muted">
               What should change?

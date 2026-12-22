@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { Page, Skeleton } from '@/components/ui';
 import { InterruptedJobsBanner } from '@/features/research/InterruptedJobsBanner';
 import { useMediaQuery } from '@/lib/hooks';
-import { useApiKey } from '@/stores/apiKey';
+import { PlanCard } from '@/hosted/PlanCard';
+import { SyncNotice } from '@/hosted/SyncCard';
+import { useConnected } from '@/stores/connection';
 import { TIDY_THRESHOLD } from './logic';
 import { useHomeData } from './useHomeData';
 import { InProgress, RecentRuns } from './sections/Activity';
@@ -13,6 +15,7 @@ import { LibraryOverview } from './sections/LibraryOverview';
 import { SafetyCard } from './sections/Safety';
 import { Stats } from './sections/Stats';
 import { WelcomeMain, WelcomeSide } from './sections/Welcome';
+import { HOSTED } from '@/lib/hosted';
 
 /**
  * The home screen: greeting and research box, then what's live, what to read next and
@@ -20,7 +23,7 @@ import { WelcomeMain, WelcomeSide } from './sections/Welcome';
  */
 export function HomePage() {
   const data = useHomeData();
-  const connected = !!useApiKey();
+  const connected = useConnected();
   const wide = useMediaQuery('(min-width: 1280px)');
   const { derived } = data;
 
@@ -42,7 +45,7 @@ export function HomePage() {
   } else {
     const { sections, unfiled, stats, folders, pathOf } = derived;
     const tidy = unfiled.length >= TIDY_THRESHOLD ? <TidyUpCard unfiled={unfiled} step={wide ? 6 : 5} /> : null;
-    const stat = <Stats stats={stats} runs={data.runs} running={data.running.length} spend={data.spend} budget={data.budget} step={wide ? 5 : 11} />;
+    const stat = <Stats stats={stats} runs={data.runs} running={data.running.length} folders={data.folderCount} spend={data.spend} budget={data.budget} step={wide ? 5 : 11} />;
     body = (
       <Columns
         main={
@@ -77,9 +80,9 @@ export function HomePage() {
       <TopBar />
       <Hero active={data.active} unseen={data.unseen} />
       <div className="mt-6 space-y-3 empty:hidden sm:mt-8">
-        {!connected && <ConnectCard step={3} />}
+        {!connected && (HOSTED ? <PlanCard /> : <ConnectCard step={3} />)}
         <InterruptedJobsBanner />
-        <SafetyCard docs={derived?.own ?? 0} step={3} />
+        {HOSTED ? <SyncNotice /> : <SafetyCard docs={derived?.own ?? 0} step={3} />}
       </div>
       {body}
     </Page>

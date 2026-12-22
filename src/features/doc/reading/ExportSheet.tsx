@@ -4,6 +4,7 @@ import { Sheet } from '@/components/ui';
 import type { Doc } from '@/types';
 import { useDocUI } from '../DocUIContext';
 import { copyAsMarkdown, downloadDoc, printDoc } from '../lib/exporting';
+import { HOSTED } from '@/lib/hosted';
 
 interface Option {
   icon: LucideIcon;
@@ -26,7 +27,7 @@ export function ExportSheet({ doc }: { doc: Doc }) {
   return (
     <Sheet open={ui.sheet === 'export'} onClose={ui.closeSheet} title="Export" size="sm" bodyClassName="px-3 sm:px-4">
       <ul className="flex flex-col pb-2">
-        {OPTIONS.map((o) => (
+        {OPTIONS.filter((o) => !HOSTED || o.icon !== Printer).map((o) => (
           <li key={o.label}>
             <button
               type="button"

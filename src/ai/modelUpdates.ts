@@ -4,6 +4,7 @@
  * (The AI SDK is loaded only when the list really needs fetching.)
  */
 import { go, paths } from '@/app/paths';
+import { HOSTED } from '@/lib/hosted';
 import { getModelInfo } from '@/lib/models';
 import { getApiKey } from '@/stores/apiKey';
 import { getSettings } from '@/stores/settings';
@@ -12,7 +13,7 @@ import { toast } from '@/stores/ui';
 const FRESH_FOR = 3 * 24 * 60 * 60 * 1000;
 
 function due(now: number): boolean {
-  if (!getApiKey() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return false;
+  if (HOSTED || !getApiKey() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return false;
   const age = now - getSettings().liveModelsAt;
   return age > FRESH_FOR || age < 0;
 }

@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { Button, IconButton } from '@/components/ui';
 import { go, paths } from '@/app/paths';
-import { getApiKey } from '@/stores/apiKey';
+import { isConnected } from '@/stores/connection';
 import { getSettings, useSettings } from '@/stores/settings';
 import { useUI } from '@/stores/ui';
+import { HOSTED } from '@/lib/hosted';
 import { radioGroupKeys, radioTabIndex } from '@/lib/radioKeys';
 import { scrollBehavior } from '@/lib/scroll';
 import { TEMPLATES, TEMPLATE_IDS, getTemplate } from '@/lib/templates';
@@ -82,7 +83,7 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
       ref.current?.focus();
       return;
     }
-    if (!getApiKey()) {
+    if (!isConnected()) {
       setNoKey(true);
       return;
     }
@@ -208,9 +209,18 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
                 ))}
               </span>
               <span className="block truncate text-[11.5px] text-fg-faint tabular">
-                <span className="sr-only">. Estimated cost and time: </span>
-                {estimate.cost}
-                <span className="hidden min-[360px]:inline"> · {estimate.time}</span>
+                {HOSTED ? (
+                  <>
+                    <span className="sr-only">. Estimated time: </span>
+                    {estimate.time}
+                  </>
+                ) : (
+                  <>
+                    <span className="sr-only">. Estimated cost and time: </span>
+                    {estimate.cost}
+                    <span className="hidden min-[360px]:inline"> · {estimate.time}</span>
+                  </>
+                )}
               </span>
             </span>
           </button>

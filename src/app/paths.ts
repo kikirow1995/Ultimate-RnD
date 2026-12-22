@@ -5,8 +5,8 @@
  * including GitHub Pages. Do NOT put query strings in routes: with hash routing they
  * end up in the real URL's search part and stick around. Keep such state in a store.
  */
-import { navigate } from 'wouter/use-hash-location';
 import { ROOT_ID, type ID } from '@/types';
+import { navigateTo } from './location';
 
 export type SettingsSection = 'account' | 'research' | 'appearance' | 'usage' | 'data' | 'install' | 'about';
 
@@ -42,5 +42,5 @@ export function decodeParam(s: string): string {
 
 /** Navigate from anywhere, including non-React code (job runner, toasts). */
 export function go(to: string, opts?: { replace?: boolean }): void {
-  navigate(to, opts);
+  navigateTo(to, opts);
 }

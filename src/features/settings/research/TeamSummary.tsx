@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { DEPTH_PRESETS, useSettings } from '@/stores/settings';
 import { formatCostRange } from '../format';
 import { DEPTH_NOUN, estimateFor, modelsSummary } from './team';
+import { HOSTED } from '@/lib/hosted';
 
 /** Row of small glowing orbs, one per agent. */
 export function AgentDots({ count, max = 12, size = 14, className }: { count: number; max?: number; size?: number; className?: string }) {
@@ -50,7 +51,7 @@ export function TeamSummary({ className }: { className?: string }) {
           {EFFORT_INFO[d.effort].label} effort · {DEPTH_PRESETS[d.depth].label.toLowerCase()}
         </p>
       </div>
-      <div className="relative shrink-0 text-right" aria-live="polite">
+      {!HOSTED && <div className="relative shrink-0 text-right" aria-live="polite">
         <p key={cost} className="text-[15px] font-semibold text-fg tabular animate-fade-in">
           {cost}
         </p>
@@ -58,7 +59,7 @@ export function TeamSummary({ className }: { className?: string }) {
           <span className="sr-only">Estimated cost of {DEPTH_NOUN[d.depth]}: </span>
           <span aria-hidden>est. per report</span>
         </p>
-      </div>
+      </div>}
     </div>
   );
 }

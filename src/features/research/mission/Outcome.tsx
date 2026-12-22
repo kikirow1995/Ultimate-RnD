@@ -8,6 +8,7 @@ import { useDoc, useFolderPath } from '@/db/hooks';
 import { paths } from '@/app/paths';
 import { useModelInfo } from '@/lib/modelsLive';
 import { isUpdate } from '@/lib/updating';
+import { HOSTED } from '@/lib/hosted';
 import { cn, formatUsd } from '@/lib/utils';
 import { approxWords, doneHeading } from '../lib/progress';
 import { formatTook } from '../lib/estimate';
@@ -150,11 +151,11 @@ export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elaps
             : 'The document it was for was edited or deleted while this ran, so this is a document of its own.'}
         </p>
       )}
-      <dl className="mx-auto mt-5 grid max-w-[560px] grid-cols-4 gap-1.5 sm:gap-2">
+      <dl className={cn('mx-auto mt-5 grid gap-1.5 sm:gap-2', HOSTED ? 'max-w-[440px] grid-cols-3' : 'max-w-[560px] grid-cols-4')}>
         <Stat icon={Globe} label={deepen && job.added ? 'New sources' : 'Sources'} value={deepen && job.added ? job.added.sources : job.sources.length} />
         <Stat icon={FileText} label={deepen && !update && job.added ? 'New words' : 'Words'} value={words ? words.toLocaleString('en-GB') : '—'} />
         <Stat icon={Timer} label="Took" value={formatTook(elapsed)} />
-        <Stat icon={Coins} label="Cost" value={formatUsd(job.usage.costUsd)} />
+        {!HOSTED && <Stat icon={Coins} label="Cost" value={formatUsd(job.usage.costUsd)} />}
       </dl>
       {!missing && (
         <Button variant="primary" size="lg" icon={BookOpenText} onClick={onOpen} className="mt-5 w-full sm:mt-6 sm:w-auto sm:min-w-[260px]" disabled={!job.docId}>

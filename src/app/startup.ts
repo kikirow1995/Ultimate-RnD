@@ -5,6 +5,7 @@ import { storageProblem } from '@/db/errors';
 import { ACTIVE_JOB_STATUSES } from '@/db/hooks';
 import { existingDocIds } from '@/db/repo';
 import { pruneDrafts } from '@/features/doc/edit/useDraft';
+import { HOSTED } from '@/lib/hosted';
 import { sleep } from '@/lib/utils';
 import { useUI } from '@/stores/ui';
 
@@ -13,6 +14,7 @@ const SETTLE_MS = 4000;
 
 export async function runStartupTasks(): Promise<void> {
   if (!(await openLibrary())) return;
+  if (import.meta.env.MODE === 'claude') void import('@/hosted/sync').then((m) => m.startSync());
   // Resume or mark research that was running when the app was last closed. Usually there is none,
   // and the research engine (with the AI SDK) stays unloaded until it's needed.
   if (await db.jobs.where('status').anyOf(ACTIVE_JOB_STATUSES).count()) void import('@/ai/jobs').then((m) => m.initJobRunner());
@@ -20,7 +22,7 @@ export async function runStartupTasks(): Promise<void> {
   await sleep(SETTLE_MS);
   // Ask the browser not to clear the library when space runs low. Only once there is something to
   // keep: Firefox asks the person, and that question should make sense to them.
-  if (await db.docs.count()) void requestPersistentStorage();
+  if (!HOSTED && (await db.docs.count())) void requestPersistentStorage();
   void pruneDrafts(existingDocIds);
   void refreshModelsIfOld();
   document.addEventListener('visibilitychange', () => {

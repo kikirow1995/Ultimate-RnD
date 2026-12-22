@@ -1,6 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Ellipsis, ListTree, MessageCircle, NotebookPen, Share } from 'lucide-react';
+import { Download, Ellipsis, ListTree, MessageCircle, NotebookPen, Share } from 'lucide-react';
 import { Menu } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import type { Doc } from '@/types';
@@ -8,6 +8,7 @@ import { useDocUI } from '../DocUIContext';
 import { useHideOnScroll } from '../hooks/useHideOnScroll';
 import { shareDoc } from '../lib/exporting';
 import { useDocMenu } from './useDocMenu';
+import { HOSTED } from '@/lib/hosted';
 
 interface ToolProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon: LucideIcon;
@@ -52,7 +53,11 @@ export function PhoneToolbar({ doc, hasToc }: { doc: Doc; hasToc: boolean }) {
         <Tool icon={ListTree} label="Contents" disabled={!hasToc} onClick={() => ui.openSheet('contents')} />
         <Tool icon={MessageCircle} label="Ask" active={ui.panel === 'ask'} onClick={() => ui.openPanel('ask')} />
         <Tool icon={NotebookPen} label="Notes" active={ui.panel === 'notes'} onClick={() => ui.openPanel('notes')} />
-        <Tool icon={Share} label="Share" onClick={() => void shareDoc(doc)} />
+        {HOSTED ? (
+          <Tool icon={Download} label="Export" onClick={() => ui.openSheet('export')} />
+        ) : (
+          <Tool icon={Share} label="Share" onClick={() => void shareDoc(doc)} />
+        )}
         <Menu items={more} title={doc.title}>
           <Tool icon={Ellipsis} label="More" />
         </Menu>

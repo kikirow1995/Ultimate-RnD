@@ -1,16 +1,19 @@
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { MotionConfig } from 'motion/react';
 import { Redirect, Route, Router, Switch, useLocation } from 'wouter';
-import { useHashLocation } from 'wouter/use-hash-location';
 import { useShallow } from 'zustand/react/shallow';
 import { ConfirmHost, PromptHost, Skeleton, Toaster } from '@/components/ui';
 import { useSettings, resolvedTheme } from '@/stores/settings';
 import { useUI } from '@/stores/ui';
 import { useHotkeys } from '@/lib/hooks';
+import { HOSTED } from '@/lib/hosted';
 import { focusInDialog } from '@/lib/utils';
 import { useDoc, useFolder, useJob, useUnseenFinishedJobs } from '@/db/hooks';
+import { OpeningScreen } from '@/hosted/OpeningScreen';
+import { useSync } from '@/hosted/syncState';
 import { setAppBadge } from '@/pwa/system';
 import { ErrorBoundary } from './ErrorBoundary';
+import { useAppLocation } from './location';
 import { NotFoundPage } from './NotFoundPage';
 import { Sidebar } from './Sidebar';
 import { StorageNotice } from './StorageNotice';
@@ -26,7 +29,10 @@ const HomePage = lazy(() => import('@/features/home/HomePage').then((m) => ({ de
 const LibraryPage = lazy(() => import('@/features/library/LibraryPage').then((m) => ({ default: m.LibraryPage })));
 const LibraryHost = lazy(() => import('@/features/library/LibraryHost').then((m) => ({ default: m.LibraryHost })));
 const CommandPalette = lazy(() => import('@/features/search/CommandPalette').then((m) => ({ default: m.CommandPalette })));
-const PwaHost = lazy(() => import('@/pwa/PwaHost').then((m) => ({ default: m.PwaHost })));
+// (Inside Claude there is no service worker, and nothing to install.)
+const PwaHost = import.meta.env.MODE === 'claude'
+  ? lazy(() => import('@/hosted/HostedHost').then((m) => ({ default: m.HostedHost })))
+  : lazy(() => import('@/pwa/PwaHost').then((m) => ({ default: m.PwaHost })));
 const DocPage = lazy(() => import('@/features/doc/DocPage').then((m) => ({ default: m.DocPage })));
 const NewResearchPage = lazy(() => import('@/features/research/NewResearchPage').then((m) => ({ default: m.NewResearchPage })));
 const MissionControlPage = lazy(() => import('@/features/research/MissionControlPage').then((m) => ({ default: m.MissionControlPage })));
@@ -265,12 +271,17 @@ function MotionPreferences({ children }: { children: ReactNode }) {
   return <MotionConfig reducedMotion={reduce ? 'always' : 'user'}>{children}</MotionConfig>;
 }
 
+/** Inside Claude, a new device first fetches the library from the account. */
+const useLibraryOpened: () => boolean = HOSTED ? () => useSync((s) => s.opened) : () => true;
+
 export function App() {
   const openProblem = useUI((s) => s.openProblem);
+  const opened = useLibraryOpened();
   if (openProblem) return <StorageNotice problem={openProblem} />;
+  if (!opened) return <OpeningScreen />;
   return (
     <MotionPreferences>
-      <Router hook={useHashLocation}>
+      <Router hook={useAppLocation}>
         <Shell />
       </Router>
     </MotionPreferences>

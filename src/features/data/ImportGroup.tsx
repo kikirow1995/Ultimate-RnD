@@ -5,8 +5,9 @@ import { toast } from '@/stores/ui';
 import { ROOT_ID } from '@/types';
 import { useLibraryCounts } from './StorageCard';
 import { Group, Row } from './ui';
+import { HOSTED } from '@/lib/hosted';
 
-const FORMATS = ['Markdown', 'Text', 'HTML', 'Word', 'PDF', 'Zip'];
+const FORMATS = ['Markdown', 'Text', 'HTML', 'Word', ...(HOSTED ? [] : ['PDF']), 'Zip'];
 
 async function openLibrarySheet(which: 'importer' | 'organizer') {
   try {
@@ -21,7 +22,7 @@ async function openLibrarySheet(which: 'importer' | 'organizer') {
 export function ImportGroup() {
   const counts = useLibraryCounts();
   return (
-    <Group title="Import" footer="PDFs are converted by Claude, which uses your API credit. Everything else is converted on this device.">
+    <Group title="Import" footer={HOSTED ? 'Files are converted on this device. PDFs can’t be imported in this version of the app: save them as Word or text first.' : 'PDFs are converted by Claude, which uses your API credit. Everything else is converted on this device.'}>
       <Row
         icon={FileUp}
         label="Import files"

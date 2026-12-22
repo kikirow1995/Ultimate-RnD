@@ -306,7 +306,7 @@ function destinationIn(to: Destination, ours: (id: ID) => ID): Destination {
 const usageSignature = (u: UsageRecord) => `${u.at}|${u.model}|${u.kind}|${u.inputTokens}|${u.outputTokens}|${u.costUsd}`;
 
 /** Move folders and documents that ended up where nobody can see them to the top level. */
-async function repairIntegrity(): Promise<void> {
+export async function repairIntegrity(): Promise<void> {
   const folders = await db.folders.toArray();
   await db.folders.where('id').anyOf(foldersToReparent(folders)).modify({ parentId: ROOT_ID });
   const byId = new Map(folders.map((f) => [f.id, f]));
@@ -319,7 +319,7 @@ async function repairIntegrity(): Promise<void> {
   await db.docs.where('id').anyOf(lost).modify({ folderId: ROOT_ID });
 }
 
-function applySettings(patch: SettingsPatch): void {
+export function applySettings(patch: SettingsPatch): void {
   if (!Object.keys(patch).length) return;
   const s = useSettings.getState();
   const { defaults, ...rest } = patch;

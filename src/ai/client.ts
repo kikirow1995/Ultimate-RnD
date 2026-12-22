@@ -14,9 +14,12 @@ import Anthropic, {
 } from '@anthropic-ai/sdk';
 import type { ModelInfo as ApiModel } from '@anthropic-ai/sdk/resources/models';
 import { STORAGE_COPY, storageProblem } from '@/db/errors';
+import { HOSTED } from '@/lib/hosted';
 import type { LiveModel } from '@/lib/models';
 import { getApiKey } from '@/stores/apiKey';
+import { CONNECT_COPY } from '@/stores/connection';
 import { getSettings } from '@/stores/settings';
+import { describePlanError, PlanError } from './transport/planError';
 import { retryAfterMs } from './transport/retry';
 
 const API_BASE_URL = 'https://api.anthropic.com';
@@ -24,7 +27,7 @@ const API_BASE_URL = 'https://api.anthropic.com';
 /** Thrown when an AI feature is used before an API key is saved. */
 export class NoApiKeyError extends Error {
   constructor() {
-    super('Connect your Claude API key in Settings to use AI features.');
+    super(HOSTED ? 'Claude isn’t available here.' : 'Connect your Claude API key in Settings to use AI features.');
     this.name = 'NoApiKeyError';
   }
 }
@@ -79,6 +82,8 @@ export type ApiErrorKind =
   | 'auth'
   | 'permission'
   | 'billing'
+  /** The viewer's own Claude plan has no room left for now. */
+  | 'plan_limit'
   | 'rate_limit'
   | 'overloaded'
   | 'network'
@@ -288,8 +293,9 @@ function fromApiError(e: APIError): FriendlyError {
 /** Turn any error from the AI layer into plain words, with whether retrying can help. */
 export function describeError(err: unknown): FriendlyError {
   if (err instanceof NoApiKeyError)
-    return { kind: 'no_key', title: 'Connect your Claude account', message: 'Add your Claude API key in Settings to use AI features.', retryable: false };
+    return { kind: 'no_key', title: CONNECT_COPY.title, message: CONNECT_COPY.message, retryable: false };
   if (isAbortError(err)) return { kind: 'aborted', title: 'Stopped', message: 'The request was cancelled.', retryable: false };
+  if (err instanceof PlanError) return describePlanError(err);
   if (err instanceof RefusalError)
     return { kind: 'refusal', title: 'Claude declined this request', message: refusalMessage(err), retryable: false };
   if (err instanceof OutputFormatError)

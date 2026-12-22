@@ -4,6 +4,7 @@ import { useDocUI } from '../DocUIContext';
 import { modalOpen } from '../lib/dom';
 import { printDoc } from '../lib/exporting';
 import { flipFavourite } from './DocTopBar';
+import { HOSTED } from '@/lib/hosted';
 
 /**
  * Desktop shortcuts on the document page: A ask, T contents, F favourite, E edit with AI,
@@ -29,6 +30,6 @@ export function useDocHotkeys(doc: Doc, hasToc: boolean) {
     d: guard(() => canDeepen && ui.openSheet('deeper')),
     escape: guard(() => ui.closePanel()),
     // The browser's own print would keep the charts in their dark-theme colours on paper.
-    'mod+p': () => void printDoc(),
+    ...(HOSTED ? {} : { 'mod+p': () => void printDoc() }),
   });
 }

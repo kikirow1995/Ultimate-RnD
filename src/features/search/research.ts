@@ -3,9 +3,10 @@
  * run straight away with the saved defaults (⌘/Ctrl+Enter in the palette).
  */
 import { go, paths } from '@/app/paths';
-import { getApiKey } from '@/stores/apiKey';
+import { CONNECT_COPY, isConnected } from '@/stores/connection';
 import { getSettings } from '@/stores/settings';
 import { toast, useUI } from '@/stores/ui';
+import { HOSTED } from '@/lib/hosted';
 import { liveModelInfo } from '@/lib/modelsLive';
 import { launchResearch } from '@/features/research/actions';
 import { buildResearchRequest, initialComposerState } from '@/features/research/lib/request';
@@ -33,13 +34,13 @@ export function researchNow(topic: string): void {
     openComposerWith(t);
     return;
   }
-  if (!getApiKey()) {
+  if (!isConnected()) {
     openComposerWith(t);
     toast({
-      title: 'Connect Claude to start research',
+      title: HOSTED ? CONNECT_COPY.title : 'Connect Claude to start research',
       description: 'Your topic is waiting in the composer.',
       tone: 'warning',
-      action: { label: 'Connect', onClick: () => go(paths.settings('account')) },
+      action: { label: HOSTED ? CONNECT_COPY.action : 'Connect', onClick: () => go(paths.settings('account')) },
     });
     return;
   }

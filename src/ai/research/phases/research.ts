@@ -11,6 +11,7 @@
 import { callClaude, type CallOptions, type CallResult, type FoundSource } from '@/ai/call';
 import type { FriendlyError } from '@/ai/client';
 import { isCutOff, resumable } from '@/ai/transport/blocks';
+import { HOSTED } from '@/lib/hosted';
 import { liveModelInfo } from '@/lib/modelsLive';
 import { domainOf, truncate } from '@/lib/utils';
 import { runtime } from '@/stores/runtime';
@@ -25,7 +26,7 @@ import { extractFindings, type Findings } from '../sources';
 /** Shorter answers are treated as a failed attempt. */
 const MIN_FINDINGS_CHARS = 120;
 /** Errors that every other agent will hit too: no point retrying. */
-const FATAL_KINDS = new Set<FriendlyError['kind']>(['no_key', 'auth', 'permission', 'billing', 'not_found', 'storage']);
+const FATAL_KINDS = new Set<FriendlyError['kind']>(['no_key', 'auth', 'permission', 'billing', 'plan_limit', 'not_found', 'storage']);
 /** Room for an agent's reasoning, searches and report. A ceiling, not a cost: only what is written is billed. */
 const AGENT_MAX_TOKENS = 64_000;
 /** The most text one opened page may add to an agent's context. */
@@ -52,6 +53,10 @@ export async function researchPhase(ctx: JobContext): Promise<void> {
   ctx.checkpoint();
   const crash = runs.find((r): r is PromiseRejectedResult => r.status === 'rejected');
   if (crash) throw crash.reason;
+  // On the viewer's own plan these end the run here, with the finished agents' work kept: resuming
+  // it later sends out only the others. (Limits reset; going on without them would waste the rest.)
+  const blocked = HOSTED && failures.find((f) => FATAL_KINDS.has(f.kind) || f.kind === 'rate_limit');
+  if (blocked) throw new PipelineError(blocked);
 
   const finished = ctx.job.agents.filter((a) => a.status === 'done' && a.findings);
   if (!finished.length) throw noFindings(ctx.job.agents, failures);
@@ -114,7 +119,7 @@ async function runAgent(ctx: JobContext, plan: ResearchPlan, brief: AgentBrief, 
         throw stopError();
       }
       const friendly = toFriendly(err);
-      if (attempt === 1 && friendly.retryable && !FATAL_KINDS.has(friendly.kind)) {
+      if (attempt === 1 && friendly.retryable && !FATAL_KINDS.has(friendly.kind) && !HOSTED) {
         ctx.log('warn', `${brief.name} hit a problem (${friendly.message}) and is trying again`, brief.id);
         rt.patchAgent(ctx.id, brief.id, { activity: 'Trying again', thinking: '', text: '' });
         continue;

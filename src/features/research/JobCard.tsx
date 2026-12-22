@@ -5,6 +5,7 @@ import { paths } from '@/app/paths';
 import type { JobSummary } from '@/types';
 import { DocCover } from '@/components/Brand';
 import { ProgressBar, ProgressRing } from '@/components/ui';
+import { HOSTED } from '@/lib/hosted';
 import { cn, formatUsd, hashHue } from '@/lib/utils';
 import { StatusPill } from './ui/StatusPill';
 import { OrbStack } from './ui/Orbs';
@@ -76,7 +77,7 @@ export function JobCard({
   if (variant === 'row') {
     const meta = live
       ? [detail, formatClock(timing.elapsed)]
-      : [whenLabel(job), job.sourceCount ? `${job.sourceCount} ${job.sourceCount === 1 ? 'source' : 'sources'}` : '', job.usage.costUsd ? formatUsd(job.usage.costUsd) : ''];
+      : [whenLabel(job), job.sourceCount ? `${job.sourceCount} ${job.sourceCount === 1 ? 'source' : 'sources'}` : '', job.usage.costUsd && !HOSTED ? formatUsd(job.usage.costUsd) : ''];
     return (
       <article className={cn('group relative flex items-center gap-3 rounded-[16px] px-2.5 py-2.5 transition-colors hover:bg-surface-2/70', className)}>
         <Overlay job={job} label={`${job.title}: ${status}`} />

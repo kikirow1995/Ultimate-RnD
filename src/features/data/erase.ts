@@ -2,9 +2,12 @@
  * "Erase everything": delete every document, folder, version, chat and research record,
  * the settings and the API key from this device, then start again at the welcome screen.
  */
+import { addressOf } from '@/app/location';
 import { db } from '@/db/db';
 import { ACTIVE_JOB_STATUSES } from '@/db/hooks';
 import { clearAppStorage } from '@/lib/appStorage';
+import { HOSTED } from '@/lib/hosted';
+import { toast } from '@/stores/ui';
 import { clearApiKey } from '@/stores/apiKey';
 import { DATA_CHANNEL } from '@/pwa/messages';
 import { setAppBadge } from '@/pwa/system';
@@ -40,6 +43,13 @@ async function stopResearch(): Promise<void> {
  */
 export async function eraseEverything(opts: { reload?: boolean } = {}): Promise<void> {
   await stopResearch();
+  if (import.meta.env.MODE === 'claude') {
+    try {
+      await (await import('@/hosted/sync')).eraseAccount();
+    } catch {
+      throw new EraseError('The copy in your Claude account couldn’t be reached, so nothing was erased here. Check your connection and try again.');
+    }
+  }
   let result: unknown;
   try {
     result = await within(db.delete(), 6000);
@@ -67,6 +77,8 @@ export async function eraseEverything(opts: { reload?: boolean } = {}): Promise<
     /* no BroadcastChannel: other windows notice on their next reload */
   }
   if (opts.reload === false) return;
-  history.replaceState(null, '', `${location.pathname}${location.search}#/welcome`);
+  history.replaceState(null, '', addressOf('/welcome'));
   location.reload();
+  // (An embedded page may not be allowed to reload itself.)
+  if (HOSTED) setTimeout(() => toast({ title: 'Everything is erased', description: 'Reload the page to start again.', duration: 0 }), 3000);
 }

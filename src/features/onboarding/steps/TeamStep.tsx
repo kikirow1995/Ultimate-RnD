@@ -24,6 +24,7 @@ import {
   type TeamPreset,
   type TeamPresetId,
 } from '../presets';
+import { HOSTED } from '@/lib/hosted';
 
 const PRESET_ICON: Record<TeamPresetId, LucideIcon> = { best: Gem, recommended: Sparkles, faster: Zap, budget: PiggyBank };
 
@@ -83,9 +84,9 @@ function PresetCard({
         <span className="block text-[15px] leading-tight font-semibold text-fg">{preset.label}</span>
         <span className="mt-0.5 block text-[12.5px] font-medium text-fg-muted">{shortModelName(info.name)}</span>
         <span className="mt-1.5 block text-[13px] leading-snug text-fg-subtle">{preset.blurb}</span>
-        <span className="mt-2.5 block text-[12.5px] text-fg-muted">
+        {!HOSTED && <span className="mt-2.5 block text-[12.5px] text-fg-muted">
           About <span className="font-semibold text-fg">{formatCostRange(presetCost(preset.id, defaults))}</span> a report
-        </span>
+        </span>}
         {available === false && <span className="mt-1 block text-[12.5px] font-medium text-warning">Not available on your key</span>}
       </span>
       <span
@@ -160,7 +161,13 @@ export function TeamStep({ onNext }: { onNext: () => void }) {
           <p className="flex items-center justify-center gap-2.5 text-[13.5px] text-fg-muted sm:justify-start" aria-live="polite">
             <AgentDots count={defaults.agents} size={12} />
             <span>
-              {DEPTH_NOUN[defaults.depth].replace(/^a /, 'A ')} costs about <span className="font-semibold whitespace-nowrap text-fg">{cost}</span>
+              {HOSTED ? (
+                `${defaults.agents} ${defaults.agents === 1 ? 'agent' : 'agents'}, on your own Claude plan`
+              ) : (
+                <>
+                  {DEPTH_NOUN[defaults.depth].replace(/^a /, 'A ')} costs about <span className="font-semibold whitespace-nowrap text-fg">{cost}</span>
+                </>
+              )}
             </span>
           </p>
           <Button variant="primary" size="lg" iconRight={ArrowRight} onClick={onNext} className="sm:min-w-[200px]">
@@ -204,7 +211,7 @@ export function TeamStep({ onNext }: { onNext: () => void }) {
         </section>
 
         <section>
-          <SectionTitle id="team-size" hint="Agents research in parallel">
+          <SectionTitle id="team-size" hint={HOSTED ? 'Two work at a time' : 'Agents research in parallel'}>
             Team size
           </SectionTitle>
           <div

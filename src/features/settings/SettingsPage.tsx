@@ -9,6 +9,7 @@ import { ErrorBoundary } from '@/app/ErrorBoundary';
 import { paths, type SettingsSection } from '@/app/paths';
 import { useIsDesktop } from '@/lib/hooks';
 import { cn, focusInDialog } from '@/lib/utils';
+import { PlanAccount } from '@/hosted/PlanAccount';
 import { AboutSection } from './about/AboutSection';
 import { AccountSection } from './account/AccountSection';
 import { AppearanceSection } from './appearance/AppearanceSection';
@@ -17,13 +18,14 @@ import { ResearchSection } from './research/ResearchSection';
 import { SettingsList, SettingsRail } from './SettingsNav';
 import { SECTIONS, findSection, type SectionMeta } from './sections';
 import { SectionLevel } from './ui';
+import { HOSTED } from '@/lib/hosted';
 
 // Charts (ECharts) and backup tools load only when their section is opened.
 const UsageSection = lazy(() => import('./usage/UsageSection').then((m) => ({ default: m.UsageSection })));
 const DataSettings = lazy(() => import('./data/DataSettings').then((m) => ({ default: m.DataSettings })));
 
 const BODIES: Record<SettingsSection, ComponentType> = {
-  account: AccountSection,
+  account: HOSTED ? PlanAccount : AccountSection,
   research: ResearchSection,
   appearance: AppearanceSection,
   usage: UsageSection,

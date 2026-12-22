@@ -2,6 +2,8 @@
  * Settings → Data: storage use and protection, backup and restore, imports and the danger zone.
  * Rendered by the settings page (E2) inside its Data section.
  */
+import { SyncCard } from '@/hosted/SyncCard';
+import { HOSTED } from '@/lib/hosted';
 import { BackupGroup } from './BackupGroup';
 import { EraseGroup } from './EraseGroup';
 import { ImportGroup } from './ImportGroup';
@@ -13,7 +15,7 @@ export { EraseGroup as DataDangerZone } from './EraseGroup';
 export function DataSection({ dangerZone = true }: { /** Render the "Erase everything" group (default true). */ dangerZone?: boolean } = {}) {
   return (
     <div className="flex flex-col gap-7">
-      <StorageCard />
+      {HOSTED ? <SyncCard /> : <StorageCard />}
       <BackupGroup />
       <ImportGroup />
       {dangerZone && <EraseGroup />}

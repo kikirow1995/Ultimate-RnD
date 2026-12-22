@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Badge } from '@/components/ui';
+import { HOSTED } from '@/lib/hosted';
 import { useModelChoices, type PickerModel } from '@/lib/modelsLive';
 import { cn, compactNumber } from '@/lib/utils';
 import { familyTint, formatPrice } from '../format';
@@ -10,10 +11,11 @@ import { SettingsGroup } from '../ui';
 const COLLAPSED_COUNT = 5;
 
 function capabilities(m: PickerModel): string[] {
+  if (HOSTED) return m.efforts.length ? ['Effort levels'] : [];
   const caps = [`${compactNumber(m.contextWindow)} context`, `${compactNumber(m.maxOutput)} output`];
   if (m.efforts.length) caps.push('Effort levels');
   if (m.adaptiveThinking) caps.push('Adaptive thinking');
-  if (m.serverFallback) caps.push('Safety fallback');
+  if (m.serverFallback && !HOSTED) caps.push('Safety fallback');
   return caps;
 }
 
@@ -44,12 +46,14 @@ function ModelRow({ model }: { model: PickerModel }) {
           {model.blurb}
           {model.note && <span className="mt-0.5 block text-[12.5px] text-fg-subtle">{model.note}</span>}
         </p>
-        <p className="mt-1.5 text-[12.5px] text-fg-subtle sm:hidden">
-          <span className="font-semibold text-fg">
-            {formatPrice(model.inputPrice)} / {formatPrice(model.outputPrice)}
-          </span>{' '}
-          per million tokens in / out
-        </p>
+        {!HOSTED && (
+          <p className="mt-1.5 text-[12.5px] text-fg-subtle sm:hidden">
+            <span className="font-semibold text-fg">
+              {formatPrice(model.inputPrice)} / {formatPrice(model.outputPrice)}
+            </span>{' '}
+            per million tokens in / out
+          </p>
+        )}
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Capabilities">
           {capabilities(model).map((c) => (
             <li key={c} className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[11.5px] font-medium text-fg-muted">
@@ -58,16 +62,18 @@ function ModelRow({ model }: { model: PickerModel }) {
           ))}
         </ul>
       </div>
-      <div className="hidden shrink-0 text-right sm:block">
-        <p className="text-[13px] font-semibold text-fg tabular">
-          {formatPrice(model.inputPrice)} <span className="font-normal text-fg-subtle">/</span> {formatPrice(model.outputPrice)}
-        </p>
-        <p className="mt-0.5 text-[11px] leading-tight text-fg-subtle">
-          in / out
-          <br />
-          per M tokens
-        </p>
-      </div>
+      {!HOSTED && (
+        <div className="hidden shrink-0 text-right sm:block">
+          <p className="text-[13px] font-semibold text-fg tabular">
+            {formatPrice(model.inputPrice)} <span className="font-normal text-fg-subtle">/</span> {formatPrice(model.outputPrice)}
+          </p>
+          <p className="mt-0.5 text-[11px] leading-tight text-fg-subtle">
+            in / out
+            <br />
+            per M tokens
+          </p>
+        </div>
+      )}
     </li>
   );
 }
@@ -86,7 +92,9 @@ export function ModelList({ connected }: { connected: boolean }) {
     <SettingsGroup
       title={checked ? `Models on your key (${availableCount})` : 'Models'}
       footer={
-        checked
+        HOSTED
+          ? 'If your plan doesn’t include the model you pick, Claude answers with the closest one it has, and the activity log says so.'
+          : checked
           ? 'Prices are Anthropic’s public list prices per million tokens. Web searches cost $10 per 1,000.'
           : connected
             ? 'Refresh your models to see exactly which ones your key can use.'

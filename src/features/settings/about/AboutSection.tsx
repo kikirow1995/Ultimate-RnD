@@ -9,8 +9,22 @@ import { applyUpdate, checkForUpdate, useUpdateState, type CheckResult, type Upd
 import { modKeyLabel } from '../format';
 import { SectionHeading, SettingsGroup, SettingsRow } from '../ui';
 import { APP_VERSION } from '../version';
+import { HOSTED } from '@/lib/hosted';
 
-const PRIVACY = [
+const PRIVACY = HOSTED
+  ? [
+      {
+        icon: HardDrive,
+        label: 'Private to your Claude account',
+        description: 'Your documents, folders, notes and settings are saved in your own private space in Claude, with a working copy on this device. Nobody you share this page with can see them.',
+      },
+      {
+        icon: Send,
+        label: 'Claude does the work',
+        description: 'Research, chat and other AI features go to Claude on your own plan. Web searches go to Claude’s search providers. Nothing is sent anywhere else.',
+      },
+    ]
+  : [
   {
     icon: HardDrive,
     label: 'Everything stays on this device',
@@ -136,7 +150,7 @@ export function AboutSection() {
         </div>
       </div>
 
-      <UpdatesGroup />
+      {!HOSTED && <UpdatesGroup />}
 
       <SettingsGroup title="Your data">
         {PRIVACY.map((p) => (
@@ -161,7 +175,7 @@ export function AboutSection() {
       ))}
 
       <SettingsGroup title="Welcome tour">
-        <SettingsRow icon={Sparkles} label="See the welcome tour again" description="A quick walk through connecting Claude, your research team and installing the app.">
+        <SettingsRow icon={Sparkles} label="See the welcome tour again" description={HOSTED ? 'A quick walk through what the app does and your research team.' : 'A quick walk through connecting Claude, your research team and installing the app.'}>
           <Button size="sm" variant="secondary" onClick={() => go(paths.welcome)}>
             Start tour
           </Button>

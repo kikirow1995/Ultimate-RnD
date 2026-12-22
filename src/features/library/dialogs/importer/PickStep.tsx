@@ -3,6 +3,8 @@ import { useRef } from 'react';
 import { CloudUpload, Plus } from 'lucide-react';
 import { Button, Field, Select, Switch } from '@/components/ui';
 import { IMPORT_ACCEPT } from '@/features/data/importFiles';
+import { CONNECT_COPY } from '@/stores/connection';
+import { HOSTED } from '@/lib/hosted';
 import { cn, formatUsd } from '@/lib/utils';
 import { ROOT_ID, type ID } from '@/types';
 import { useCanDrag } from '../../hooks/useDragDrop';
@@ -69,7 +71,7 @@ export function PickStep(p: PickStepProps) {
             <CloudUpload size={26} strokeWidth={1.9} aria-hidden />
           </div>
           <p className="mt-4 text-[16px] font-semibold text-fg">{p.dragging ? 'Drop to add them' : canDrag ? 'Drop files here' : 'Bring in your documents'}</p>
-          <p className="mt-1 max-w-[340px] text-[13px] leading-relaxed text-fg-subtle">Word, Excel, CSV, PDF, Markdown, text, web pages, app exports (.json) or a .zip of them.</p>
+          <p className="mt-1 max-w-[340px] text-[13px] leading-relaxed text-fg-subtle">Word, Excel, CSV, {HOSTED ? '' : 'PDF, '}Markdown, text, web pages, app exports (.json) or a .zip of them.</p>
           <Button variant="primary" icon={Plus} onClick={pick} className="mt-5" data-autofocus>
             Choose files
           </Button>
@@ -97,7 +99,7 @@ export function PickStep(p: PickStepProps) {
             )}
           >
             {p.files.map((f) => (
-              <FileRow key={fileId(f)} file={f} info={describeFile(f, { pdfWithClaude: p.options.pdfAI })} onRemove={() => p.onRemove(f)} />
+              <FileRow key={fileId(f)} file={f} info={describeFile(f, { pdfWithClaude: p.options.pdfAI && !HOSTED })} onRemove={() => p.onRemove(f)} />
             ))}
           </ul>
           {canDrag && <p className="mt-2 text-[12px] text-fg-faint">Tip: drop more files anywhere on this window.</p>}
@@ -116,25 +118,27 @@ export function PickStep(p: PickStepProps) {
       </Field>
 
       <section className="flex flex-col gap-4 rounded-[18px] border border-line bg-surface-2/30 p-4">
-        <Switch
-          checked={p.options.pdfAI && p.hasKey}
-          onChange={(v) => p.onOptions({ pdfAI: v })}
-          disabled={!p.hasKey}
-          label="Use Claude for PDFs"
-          description={
-            !p.hasKey
-              ? 'PDFs are read by Claude, so they need your Claude account.'
-              : p.pdfCount
-                ? `${p.pdfCount === 1 ? 'Your PDF' : `${p.pdfCount} PDFs`}: about ${p.pdfPages} ${p.pdfPages === 1 ? 'page' : 'pages'}, roughly ${formatUsd(p.pdfCost)}.`
-                : 'Claude turns PDFs into clean, editable documents. Costs a little per page.'
-          }
-        />
+        {!HOSTED && (
+          <Switch
+            checked={p.options.pdfAI && p.hasKey}
+            onChange={(v) => p.onOptions({ pdfAI: v })}
+            disabled={!p.hasKey}
+            label="Use Claude for PDFs"
+            description={
+              !p.hasKey
+                ? 'PDFs are read by Claude, so they need your Claude account.'
+                : p.pdfCount
+                  ? `${p.pdfCount === 1 ? 'Your PDF' : `${p.pdfCount} PDFs`}: about ${p.pdfPages} ${p.pdfPages === 1 ? 'page' : 'pages'}, roughly ${formatUsd(p.pdfCost)}.`
+                  : 'Claude turns PDFs into clean, editable documents. Costs a little per page.'
+            }
+          />
+        )}
         <Switch
           checked={p.options.enrich && p.hasKey}
           onChange={(v) => p.onOptions({ enrich: v })}
           disabled={!p.hasKey}
           label="Let Claude title, tag and summarise imports"
-          description="Easier to find and organise later. Uses a small amount of your Claude credit."
+          description={`Easier to find and organise later. Uses a little of your Claude ${HOSTED ? 'plan' : 'credit'}.`}
         />
         <Switch
           checked={p.options.organise && p.hasKey}
@@ -147,7 +151,7 @@ export function PickStep(p: PickStepProps) {
           <p className="text-[13px] text-fg-muted">
             These options need Claude.{' '}
             <button type="button" onClick={p.onConnect} className="font-medium text-accent-ink hover:underline">
-              Connect your account
+              {HOSTED ? CONNECT_COPY.action : 'Connect your account'}
             </button>
           </p>
         )}

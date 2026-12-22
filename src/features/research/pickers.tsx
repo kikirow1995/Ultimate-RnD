@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { Ban, Check, ChevronsUpDown } from 'lucide-react';
 import type { Effort } from '@/types';
 import { Sheet } from '@/components/ui';
+import { HOSTED } from '@/lib/hosted';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/lib/hooks';
 import { EFFORT_INFO, EFFORT_ORDER, effortFor, type ModelFamily } from '@/lib/models';
@@ -66,7 +67,7 @@ function ModelOption({ m, selected, onPick }: { m: PickerModel; selected: boolea
         <span className="mt-0.5 block text-[13px] leading-snug text-fg-muted">{m.blurb}</span>
         {m.note && <span className="mt-0.5 block text-[12.5px] leading-snug text-fg-subtle">{m.note}</span>}
         <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] text-fg-subtle tabular">
-          <span>{priceLabel(m)} per M tokens</span>
+          {!HOSTED && <span>{priceLabel(m)} per M tokens</span>}
           <span>{formatContext(m.contextWindow)} context</span>
           <span>{effortRangeLabel(m.efforts)}</span>
         </span>
@@ -204,7 +205,7 @@ export function ModelSelect({
             )}
           </span>
           <span className={cn('block truncate text-[12px] tabular', unavailable ? 'font-medium text-warning' : 'text-fg-subtle')}>
-            {unavailable ? 'Not available with your key' : `${priceLabel(current)} per M tokens · ${formatContext(current.contextWindow)} context`}
+            {unavailable ? 'Not available with your key' : HOSTED ? current.blurb : `${priceLabel(current)} per M tokens · ${formatContext(current.contextWindow)} context`}
           </span>
         </span>
         <ChevronsUpDown size={16} className="shrink-0 text-fg-subtle transition-colors group-hover:text-fg-muted" aria-hidden />
@@ -215,7 +216,7 @@ export function ModelSelect({
           <ModelList value={value} onPick={pick} label={listLabel} />
         </AnchoredPopover>
       ) : (
-        <Sheet open={open} onClose={close} title={label ?? 'Choose a model'} description="Prices are per million tokens, input / output." size="md" bodyClassName="px-3 pb-[max(16px,var(--safe-bottom))]">
+        <Sheet open={open} onClose={close} title={label ?? 'Choose a model'} description={HOSTED ? 'If your plan doesn’t include the one you pick, Claude uses the closest it has.' : 'Prices are per million tokens, input / output.'} size="md" bodyClassName="px-3 pb-[max(16px,var(--safe-bottom))]">
           {open && <ModelList value={value} onPick={pick} label={listLabel} />}
         </Sheet>
       )}

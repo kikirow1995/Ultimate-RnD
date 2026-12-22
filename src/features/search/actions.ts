@@ -29,6 +29,7 @@ import { toast } from '@/stores/ui';
 import { ROOT_ID } from '@/types';
 import { tokensOf, fold } from './core/terms';
 import type { TextRange } from './core/snippet';
+import { HOSTED } from '@/lib/hosted';
 
 export type ActionSection = 'create' | 'go' | 'app';
 
@@ -98,7 +99,7 @@ export function paletteActions({ theme, installed }: ActionContext): PaletteActi
     { id: 'go-favorites', label: 'Favourites', icon: Star, section: 'go', keywords: 'favorites starred stars', run: () => go(paths.favorites) },
     { id: 'go-trash', label: 'Bin', icon: Trash2, section: 'go', keywords: 'deleted trash restore recycle', run: () => go(paths.trash) },
     { id: 'go-settings', label: 'Settings', icon: Settings2, section: 'go', keywords: 'preferences options', run: () => go(paths.settings()) },
-    { id: 'go-account', label: 'Claude account and API key', icon: KeyRound, section: 'go', keywords: 'connect key login models', searchOnly: true, run: () => go(paths.settings('account')) },
+    { id: 'go-account', label: HOSTED ? 'Your Claude plan' : 'Claude account and API key', icon: KeyRound, section: 'go', keywords: HOSTED ? 'connect login models limits account' : 'connect key login models', searchOnly: true, run: () => go(paths.settings('account')) },
     { id: 'go-usage', label: 'Usage and costs', icon: WalletCards, section: 'go', keywords: 'spend money budget tokens billing', searchOnly: true, run: () => go(paths.settings('usage')) },
     { id: 'go-appearance', label: 'Appearance', icon: Palette, section: 'go', keywords: 'accent colour color font reading size', searchOnly: true, run: () => go(paths.settings('appearance')) },
     { id: 'go-data', label: 'Backup and restore', icon: DatabaseBackup, section: 'go', keywords: 'export data storage', searchOnly: true, run: () => go(paths.settings('data')) },
@@ -123,6 +124,7 @@ export function paletteActions({ theme, installed }: ActionContext): PaletteActi
           .catch((err: unknown) => fail('Couldn’t open the sample', err)),
     },
   ];
+  if (HOSTED) return actions.filter((a) => a.id !== 'go-usage');
   if (!installed)
     actions.push({
       id: 'install',

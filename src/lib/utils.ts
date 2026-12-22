@@ -188,7 +188,9 @@ export function throttle<A extends unknown[]>(fn: (...args: A) => void, ms: numb
 }
 
 /** Download a Blob as a file (falls back to opening it). */
-export function downloadBlob(blob: Blob, filename: string): void {
+/** Save a file to the device. Resolves with false when it wasn't saved (inside Claude the person is asked first). */
+export async function downloadBlob(blob: Blob, filename: string): Promise<boolean> {
+  if (import.meta.env.MODE === 'claude') return (await import('@/hosted/download')).saveFile(blob, filename);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -198,6 +200,7 @@ export function downloadBlob(blob: Blob, filename: string): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  return true;
 }
 
 /**

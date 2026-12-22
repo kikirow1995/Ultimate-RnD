@@ -1,10 +1,23 @@
 import Dexie, { type EntityTable, type Transaction } from 'dexie';
 import type { ChatThread, Doc, DocSummary, DocVersion, Folder, Job, JobSummary, OrganizeSnapshot, UsageRecord } from '@/types';
+import { HOSTED } from '@/lib/hosted';
 import { bookkeeping, docSummary, jobSummary } from './bookkeeping';
 
 export interface KV {
   key: string;
   value: unknown;
+}
+
+/** What this device knows about one record's copy in the person's Claude account (src/hosted/sync.ts). */
+export interface CloudRow {
+  /** "docs.abc" */
+  key: string;
+  /** The copy last fetched or saved: "" while there is none. */
+  rev: string;
+  /** What the record looked like here then, to notice later changes. Null: it's deleted. */
+  stamp: string | null;
+  /** How many pieces that copy is stored in. */
+  parts: number;
 }
 
 /**
@@ -28,6 +41,8 @@ export class UltimateDB extends Dexie {
   kv!: EntityTable<KV, 'key'>;
   docList!: EntityTable<DocSummary, 'id'>;
   jobList!: EntityTable<JobSummary, 'id'>;
+  /** Only in the version of the app that runs inside Claude. */
+  cloud!: EntityTable<CloudRow, 'key'>;
 
   constructor(name = 'ultimate-rnd') {
     super(name);
@@ -50,6 +65,7 @@ export class UltimateDB extends Dexie {
         await fillList(tx, 'docs', 'docList', docSummary);
         await fillList(tx, 'jobs', 'jobList', jobSummary);
       });
+    if (HOSTED) this.version(3).stores({ cloud: 'key' });
     this.use(bookkeeping);
   }
 }

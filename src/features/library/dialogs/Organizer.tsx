@@ -7,7 +7,7 @@ import { CheckCircle2, ChevronLeft, LibraryBig, Sparkles, Square } from 'lucide-
 import { go, paths } from '@/app/paths';
 import { Button, Sheet, Spinner } from '@/components/ui';
 import { applyOrganizePlan, normalizeOrganizePlan, previewOrganizePlan } from '@/db/organize';
-import { useApiKey } from '@/stores/apiKey';
+import { CONNECT_COPY, useConnected } from '@/stores/connection';
 import { toast } from '@/stores/ui';
 import { truncate } from '@/lib/utils';
 import { ROOT_ID, type FolderColor, type ID, type OrganizePlan } from '@/types';
@@ -38,6 +38,7 @@ import { Review, NothingToChange, describeMetadata, type ReviewView } from './or
 import { Setup, type ScopeKind, type ScopeOption } from './organizer/Setup';
 import { Working } from './organizer/Working';
 import { useSticky } from './useSticky';
+import { HOSTED } from '@/lib/hosted';
 
 const closeOrganizer = () => closeSheet('organizer');
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -54,7 +55,7 @@ export function Organizer() {
 
 function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }) {
   const data = useLibraryData();
-  const hasKey = !!useApiKey();
+  const hasKey = useConnected();
   const selDocIds = useMemo(() => req.docIds ?? [], [req.docIds]);
   const selFolderIds = useMemo(() => req.folderIds ?? [], [req.folderIds]);
   const hasSelection = selDocIds.length + selFolderIds.length > 0;
@@ -275,7 +276,7 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
           </Button>
         ) : (
           <Button variant="primary" onClick={connect} className="max-sm:flex-1">
-            Connect Claude
+            {HOSTED ? CONNECT_COPY.action : 'Connect Claude'}
           </Button>
         )}
       </>

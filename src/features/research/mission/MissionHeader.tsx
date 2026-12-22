@@ -4,6 +4,7 @@ import type { Job } from '@/types';
 import { Badge, IconButton, Menu, ProgressBar, type MenuItem } from '@/components/ui';
 import { DocCover } from '@/components/Brand';
 import { isUpdate } from '@/lib/updating';
+import { HOSTED } from '@/lib/hosted';
 import { cn, formatUsd, hashHue } from '@/lib/utils';
 import { useScrolled } from '../ui/hooks';
 import { FROSTED } from '../ui/surfaces';
@@ -107,9 +108,9 @@ export function MissionHero({
         </div>
       </div>
 
-      <dl className={cn('mt-5 grid gap-1.5 sm:grid-cols-4 sm:gap-2', live ? 'grid-cols-2 max-sm:gap-2' : 'grid-cols-4', finished && 'max-sm:hidden')}>
+      <dl className={cn('mt-5 grid gap-1.5 sm:gap-2', HOSTED ? 'grid-cols-3' : live ? 'grid-cols-2 max-sm:gap-2 sm:grid-cols-4' : 'grid-cols-4', finished && 'max-sm:hidden')}>
         <Stat small={!live} icon={Timer} label={live ? 'Elapsed' : finished ? 'Took' : 'Ran for'} value={live ? formatClock(timing.elapsed) : formatTook(timing.elapsed)} />
-        <Stat small={!live} icon={Coins} label={live ? 'Cost so far' : 'Cost'} value={formatUsd(job.usage.costUsd)} />
+        {!HOSTED && <Stat small={!live} icon={Coins} label={live ? 'Cost so far' : 'Cost'} value={formatUsd(job.usage.costUsd)} />}
         <Stat
           small={!live}
           icon={Users}

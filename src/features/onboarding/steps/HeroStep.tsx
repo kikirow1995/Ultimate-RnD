@@ -8,6 +8,7 @@ import { browserName, installStartsEmpty } from '@/pwa/platform';
 import { OrbitHero } from '../OrbitHero';
 import { StepLayout } from '../StepLayout';
 import { EASE_OUT, useCalmMotion } from '../motion';
+import { HOSTED } from '@/lib/hosted';
 
 const FEATURES: { icon: LucideIcon; title: string; body: string; tint: string }[] = [
   {
@@ -89,7 +90,7 @@ export function HeroStep({ onNext, onRestore }: { onNext: () => void; onRestore:
           Ask about anything. A team of Claude agents researches it and builds you an interactive document, filed neatly in your
           library.
         </motion.p>
-        {installStartsEmpty(install) && !install.installed && !install.inApp && <InstallFirst state={install} />}
+        {!HOSTED && installStartsEmpty(install) && !install.installed && !install.inApp && <InstallFirst state={install} />}
       </div>
 
       <ul className="mt-8 grid gap-3 sm:mt-11 sm:grid-cols-3">

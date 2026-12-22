@@ -5,6 +5,7 @@ import { AlertTriangle, History, KeyRound, Sparkles, Undo2 } from 'lucide-react'
 import { FolderGlyph } from '@/components/Brand';
 import { Button, Chip, Switch, Textarea } from '@/components/ui';
 import { useOrganizeSnapshots } from '@/db/organize';
+import { CONNECT_COPY } from '@/stores/connection';
 import { confirmDialog } from '@/stores/ui';
 import { radioGroupKeys, radioTabIndex } from '@/lib/radioKeys';
 import { cn, timeAgo } from '@/lib/utils';
@@ -12,6 +13,7 @@ import type { Folder, OrganizeSnapshot } from '@/types';
 import { ORGANISE_PRESETS, hasSentence, toggleSentence } from '../../logic/instructions';
 import { undoOrganisation } from '../../ops';
 import type { AiProblem } from '../aiProblem';
+import { HOSTED } from '@/lib/hosted';
 
 export type ScopeKind = 'selection' | 'folder' | 'library';
 
@@ -58,11 +60,11 @@ export function Setup(p: SetupProps) {
         <Callout
           tone="warning"
           icon={KeyRound}
-          title="Connect Claude to organise"
-          text="Add your Claude API key once. It stays on this device."
+          title={HOSTED ? CONNECT_COPY.title : 'Connect Claude to organise'}
+          text={HOSTED ? CONNECT_COPY.message : 'Add your Claude API key once. It stays on this device.'}
           action={
             <Button size="sm" variant="primary" onClick={p.onConnect}>
-              Connect
+              {HOSTED ? CONNECT_COPY.action : 'Connect'}
             </Button>
           }
         />

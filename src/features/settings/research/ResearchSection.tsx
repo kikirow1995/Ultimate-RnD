@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Segmented, Select, Stepper } from '@/components/ui';
 import { EffortPicker, ModelSelect } from '@/features/research/pickers';
+import { HOSTED } from '@/lib/hosted';
 import { ROLE_INFO } from '@/lib/models';
 import { TEMPLATES, getTemplate } from '@/lib/templates';
 import { DEPTH_PRESETS, useSettings } from '@/stores/settings';
@@ -100,7 +101,7 @@ export function ResearchSection() {
             options={DEPTHS.map((k) => ({ value: k, label: DEPTH_PRESETS[k].label }))}
           />
         </SettingsRow>
-        <SettingsRow label="Research agents" description="How many agents search the web in parallel. More agents cover more angles and cost more.">
+        <SettingsRow label="Research agents" description={HOSTED ? 'How many agents search the web, two at a time. More agents cover more angles and use more of your plan.' : 'How many agents search the web in parallel. More agents cover more angles and cost more.'}>
           <div className="flex items-center gap-3">
             <AgentDots count={d.agents} className="max-sm:hidden" />
             <Stepper label="Research agents" min={1} max={12} value={d.agents} onChange={(agents) => setDefaults({ agents })} />
@@ -117,19 +118,21 @@ export function ResearchSection() {
         />
         <SettingsRow
           label="Searches per agent"
-          description={d.webSearch ? 'The most searches each agent may run. Each search costs about a cent.' : 'Turn on web search to use this.'}
+          description={d.webSearch ? `The most searches each agent may run.${HOSTED ? '' : ' Each search costs about a cent.'}` : 'Turn on web search to use this.'}
         >
           <fieldset disabled={!d.webSearch} className="disabled:opacity-50">
             <Stepper label="Searches per agent" min={1} max={20} value={d.searchesPerAgent} onChange={(searchesPerAgent) => setDefaults({ searchesPerAgent })} />
           </fieldset>
         </SettingsRow>
-        <SwitchRow
-          label="Read full pages"
-          description={d.webSearch ? 'Agents can open and read whole pages, not just search results. Better evidence, more tokens.' : 'Needs web search.'}
-          checked={d.webFetch && d.webSearch}
-          disabled={!d.webSearch}
-          onChange={(webFetch) => setDefaults({ webFetch })}
-        />
+        {!HOSTED && (
+          <SwitchRow
+            label="Read full pages"
+            description={d.webSearch ? 'Agents can open and read whole pages, not just search results. Better evidence, more tokens.' : 'Needs web search.'}
+            checked={d.webFetch && d.webSearch}
+            disabled={!d.webSearch}
+            onChange={(webFetch) => setDefaults({ webFetch })}
+          />
+        )}
         <SwitchRow
           label="Fact-check"
           description="A reviewer checks the document’s claims against the findings before it’s saved. Takes a little longer."
@@ -156,41 +159,47 @@ export function ResearchSection() {
         />
       </SettingsGroup>
 
-      <SettingsGroup title="Performance">
-        <SettingsRow
-          label="Requests at once"
-          description="How many requests can run at the same time across all research. Lower it if you see rate-limit errors; raise it if your account allows more."
-        >
-          <Stepper label="Requests at once" min={1} max={12} value={maxParallel} onChange={(v) => set({ maxParallel: v })} />
-        </SettingsRow>
-        <SwitchRow
-          label="Safety fallbacks"
-          description="Fable, Opus 5 and later, and Sonnet 5.5 and later can decline a request that trips their safety checks, even a harmless one. With this on, Anthropic re-runs it on a fallback model in the same request, billed at that model’s price, so your research keeps going. With it off, that step stops."
-          checked={serverFallbacks}
-          onChange={(v) => set({ serverFallbacks: v })}
-        />
-      </SettingsGroup>
+      {!HOSTED && (
+        <SettingsGroup title="Performance">
+          <SettingsRow
+            label="Requests at once"
+            description="How many requests can run at the same time across all research. Lower it if you see rate-limit errors; raise it if your account allows more."
+          >
+            <Stepper label="Requests at once" min={1} max={12} value={maxParallel} onChange={(v) => set({ maxParallel: v })} />
+          </SettingsRow>
+          <SwitchRow
+            label="Safety fallbacks"
+            description="Fable, Opus 5 and later, and Sonnet 5.5 and later can decline a request that trips their safety checks, even a harmless one. With this on, Anthropic re-runs it on a fallback model in the same request, billed at that model’s price, so your research keeps going. With it off, that step stops."
+            checked={serverFallbacks}
+            onChange={(v) => set({ serverFallbacks: v })}
+          />
+        </SettingsGroup>
+      )}
 
       <SettingsGroup title="While research runs">
-        <SwitchRow
-          label="Show agents’ thinking"
-          description="See a live summary of each agent’s reasoning in mission control."
-          checked={showThinking}
-          onChange={(v) => set({ showThinking: v })}
-        />
+        {!HOSTED && (
+          <SwitchRow
+            label="Show agents’ thinking"
+            description="See a live summary of each agent’s reasoning in mission control."
+            checked={showThinking}
+            onChange={(v) => set({ showThinking: v })}
+          />
+        )}
         <SwitchRow
           label="Keep the screen awake"
           description="Stops your device going to sleep while research runs with the app open."
           checked={keepAwake}
           onChange={(v) => set({ keepAwake: v })}
         />
-        <SwitchRow
-          label="Resume interrupted research"
-          description="If the app closes mid-run, carry on automatically the next time you open it."
-          checked={autoResume}
-          onChange={(v) => set({ autoResume: v })}
-        />
-        <NotificationRows />
+        {!HOSTED && (
+          <SwitchRow
+            label="Resume interrupted research"
+            description="If the app closes mid-run, carry on automatically the next time you open it."
+            checked={autoResume}
+            onChange={(v) => set({ autoResume: v })}
+          />
+        )}
+        {!HOSTED && <NotificationRows />}
       </SettingsGroup>
     </div>
   );

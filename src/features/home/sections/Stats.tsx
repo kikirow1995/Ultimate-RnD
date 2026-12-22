@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
-import { BookMarked, FileText, Gauge, Telescope, type LucideIcon } from 'lucide-react';
+import { BookMarked, FileText, Folder, Gauge, Telescope, type LucideIcon } from 'lucide-react';
 import { paths } from '@/app/paths';
 import { cn, compactNumber } from '@/lib/utils';
 import { budgetLevel, type LibraryStats } from '../logic';
 import { Section } from '../ui';
+import { HOSTED } from '@/lib/hosted';
 
 interface StatsProps {
   stats: LibraryStats;
   runs: number | undefined;
   running: number;
+  folders: number;
   spend: number | undefined;
   budget: number;
   step: number;
@@ -17,7 +19,7 @@ interface StatsProps {
 }
 
 /** Four tiles: label, one number, one line of context. */
-export function Stats({ stats, runs, running, spend, budget, step, className }: StatsProps) {
+export function Stats({ stats, runs, running, folders, spend, budget, step, className }: StatsProps) {
   return (
     <Section title="At a glance" icon={Gauge} step={step} className={className}>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-2">
@@ -36,7 +38,7 @@ export function Stats({ stats, runs, running, spend, budget, step, className }: 
           href={paths.activity}
           note={running ? <span className="text-accent-ink">{running} running now</span> : runs ? 'None running' : 'None yet'}
         />
-        <SpendTile spend={spend} budget={budget} />
+        {HOSTED ? <Tile icon={Folder} label="Folders" value={compactNumber(folders)} note={folders ? 'In your library' : 'None yet'} /> : <SpendTile spend={spend} budget={budget} />}
       </div>
     </Section>
   );

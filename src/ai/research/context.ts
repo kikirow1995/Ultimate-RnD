@@ -8,6 +8,7 @@
  */
 import type { CallHandlers } from '@/ai/call';
 import { db } from '@/db/db';
+import { HOSTED } from '@/lib/hosted';
 import { addUsage, emptyUsage } from '@/lib/models';
 import { liveModelInfo } from '@/lib/modelsLive';
 import { runtime } from '@/stores/runtime';
@@ -107,8 +108,14 @@ export class JobContext {
         if (agentId) runtime().patchAgent(this.id, agentId, { activity: `${reason}. Trying again in ${secs}s` });
         else this.flashDetail(`${reason}. Trying again in ${secs}s`, waitMs);
       },
-      onFallback: (from, to) =>
-        this.log('warn', `${label}: ${modelName(from)} declined part of the request, so ${modelName(to)} took over.`, agentId),
+      onFallback: (from, to, why) =>
+        this.log(
+          'warn',
+          why === 'unavailable'
+            ? `${label}: ${modelName(from)} wasn’t available, so ${modelName(to)} answered instead.`
+            : `${label}: ${modelName(from)} declined part of the request, so ${modelName(to)} took over.`,
+          agentId,
+        ),
     };
   }
 
@@ -205,14 +212,17 @@ export class JobContext {
   }
 }
 
-/** Run `fn`; if it fails with a retryable error, say so in the log and try once more. */
+/**
+ * Run `fn`; if it fails with a retryable error, say so in the log and try once more. (Not on the
+ * viewer's own plan: a page there must not repeat a failed request by itself.)
+ */
 export async function attemptTwice<T>(ctx: JobContext, label: string, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
     if (isStop(err, ctx.signal)) throw err;
     const friendly = toFriendly(err);
-    if (!friendly.retryable) throw err;
+    if (!friendly.retryable || HOSTED) throw err;
     ctx.log('warn', `${label} hit a problem (${friendly.message}) and is trying again.`);
     ctx.checkpoint();
     return fn();

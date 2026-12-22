@@ -4,8 +4,9 @@ import { ArrowRight, BookOpen, ChevronRight, KeyRound, Telescope } from 'lucide-
 import { Badge, Button, Textarea } from '@/components/ui';
 import { getTemplate } from '@/lib/templates';
 import { useIsDesktop } from '@/lib/hooks';
+import { HOSTED } from '@/lib/hosted';
 import { cn } from '@/lib/utils';
-import { useApiKey } from '@/stores/apiKey';
+import { useConnected } from '@/stores/connection';
 import { Note } from '@/features/settings/ui';
 import { StepHeading, StepLayout } from '../StepLayout';
 
@@ -23,7 +24,7 @@ export function FirstResearchStep({
   onFinish: () => void;
   onAddKey: () => void;
 }) {
-  const hasKey = Boolean(useApiKey());
+  const hasKey = useConnected();
   const isDesktop = useIsDesktop();
   const [topic, setTopic] = useState('');
   const trimmed = topic.trim();
@@ -126,7 +127,7 @@ export function FirstResearchStep({
         <ChevronRight size={18} className="shrink-0 text-fg-subtle transition-transform group-hover:translate-x-0.5" aria-hidden />
       </button>
 
-      {!hasKey && (
+      {!hasKey && !HOSTED && (
         <Note icon={KeyRound} tone="neutral" className="mt-4">
           Research needs your Claude API key.{' '}
           <button type="button" onClick={onAddKey} className="font-semibold text-accent-ink underline-offset-2 hover:underline">

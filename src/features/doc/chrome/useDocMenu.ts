@@ -29,6 +29,7 @@ import type { Doc, ID } from '@/types';
 import { useDocUI } from '../DocUIContext';
 import { useUpdating } from '../hooks/useUpdating';
 import { copyAsMarkdown, downloadDoc, printDoc, shareDoc } from '../lib/exporting';
+import { HOSTED } from '@/lib/hosted';
 
 /** Library items this page replaces with its own (export formats, share, go deeper). */
 const REPLACED = /^(Export|Share|Go deeper)/;
@@ -89,7 +90,7 @@ export function useDocMenu(doc: Doc, mode: 'desktop' | 'phone'): MenuItem[] {
         },
       });
     items.push({ label: 'Versions', icon: History, hint: versions ? String(versions) : undefined, onSelect: () => ui.openSheet('versions') });
-    if (phone) items.push({ label: 'Export…', icon: Download, hint: 'PDF · MD · HTML', onSelect: () => ui.openSheet('export') });
+    if (phone) items.push({ label: 'Export…', icon: Download, hint: HOSTED ? 'MD · HTML' : 'PDF · MD · HTML', onSelect: () => ui.openSheet('export') });
     items.push({ label: 'Reading settings', icon: ALargeSmall, onSelect: () => ui.openSheet('reading') }, { type: 'separator' }, ...organise);
     if (!phone)
       items.push(
@@ -98,9 +99,9 @@ export function useDocMenu(doc: Doc, mode: 'desktop' | 'phone'): MenuItem[] {
         { label: 'Markdown', icon: FileText, hint: '.md', onSelect: () => void downloadDoc(doc, 'md') },
         { label: 'Web page', icon: FileCode2, hint: '.html', onSelect: () => void downloadDoc(doc, 'html') },
         { label: 'JSON', icon: Braces, hint: '.json', onSelect: () => void downloadDoc(doc, 'json') },
-        { label: 'Print or save as PDF', icon: Printer, onSelect: () => void printDoc() },
+        ...(HOSTED ? [] : [{ label: 'Print or save as PDF', icon: Printer, onSelect: () => void printDoc() }]),
         { label: 'Copy as Markdown', icon: ClipboardCopy, onSelect: () => void copyAsMarkdown(doc) },
-        { label: 'Share…', icon: Share, onSelect: () => void shareDoc(doc) },
+        ...(HOSTED ? [] : [{ label: 'Share…', icon: Share, onSelect: () => void shareDoc(doc) }]),
       );
     if (trash) items.push({ type: 'separator' }, trash);
     return items;

@@ -46,119 +46,162 @@ function contentSecurityPolicy(): Plugin {
 
 const inPackages = (...names: string[]) => new RegExp(`[\\\\/]node_modules[\\\\/](?:${names.join('|')})[\\\\/]`);
 
+/**
+ * The build that runs inside Claude (npm run build:claude): its own entry, a description for
+ * Claude's search, and none of what belongs to an installable website. Claude sets the
+ * security policy of the page itself.
+ */
+function insideClaude(): Plugin {
+  const stub = 'virtual:pwa-register';
+  return {
+    name: 'urnd-inside-claude',
+    enforce: 'pre',
+    resolveId: (id) => (id === stub ? `\0${stub}` : undefined),
+    load: (id) => (id === `\0${stub}` ? 'export const registerSW = () => async () => {};' : undefined),
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) =>
+        html
+          .replace(/[ \t]*<link rel="(?:icon|apple-touch-icon|apple-touch-startup-image)"[^>]*>\n/g, '')
+          .replace(/[ \t]*<!-- iOS launch screens[^\n]*\n/, '')
+          .replace(/[ \t]*<script id="boot-install">[\s\S]*?<\/script>\n/, '')
+          .replace(
+            '</title>',
+            '</title>\n    <meta name="claude:search" content="Ultimate R&amp;D is a personal research lab. Ask for research on any topic and a team of Claude agents searches the web, then writes an interactive document with charts, tables and sources. Documents are organised in folders within folders, and can be searched, edited, updated and discussed with Claude." />',
+          )
+          .replace('/src/main.tsx', '/src/hosted/main.ts'),
+    },
+    generateBundle(_, bundle) {
+      // Every browser that runs the app reads woff2, so KaTeX's older font formats stay out.
+      for (const [name, file] of Object.entries(bundle)) {
+        if (/\.(?:ttf|woff)$/.test(name)) delete bundle[name];
+        else if (file.type === 'asset' && name.endsWith('.css')) {
+          file.source = String(file.source).replace(/,\s*url\([^)]*\.(?:ttf|woff)\)\s*format\([^)]*\)/g, '');
+        }
+      }
+    },
+  };
+}
+
+/** The web app manifest and the service worker. */
+const pwa = () =>
+  VitePWA({
+    registerType: 'prompt',
+    injectRegister: false,
+    // public/ is copied into the build, so workbox.globPatterns already covers the icons
+    // (listing them again would precache each one twice).
+    includeAssets: [],
+    includeManifestIcons: false,
+    manifest: {
+      // Resolved against the origin: a stable identity even when hosted in a sub-folder
+      // (e.g. GitHub Pages), and distinct from other apps on the same origin.
+      id: 'ultimate-rnd',
+      name: 'Ultimate R&D',
+      short_name: 'Ultimate R&D',
+      description:
+        'Your AI research lab. Teams of Claude agents research any topic and build interactive documents, organised in folders.',
+      lang: 'en-GB',
+      dir: 'ltr',
+      start_url: './',
+      scope: './',
+      display: 'standalone',
+      orientation: 'any',
+      theme_color: '#0a0b0e',
+      background_color: '#0a0b0e',
+      categories: ['productivity', 'education', 'utilities'],
+      icons: [
+        { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+      shortcuts: [
+        {
+          name: 'New research',
+          short_name: 'Research',
+          description: 'Start a research run',
+          url: './#/new',
+          icons: [
+            { src: 'icons/shortcut-new-96.png', sizes: '96x96', type: 'image/png' },
+            { src: 'icons/shortcut-new-192.png', sizes: '192x192', type: 'image/png' },
+          ],
+        },
+        {
+          name: 'Library',
+          short_name: 'Library',
+          description: 'Your folders and documents',
+          url: './#/library',
+          icons: [
+            { src: 'icons/shortcut-library-96.png', sizes: '96x96', type: 'image/png' },
+            { src: 'icons/shortcut-library-192.png', sizes: '192x192', type: 'image/png' },
+          ],
+        },
+        {
+          name: 'Search',
+          short_name: 'Search',
+          description: 'Search everything you have researched',
+          url: './#/search',
+          icons: [
+            { src: 'icons/shortcut-search-96.png', sizes: '96x96', type: 'image/png' },
+            { src: 'icons/shortcut-search-192.png', sizes: '192x192', type: 'image/png' },
+          ],
+        },
+      ],
+      // Share a page or text to the installed app (Android, desktop Chrome/Edge) to research it.
+      // PwaHost reads ?title=&text=&url= on start-up and opens the composer.
+      share_target: {
+        action: './',
+        method: 'GET',
+        params: { title: 'title', text: 'text', url: 'url' },
+      },
+    },
+    workbox: {
+      // The web manifest is added by the plugin itself.
+      globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+      globIgnores: [
+        // Precache the Latin font subsets only; other scripts' subsets are cached the first time they're used.
+        '**/*-{cyrillic,greek,vietnamese}-*.woff2',
+        // iOS reads launch images when the app is added to the Home Screen, not from this cache.
+        'splash/**',
+        // Loaded by the service worker itself (importScripts below).
+        'sw-notifications.js',
+      ],
+      maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+      navigateFallback: 'index.html',
+      cleanupOutdatedCaches: true,
+      // Notification clicks focus the app and open the notification's page.
+      importScripts: ['sw-notifications.js'],
+      runtimeCaching: [
+        {
+          urlPattern: ({ request, sameOrigin }) => sameOrigin && request.destination === 'font',
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'urnd-fonts',
+            expiration: { maxEntries: 80, maxAgeSeconds: 365 * 24 * 60 * 60 },
+          },
+        },
+      ],
+    },
+    devOptions: { enabled: false },
+  });
+
 // Relative base so the build works from any static host or sub-path
 // (GitHub Pages, Netlify, Cloudflare Pages, a USB stick...). Routing is hash-based.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   // Separate dep-optimizer caches let several dev servers run side by side (VITE_CACHE_DIR=...).
   cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // Icons, launch screens and the notification worker mean nothing inside Claude.
+  ...(mode === 'claude' ? { publicDir: false as const } : {}),
   plugins: [
     react(),
     tailwindcss(),
-    contentSecurityPolicy(),
-    VitePWA({
-      registerType: 'prompt',
-      injectRegister: false,
-      // public/ is copied into the build, so workbox.globPatterns already covers the icons
-      // (listing them again would precache each one twice).
-      includeAssets: [],
-      includeManifestIcons: false,
-      manifest: {
-        // Resolved against the origin: a stable identity even when hosted in a sub-folder
-        // (e.g. GitHub Pages), and distinct from other apps on the same origin.
-        id: 'ultimate-rnd',
-        name: 'Ultimate R&D',
-        short_name: 'Ultimate R&D',
-        description:
-          'Your AI research lab. Teams of Claude agents research any topic and build interactive documents, organised in folders.',
-        lang: 'en-GB',
-        dir: 'ltr',
-        start_url: './',
-        scope: './',
-        display: 'standalone',
-        orientation: 'any',
-        theme_color: '#0a0b0e',
-        background_color: '#0a0b0e',
-        categories: ['productivity', 'education', 'utilities'],
-        icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-        ],
-        shortcuts: [
-          {
-            name: 'New research',
-            short_name: 'Research',
-            description: 'Start a research run',
-            url: './#/new',
-            icons: [
-              { src: 'icons/shortcut-new-96.png', sizes: '96x96', type: 'image/png' },
-              { src: 'icons/shortcut-new-192.png', sizes: '192x192', type: 'image/png' },
-            ],
-          },
-          {
-            name: 'Library',
-            short_name: 'Library',
-            description: 'Your folders and documents',
-            url: './#/library',
-            icons: [
-              { src: 'icons/shortcut-library-96.png', sizes: '96x96', type: 'image/png' },
-              { src: 'icons/shortcut-library-192.png', sizes: '192x192', type: 'image/png' },
-            ],
-          },
-          {
-            name: 'Search',
-            short_name: 'Search',
-            description: 'Search everything you have researched',
-            url: './#/search',
-            icons: [
-              { src: 'icons/shortcut-search-96.png', sizes: '96x96', type: 'image/png' },
-              { src: 'icons/shortcut-search-192.png', sizes: '192x192', type: 'image/png' },
-            ],
-          },
-        ],
-        // Share a page or text to the installed app (Android, desktop Chrome/Edge) to research it.
-        // PwaHost reads ?title=&text=&url= on start-up and opens the composer.
-        share_target: {
-          action: './',
-          method: 'GET',
-          params: { title: 'title', text: 'text', url: 'url' },
-        },
-      },
-      workbox: {
-        // The web manifest is added by the plugin itself.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        globIgnores: [
-          // Precache the Latin font subsets only; other scripts' subsets are cached the first time they're used.
-          '**/*-{cyrillic,greek,vietnamese}-*.woff2',
-          // iOS reads launch images when the app is added to the Home Screen, not from this cache.
-          'splash/**',
-          // Loaded by the service worker itself (importScripts below).
-          'sw-notifications.js',
-        ],
-        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-        navigateFallback: 'index.html',
-        cleanupOutdatedCaches: true,
-        // Notification clicks focus the app and open the notification's page.
-        importScripts: ['sw-notifications.js'],
-        runtimeCaching: [
-          {
-            urlPattern: ({ request, sameOrigin }) => sameOrigin && request.destination === 'font',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'urnd-fonts',
-              expiration: { maxEntries: 80, maxAgeSeconds: 365 * 24 * 60 * 60 },
-            },
-          },
-        ],
-      },
-      devOptions: { enabled: false },
-    }),
+    ...(mode === 'claude' ? [insideClaude()] : [contentSecurityPolicy(), pwa()]),
   ],
   build: {
+    outDir: mode === 'claude' ? 'dist-claude' : 'dist',
     target: 'es2022',
     chunkSizeWarningLimit: 2500,
     sourcemap: false,
@@ -183,4 +226,4 @@ export default defineConfig({
   // This computer only. To try the app on a phone in the same (trusted) network: npm run dev -- --host
   server: { host: 'localhost', port: 5173 },
   preview: { host: 'localhost', port: 4173 },
-});
+}));

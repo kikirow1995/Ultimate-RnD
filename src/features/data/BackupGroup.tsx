@@ -10,6 +10,7 @@ import { RestoreSheet } from './RestoreSheet';
 import { backupDue, useLastBackup, usePersisted } from './safety';
 import { useLibraryCounts } from './StorageCard';
 import { Group, Row } from './ui';
+import { HOSTED } from '@/lib/hosted';
 
 const RESTORE_ACCEPT = '.zip,.json,application/zip,application/x-zip-compressed,application/json';
 
@@ -30,7 +31,7 @@ function BackupReadySheet({ file, onClose }: { file: File | null; onClose: () =>
       onClose();
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') return;
-      downloadBlob(file, file.name);
+      void downloadBlob(file, file.name);
       onClose();
     }
   };
@@ -43,7 +44,7 @@ function BackupReadySheet({ file, onClose }: { file: File | null; onClose: () =>
       description={file ? `${file.name} · ${formatBytes(file.size)}` : undefined}
       footer={
         <>
-          <Button variant="ghost" icon={Download} onClick={() => file && (downloadBlob(file, file.name), onClose())}>
+          <Button variant="ghost" icon={Download} onClick={() => file && (void downloadBlob(file, file.name), onClose())}>
             Download
           </Button>
           <Button variant="primary" icon={Share} onClick={() => void share()} data-autofocus>
@@ -76,11 +77,10 @@ export function BackupGroup() {
       const blob = await exportBackup();
       const name = backupFileName();
       const file = new File([blob], name, { type: 'application/zip' });
-      if (isIOS() && canShareFile(file)) {
+      if (!HOSTED && isIOS() && canShareFile(file)) {
         setReady(file);
       } else {
-        downloadBlob(blob, name);
-        toast({ tone: 'success', title: 'Backup saved', description: `${name} · ${formatBytes(blob.size)}. Keep it somewhere safe, like cloud storage.` });
+        if (await downloadBlob(blob, name)) toast({ tone: 'success', title: 'Backup saved', description: `${name} · ${formatBytes(blob.size)}. Keep it somewhere safe, like cloud storage.` });
       }
     } catch (err) {
       console.error('[data] backup failed', err);
@@ -115,7 +115,7 @@ export function BackupGroup() {
   return (
     <Group
       title="Backup"
-      footer="Backups hold your documents (also as Markdown files you can open anywhere), folders, versions, chats, research history and settings. Your API key is never included."
+      footer={`Backups hold your documents (also as Markdown files you can open anywhere), folders, versions, chats, research history and settings.${HOSTED ? '' : ' Your API key is never included.'}`}
     >
       <Row
         icon={FolderDown}

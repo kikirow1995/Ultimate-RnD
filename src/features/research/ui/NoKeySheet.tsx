@@ -2,6 +2,9 @@ import type { ReactNode } from 'react';
 import { ArrowUpRight, KeyRound, ShieldCheck } from 'lucide-react';
 import { Button, Sheet } from '@/components/ui';
 import { Logo } from '@/components/Brand';
+import { PLAN_COPY } from '@/hosted/PlanCard';
+import { usePlan } from '@/hosted/plan';
+import { HOSTED } from '@/lib/hosted';
 
 const CONSOLE_KEYS_URL = 'https://platform.claude.com/keys/api-keys';
 
@@ -9,7 +12,31 @@ const CONSOLE_KEYS_URL = 'https://platform.claude.com/keys/api-keys';
  * Shown when someone tries to start research before connecting Claude. Explains the
  * API key in plain words and sends them to Settings → Claude account.
  */
-export function NoKeySheet({ open, onClose, onConnect }: { open: boolean; onClose: () => void; onConnect: () => void }) {
+export function NoKeySheet(props: { open: boolean; onClose: () => void; onConnect: () => void }) {
+  return HOSTED ? <NoPlanSheet {...props} /> : <KeySheet {...props} />;
+}
+
+/** Inside Claude: why it can't be asked. */
+function NoPlanSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const copy = PLAN_COPY[usePlan((s) => s.status)];
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      size="sm"
+      title={copy.title}
+      footer={
+        <Button variant="primary" onClick={onClose} data-autofocus>
+          OK
+        </Button>
+      }
+    >
+      <p className="text-[14.5px] leading-relaxed text-fg-muted">{copy.text}</p>
+    </Sheet>
+  );
+}
+
+function KeySheet({ open, onClose, onConnect }: { open: boolean; onClose: () => void; onConnect: () => void }) {
   return (
     <Sheet
       open={open}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, FlaskConical, FolderPlus, FolderTree, NotebookPen, Sparkles, Upload, WifiOff, type LucideIcon } from 'lucide-react';
+import { BookOpen, FlaskConical, FolderPlus, FolderTree, NotebookPen, Sparkles, Upload, Lock, WifiOff, type LucideIcon } from 'lucide-react';
 import { go, paths } from '@/app/paths';
 import { FolderGlyph, folderColorVar } from '@/components/Brand';
 import { Button } from '@/components/ui';
@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import type { Folder, ID } from '@/types';
 import { addSample, newResearchIn } from '../ops';
 import { createNote, openFolderEditor, openImporter } from '../sheets';
+import { HOSTED } from '@/lib/hosted';
 
 function Feature({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
   return (
@@ -71,7 +72,11 @@ export function EmptyLibrary() {
       <div className="mt-12 grid w-full gap-5 border-t border-line pt-8 sm:grid-cols-3 sm:gap-6">
         <Feature icon={FolderTree} title="Folders in folders" text="Nest without limits. Drag things where they belong." />
         <Feature icon={Sparkles} title="Tidy with AI" text="Claude can sort a messy pile into neat folders." />
-        <Feature icon={WifiOff} title="Yours, offline" text="Everything stays on this device and opens offline." />
+        {HOSTED ? (
+          <Feature icon={Lock} title="Yours alone" text="Kept privately in your Claude account, on all your devices." />
+        ) : (
+          <Feature icon={WifiOff} title="Yours, offline" text="Everything stays on this device and opens offline." />
+        )}
       </div>
     </div>
   );

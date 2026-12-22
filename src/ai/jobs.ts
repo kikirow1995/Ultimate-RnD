@@ -11,11 +11,12 @@
 import { NoApiKeyError } from '@/ai/client';
 import { db } from '@/db/db';
 import { ACTIVE_JOB_STATUSES } from '@/db/hooks';
+import { HOSTED } from '@/lib/hosted';
 import { emptyUsage } from '@/lib/models';
 import { researchedAt } from '@/lib/updating';
 import { uid } from '@/lib/utils';
 import { acquireWakeLock } from '@/pwa/system';
-import { getApiKey } from '@/stores/apiKey';
+import { isConnected } from '@/stores/connection';
 import { runtime } from '@/stores/runtime';
 import { DEPTH_PRESETS, getSettings, useSettings } from '@/stores/settings';
 import type { ID, Job, JobStatus, ResearchRequest, RoleModels } from '@/types';
@@ -91,7 +92,7 @@ function newJob(kind: Job['kind'], request: ResearchRequest, message: string): J
 /** Create a job and start it. Resolves with the job id as soon as it is saved. */
 export async function startResearch(req: ResearchRequest): Promise<ID> {
   if (req.append) return startDeepen(req.append.docId, req);
-  if (!getApiKey()) throw new NoApiKeyError();
+  if (!isConnected()) throw new NoApiKeyError();
   return begin(newJob('research', normalizeRequest(req), 'Research queued'));
 }
 
@@ -101,7 +102,7 @@ export async function startResearch(req: ResearchRequest): Promise<ID> {
  * changed since it was last researched. A version snapshot is saved first.
  */
 export async function startDeepen(docId: ID, req: ResearchRequest): Promise<ID> {
-  if (!getApiKey()) throw new NoApiKeyError();
+  if (!isConnected()) throw new NoApiKeyError();
   const doc = await requireAppendTarget(docId);
   const update = req.append?.mode === 'update';
   const request = normalizeRequest({
@@ -245,7 +246,7 @@ export async function resumeJob(id: ID, models?: RoleModels): Promise<void> {
   if (runs.has(id)) return;
   const job = await db.jobs.get(id);
   if (!job || !RESUMABLE.has(job.status) || runs.has(id)) return;
-  if (!getApiKey()) throw new NoApiKeyError();
+  if (!isConnected()) throw new NoApiKeyError();
   launch(id, 'resume', models && (() => changeModels(id, models)));
 }
 
@@ -330,7 +331,8 @@ async function markInterrupted(id: ID, reason: string): Promise<Job | undefined>
 }
 
 async function maybeAutoResume(job: Job): Promise<void> {
-  if (!getSettings().autoResume || (job.resumeCount ?? 0) >= MAX_AUTO_RESUMES || !getApiKey()) return;
+  // Inside Claude only a tap may start requests: the person is asked for their permission first.
+  if (HOSTED || !getSettings().autoResume || (job.resumeCount ?? 0) >= MAX_AUTO_RESUMES || !isConnected()) return;
   await resumeJob(job.id);
   if (runs.has(job.id)) announceResume(job, () => void cancelJob(job.id));
 }

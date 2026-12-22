@@ -16,12 +16,23 @@ import { openOrAddSample } from '@/features/settings/sample';
 import { EASE_OUT, useCalmMotion } from './motion';
 import { HeroStep } from './steps/HeroStep';
 import { ConnectStep } from './steps/ConnectStep';
+import { PlanStep } from './steps/PlanStep';
 import { TeamStep } from './steps/TeamStep';
 import { HomeScreenStep } from './steps/HomeScreenStep';
 import { FirstResearchStep } from './steps/FirstResearchStep';
+import { HOSTED } from '@/lib/hosted';
 
-const STEP_LABELS = ['Welcome', 'Connect Claude', 'Your research team', 'Home Screen', 'First research'] as const;
-const LAST = STEP_LABELS.length - 1;
+/** Inside Claude there is no app to install. */
+const STEPS = HOSTED ? (['hero', 'connect', 'team', 'first'] as const) : (['hero', 'connect', 'team', 'install', 'first'] as const);
+const LABELS: Record<(typeof STEPS)[number], string> = {
+  hero: 'Welcome',
+  connect: HOSTED ? 'Your Claude plan' : 'Connect Claude',
+  team: 'Your research team',
+  install: 'Home Screen',
+  first: 'First research',
+};
+const STEP_LABELS = STEPS.map((s) => LABELS[s]);
+const LAST = STEPS.length - 1;
 const CONNECT_STEP = 1;
 
 /** Mark onboarding done, then leave /welcome without leaving it in history. */
@@ -122,14 +133,14 @@ export function WelcomePage() {
   };
 
   const body = (() => {
-    switch (step) {
-      case 0:
+    switch (STEPS[step]) {
+      case 'hero':
         return <HeroStep onNext={next} onRestore={() => complete(paths.settings('data'))} />;
-      case 1:
-        return <ConnectStep onNext={next} onExploreSample={() => void exploreSample()} />;
-      case 2:
+      case 'connect':
+        return HOSTED ? <PlanStep onNext={next} onExploreSample={() => void exploreSample()} /> : <ConnectStep onNext={next} onExploreSample={() => void exploreSample()} />;
+      case 'team':
         return <TeamStep onNext={next} />;
-      case 3:
+      case 'install':
         return <HomeScreenStep onNext={next} />;
       default:
         return (

@@ -5,10 +5,12 @@
  * setting changes, so raising it starts queued requests straight away.
  */
 import { useSyncExternalStore } from 'react';
+import { HOSTED } from '@/lib/hosted';
 import { getSettings, useSettings } from '@/stores/settings';
 
 export const MIN_PARALLEL = 1;
-export const MAX_PARALLEL = 12;
+/** Inside Claude about two requests run at once, however many are sent. */
+export const MAX_PARALLEL = HOSTED ? 2 : 12;
 
 export interface LimiterSnapshot {
   /** Requests holding a slot right now. */
@@ -31,7 +33,7 @@ const queue: Waiter[] = [];
 const listeners = new Set<() => void>();
 let snapshot: LimiterSnapshot = { active: 0, queued: 0, limit: currentLimit() };
 
-/** settings.maxParallel as a whole number from 1 to 12. */
+/** settings.maxParallel as a whole number from 1 to MAX_PARALLEL. */
 export function currentLimit(): number {
   const raw = Math.floor(Number(getSettings().maxParallel));
   if (!Number.isFinite(raw)) return MIN_PARALLEL;

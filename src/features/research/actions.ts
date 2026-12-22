@@ -8,9 +8,10 @@
 import type { ID, Job, ResearchRequest } from '@/types';
 import { db } from '@/db/db';
 import { go, paths } from '@/app/paths';
-import { getApiKey } from '@/stores/apiKey';
+import { CONNECT_COPY, isConnected } from '@/stores/connection';
 import { getSettings } from '@/stores/settings';
 import { toast } from '@/stores/ui';
+import { HOSTED } from '@/lib/hosted';
 import { liveModelInfo } from '@/lib/modelsLive';
 import { haptic, requestNotificationPermission } from '@/pwa/system';
 import { swapModel } from './lib/request';
@@ -29,7 +30,7 @@ interface Friendly {
 async function friendlyError(err: unknown): Promise<Friendly> {
   try {
     const { describeError, NoApiKeyError } = await loadClient();
-    if (err instanceof NoApiKeyError) return { kind: 'no_key', title: 'Connect Claude first', message: err.message };
+    if (err instanceof NoApiKeyError) return { kind: 'no_key', title: CONNECT_COPY.title, message: CONNECT_COPY.message };
     return describeError(err);
   } catch {
     return { kind: 'unknown', title: 'Something went wrong', message: err instanceof Error ? err.message : String(err) };
@@ -51,10 +52,10 @@ async function reportError(err: unknown, fallbackTitle: string): Promise<Friendl
 
 function needKeyToast(what: string) {
   toast({
-    title: `Connect Claude to ${what}`,
-    description: 'Research runs on your own Claude API key.',
+    title: HOSTED ? CONNECT_COPY.title : `Connect Claude to ${what}`,
+    description: HOSTED ? CONNECT_COPY.to(what) : 'Research runs on your own Claude API key.',
     tone: 'warning',
-    action: { label: 'Connect', onClick: openAccount },
+    action: { label: HOSTED ? CONNECT_COPY.action : 'Connect', onClick: openAccount },
   });
 }
 
@@ -66,7 +67,7 @@ export type LaunchResult = { ok: true; jobId: ID } | { ok: false; reason: 'no-ke
  * needs the user's gesture) before doing anything asynchronous.
  */
 export function launchResearch(request: ResearchRequest): Promise<LaunchResult> {
-  if (!getApiKey()) return Promise.resolve({ ok: false, reason: 'no-key' });
+  if (!isConnected()) return Promise.resolve({ ok: false, reason: 'no-key' });
   if (getSettings().notifyOnComplete) void requestNotificationPermission();
   haptic(10);
   return (async (): Promise<LaunchResult> => {
@@ -85,7 +86,7 @@ export function launchResearch(request: ResearchRequest): Promise<LaunchResult> 
 
 /** Carry on with a failed run on another model, keeping finished agents' work. */
 export async function resumeWithModel(job: Job, modelId: string): Promise<boolean> {
-  if (!getApiKey()) {
+  if (!isConnected()) {
     needKeyToast('carry on');
     return false;
   }
@@ -103,7 +104,7 @@ export async function resumeWithModel(job: Job, modelId: string): Promise<boolea
 /** Continue paused or failed runs, keeping finished agents' work. */
 export async function resumeJobs(ids: ID[]): Promise<boolean> {
   if (!ids.length) return false;
-  if (!getApiKey()) {
+  if (!isConnected()) {
     needKeyToast('resume research');
     return false;
   }
@@ -120,7 +121,7 @@ export async function resumeJobs(ids: ID[]): Promise<boolean> {
 
 /** Start a fresh run with the same request. Resolves with the new job id. */
 export async function retryJob(id: ID): Promise<ID | null> {
-  if (!getApiKey()) {
+  if (!isConnected()) {
     needKeyToast('run it again');
     return null;
   }

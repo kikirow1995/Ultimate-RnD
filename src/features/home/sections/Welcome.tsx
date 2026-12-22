@@ -9,6 +9,7 @@ import { openInstallSheet, useInstallState } from '@/pwa/install';
 import { useUI } from '@/stores/ui';
 import { stagger, Section } from '../ui';
 import { openSampleDocument } from './Callouts';
+import { HOSTED } from '@/lib/hosted';
 
 const EXAMPLES = [
   { templateId: 'explainer', topic: 'How do large language models actually work?', blurb: 'A clear explainer with diagrams, analogies and a glossary.' },
@@ -73,7 +74,7 @@ export function WelcomeMain({ step }: { step: number }) {
           <span className="min-w-0">
             <span className="block text-[15.5px] font-semibold text-fg">Import files</span>
             <span className="mt-1 block text-[13px] leading-relaxed text-fg-muted">
-              Bring in PDFs, Word, Markdown, text or web pages. Claude can sort them into folders later.
+              Bring in {HOSTED ? '' : 'PDFs, '}Word, Markdown, text or web pages. Claude can sort them into folders later.
             </span>
           </span>
         </button>
@@ -106,7 +107,7 @@ export function WelcomeSide({ step }: { step: number }) {
           ))}
         </ol>
       </Section>
-      {!installed && (
+      {!installed && !HOSTED && (
         <section aria-label="Install the app" className="card animate-fade-up p-4" style={stagger(step + 1)}>
           <div className="flex items-start gap-3.5">
             <span className="grid size-10 shrink-0 place-items-center rounded-[13px] bg-surface-2 text-fg-muted">
