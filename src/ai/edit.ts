@@ -2,6 +2,7 @@
 import { callClaude } from '@/ai/call';
 import { RefusalError } from '@/ai/client';
 import { stripUnknownCitations } from '@/ai/research/citations';
+import { isCutOff } from '@/ai/transport/blocks';
 import { citedNumbers } from '@/doc/spec';
 import { truncate } from '@/lib/utils';
 import type { Doc } from '@/types';
@@ -104,7 +105,7 @@ export async function editDocument(opts: {
   const instruction = opts.instruction.trim();
   if (!instruction) throw new Error('Describe the change you want first.');
   const section = opts.sectionId ? findSection(doc.content, opts.sectionId) : undefined;
-  if (opts.sectionId && !section) throw new Error("That section isn't in the document any more. Pick another section, or edit the whole document.");
+  if (opts.sectionId && !section) throw new Error("That section isn’t in the document any more. Pick another section, or edit the whole document.");
   const original = section ? sectionText(doc.content, section) : doc.content;
 
   const stream = bodyStream((delta) => opts.onText?.(delta));
@@ -118,6 +119,7 @@ export async function editDocument(opts: {
     ],
     maxTokens: MAX_TOKENS,
     effort: cappedEffort('high'),
+    cache: false,
     signal,
     onText: stream.push,
     onThinking: opts.onThinking,
@@ -127,7 +129,7 @@ export async function editDocument(opts: {
     },
   });
   if (result.refused) throw new RefusalError(result.refusalCategory, result.model);
-  if (result.stopReason === 'max_tokens')
+  if (isCutOff(result.stopReason))
     throw new Error('The edit was too long to finish in one go, so nothing was changed. Try editing one section at a time, or ask for a smaller change.');
 
   const reply = splitReply(result.text);
@@ -138,7 +140,7 @@ export async function editDocument(opts: {
   body = stripUnknownCitations(body, new Set([...doc.sources.map((s) => s.n), ...citedNumbers(original)]));
   body = (await repairInvalidBlocks(body, { kind: 'edit', docId: doc.id, signal })).markdown;
   if (!body.trim() || (section && body.trim() === section.headingLine))
-    throw new Error("Claude didn't send back any text, so nothing was changed. Try again, or rephrase the request.");
+    throw new Error('Claude didn’t send back any text, so nothing was changed. Try again, or rephrase the request.');
 
   return {
     content: section ? spliceSection(doc.content, section, body) : tidyMarkdown(body),

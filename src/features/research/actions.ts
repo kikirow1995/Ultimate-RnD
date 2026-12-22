@@ -75,7 +75,7 @@ export function launchResearch(request: ResearchRequest): Promise<LaunchResult> 
     } catch (err) {
       const fe = await friendlyError(err);
       if (fe.kind === 'no_key') return { ok: false, reason: 'no-key' };
-      await reportError(err, "Couldn't start the research");
+      await reportError(err, 'Couldn’t start the research');
       return { ok: false, reason: 'error' };
     }
   })();
@@ -94,7 +94,7 @@ export async function resumeJobs(ids: ID[]): Promise<boolean> {
     toast({ title: ids.length === 1 ? 'Resuming the research' : `Resuming ${ids.length} research runs`, tone: 'accent' });
     return true;
   } catch (err) {
-    await reportError(err, "Couldn't resume the research");
+    await reportError(err, 'Couldn’t resume the research');
     return false;
   }
 }
@@ -109,7 +109,7 @@ export async function retryJob(id: ID): Promise<ID | null> {
     const jobs = await loadJobs();
     return await jobs.retryJob(id);
   } catch (err) {
-    await reportError(err, "Couldn't start it again");
+    await reportError(err, 'Couldn’t start it again');
     return null;
   }
 }
@@ -120,7 +120,7 @@ export async function cancelJob(id: ID): Promise<void> {
     await jobs.cancelJob(id);
     toast({ title: 'Research stopped' });
   } catch (err) {
-    await reportError(err, "Couldn't stop the research");
+    await reportError(err, 'Couldn’t stop the research');
   }
 }
 
@@ -131,7 +131,7 @@ export async function deleteJobs(ids: ID[]): Promise<boolean> {
     for (const id of ids) await jobs.deleteJob(id);
     return true;
   } catch (err) {
-    await reportError(err, "Couldn't remove the record");
+    await reportError(err, 'Couldn’t remove the record');
     return false;
   }
 }

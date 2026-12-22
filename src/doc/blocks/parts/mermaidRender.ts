@@ -132,7 +132,7 @@ export function describeDiagramError(e: unknown): DiagramError {
     const detail = typeof err.message === 'string' ? err.message : String(e);
     const line = typeof err.line === 'number' && err.line > 0 ? err.line : undefined;
     let message = typeof err.shortMessage === 'string' && err.shortMessage ? err.shortMessage : (detail.split('\n')[0] ?? detail);
-    if (err.code === 'UNSUPPORTED_DIAGRAM') message = 'Mermaid does not recognise this kind of diagram. Check the first line (for example "flowchart LR").';
+    if (err.code === 'UNSUPPORTED_DIAGRAM') message = 'Mermaid does not recognise this kind of diagram. Check the first line (for example “flowchart LR”).';
     return { message, line: err.code === 'UNSUPPORTED_DIAGRAM' ? undefined : line, detail };
   }
   return { message: String(e), detail: String(e) };

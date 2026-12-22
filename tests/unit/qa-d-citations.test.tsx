@@ -144,6 +144,6 @@ describe('the phone citation sheet', () => {
 
   it('says so when a citation has no saved source', async () => {
     const dialog = await open(9);
-    expect(dialog.textContent).toContain("This citation doesn't match a saved source.");
+    expect(dialog.textContent).toContain("This citation doesn’t match a saved source.");
   });
 });

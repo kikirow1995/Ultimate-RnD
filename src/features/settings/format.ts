@@ -13,7 +13,7 @@ export function formatCostRange(range: { low: number; high: number }): string {
   return `${formatMoney(range.low)}–${formatMoney(range.high)}`;
 }
 
-/** "Claude Opus 5.5" → "Opus 5.5". */
+/** "Claude Opus 5.6" → "Opus 5.6". */
 export function shortModelName(name: string): string {
   return name.replace(/^Claude\s+/i, '');
 }

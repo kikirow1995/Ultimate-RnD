@@ -65,12 +65,12 @@ describe('monthly budget alert', () => {
     await recordUsage(rec(5));
     expect(titles()).toEqual([]);
     await recordUsage(rec(3.5));
-    expect(titles()).toEqual(["You've used 80% of your monthly budget"]);
+    expect(titles()).toEqual(["You’ve used 80% of your monthly budget"]);
     expect(useUI.getState().toasts[0]).toMatchObject({ tone: 'warning', description: `${formatUsd(8.5)} of ${formatUsd(10)} spent this month.` });
     await recordUsage(rec(0.5));
     expect(titles()).toHaveLength(1);
     await recordUsage(rec(1.5));
-    expect(titles()).toEqual(["You've used 80% of your monthly budget", 'Monthly budget reached']);
+    expect(titles()).toEqual(["You’ve used 80% of your monthly budget", 'Monthly budget reached']);
     const reached = useUI.getState().toasts[1];
     expect(reached.duration).toBe(0);
     expect(reached.description).toContain('nothing is blocked');
@@ -93,7 +93,7 @@ describe('monthly budget alert', () => {
     expect(titles()).toHaveLength(1);
     // Last month's spend doesn't count, and last month's alert doesn't silence this one.
     await recordUsage(rec(8.5, { at: nextMonth }));
-    expect(titles()).toEqual(["You've used 80% of your monthly budget", "You've used 80% of your monthly budget"]);
+    expect(titles()).toEqual(["You’ve used 80% of your monthly budget", "You’ve used 80% of your monthly budget"]);
   });
 
   it('remembers alerts already shown this month (across reloads)', async () => {
@@ -162,6 +162,39 @@ describe('meterMessage', () => {
     expect(parts[0].usage).toMatchObject({ inputTokens: MTOK, outputTokens: MTOK, cacheReadTokens: MTOK, cacheWriteTokens: MTOK, webSearches: 3, webFetches: 2, requests: 1 });
     // $4 in + $20 out + $0.20 cache read + $5 cache write + 3 searches at $0.01.
     expect(parts[0].usage.costUsd).toBeCloseTo(29.23, 9);
+  });
+
+  it('uses the higher price tier of a long prompt, counting everything that was read', () => {
+    const [part] = meterMessage(
+      msg({
+        model: 'claude-haiku-5-5',
+        usage: { input_tokens: 10_000, output_tokens: 0, cache_read_input_tokens: 200_000, cache_creation_input_tokens: 100_000 },
+      }),
+    );
+    expect(part.usage.costUsd).toBeCloseTo(0.0775, 9);
+    const [short] = meterMessage(msg({ model: 'claude-haiku-5-5', usage: { input_tokens: 90_000, output_tokens: 1000 } }));
+    expect(short.usage.costUsd).toBeCloseTo(0.0095, 9);
+  });
+
+  it('bills every attempt of a tool loop, and judges only the one that was declined by its category', () => {
+    const run = (category: string) => meterMessage(
+      msg({
+        model: 'claude-opus-4-8',
+        content: [{ type: 'fallback', from: { model: 'claude-opus-5-5' }, trigger: { category } } as { type: string }],
+        usage: {
+          iterations: [
+            { type: 'message', model: 'claude-opus-5-5', input_tokens: 1000, output_tokens: 0 },
+            { type: 'message', model: 'claude-opus-5-5', input_tokens: 9000, output_tokens: 0 },
+            { type: 'fallback_message', model: 'claude-opus-4-8', input_tokens: 500, output_tokens: 100 },
+          ],
+        },
+      }),
+    );
+    const opus = (category: string) => run(category).find((p) => p.model === 'claude-opus-5-5')?.usage.inputTokens;
+    expect(opus('bio')).toBe(10_000);
+    // The first attempt ended in a search, not a refusal, so only the second one is free.
+    expect(opus('cyber')).toBe(1000);
+    expect(run('cyber').find((p) => p.model === 'claude-opus-4-8')?.usage).toMatchObject({ inputTokens: 500, outputTokens: 100, requests: 1 });
   });
 
   it('skips refusals before any output except billed categories', () => {

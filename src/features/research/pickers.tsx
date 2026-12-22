@@ -59,11 +59,12 @@ function ModelOption({ m, selected, onPick }: { m: PickerModel; selected: boolea
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-[14.5px] font-semibold text-fg">{m.name}</span>
-          {m.badge && (
-            <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-fg-muted">{m.badge}</span>
+          {(m.badge || m.deprecated) && (
+            <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] font-semibold text-fg-muted">{m.badge ?? 'Retiring'}</span>
           )}
         </span>
         <span className="mt-0.5 block text-[13px] leading-snug text-fg-muted">{m.blurb}</span>
+        {m.note && <span className="mt-0.5 block text-[12.5px] leading-snug text-fg-subtle">{m.note}</span>}
         <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] text-fg-subtle tabular">
           <span>{priceLabel(m)} per M tokens</span>
           <span>{formatContext(m.contextWindow)} context</span>

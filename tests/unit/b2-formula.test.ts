@@ -86,7 +86,7 @@ describe('formula: comparisons', () => {
 
   it('refuses chained comparisons with a hint', () => {
     const e = errorOf('1 < 2 < 3');
-    expect(e.message).toMatch(/can't be chained/);
+    expect(e.message).toMatch(/can’t be chained/);
     expect(e.position).toBe(6);
   });
 });
@@ -188,11 +188,11 @@ describe('formula: identifiers', () => {
 
   it('rejects unknown names at compile time with a suggestion', () => {
     const e = errorOf('principal * rat', ['principal', 'rate']);
-    expect(e.message).toContain('Unknown name "rat"');
-    expect(e.message).toContain('Did you mean "rate"?');
+    expect(e.message).toContain('Unknown name “rat”');
+    expect(e.message).toContain('Did you mean “rate”?');
     expect(e.message).toContain('position 13');
     expect(e.position).toBe(12);
-    expect(errorOf('Rate * 2', ['rate']).message).toContain('Did you mean "rate"?');
+    expect(errorOf('Rate * 2', ['rate']).message).toContain('Did you mean “rate”?');
   });
 
   it('is case-sensitive for ids', () => {
@@ -201,11 +201,11 @@ describe('formula: identifiers', () => {
 
   it('does not read inherited object properties', () => {
     const f = compileFormula('toString', ['toString']);
-    expect(() => f({})).toThrow(/No value for "toString"/);
+    expect(() => f({})).toThrow(/No value for “toString”/);
   });
 
   it('explains a function used without parentheses', () => {
-    expect(errorOf('max + 1').message).toMatch(/"max" is a function/);
+    expect(errorOf('max + 1').message).toMatch(/“max” is a function/);
   });
 });
 
@@ -213,17 +213,17 @@ describe('formula: syntax errors', () => {
   it.each<[string, RegExp, number]>([
     ['', /empty/, 0],
     ['   ', /empty/, 0],
-    ['2 +', /Expected a value after "\+"/, 3],
-    ['1 + * 2', /Expected a value after "\+"/, 4],
-    ['(2 + 3', /Missing "\)" to close the "\(" at position 1/, 6],
-    ['2 + 3)', /Unexpected "\)"/, 5],
-    ['2 3', /Missing an operator before "3"/, 2],
-    ['2x', /Missing an operator before "x"/, 1],
-    ['2 (3)', /Missing an operator before "\("/, 2],
-    ['2 $ 3', /Unexpected character "\$"/, 2],
+    ['2 +', /Expected a value after “\+”/, 3],
+    ['1 + * 2', /Expected a value after “\+”/, 4],
+    ['(2 + 3', /Missing “\)” to close the “\(” at position 1/, 6],
+    ['2 + 3)', /Unexpected “\)”/, 5],
+    ['2 3', /Missing an operator before “3”/, 2],
+    ['2x', /Missing an operator before “x”/, 1],
+    ['2 (3)', /Missing an operator before “\(”/, 2],
+    ['2 $ 3', /Unexpected character “\$”/, 2],
     ['1, 2', /commas only separate function arguments/, 1],
-    ['* 2', /Expected a number, name or "\("/, 0],
-    ['max(1, 2', /Missing "\)" to close max\(/, 8],
+    ['* 2', /Expected a number, name or “\(”/, 0],
+    ['max(1, 2', /Missing “\)” to close max\(/, 8],
     ['50 %', /% is the remainder operator/, 4],
   ])('%j fails', (src, message, position) => {
     const e = errorOf(src, ['x']);
@@ -232,8 +232,8 @@ describe('formula: syntax errors', () => {
   });
 
   it('checks function names and argument counts', () => {
-    expect(errorOf('sum(1, 2)').message).toMatch(/Unknown function "sum"/);
-    expect(errorOf('sqr(4)').message).toContain('Did you mean "sqrt"?');
+    expect(errorOf('sum(1, 2)').message).toMatch(/Unknown function “sum”/);
+    expect(errorOf('sqr(4)').message).toContain('Did you mean “sqrt”?');
     expect(errorOf('round()').message).toMatch(/round\(\) takes 1 or 2 arguments but got 0/);
     expect(errorOf('if(1, 2)').message).toMatch(/if\(\) takes 3 arguments but got 2/);
     expect(errorOf('min()').message).toMatch(/min\(\) takes at least 1 argument/);

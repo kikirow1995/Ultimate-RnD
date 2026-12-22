@@ -42,7 +42,7 @@ export async function downloadDoc(doc: Doc, format: ExportFormat): Promise<void>
     }
     toast({ title: `Saved as ${FORMAT_LABEL[format]}`, description: `${base}.${format}`, tone: 'success' });
   } catch (err) {
-    fail(`Couldn't export as ${FORMAT_LABEL[format]}`, err);
+    fail(`Couldn’t export as ${FORMAT_LABEL[format]}`, err);
   }
 }
 
@@ -51,7 +51,7 @@ export async function copyAsMarkdown(doc: Doc): Promise<void> {
     const ex = await loadExporter();
     await copyWithToast(ex.exportMarkdown(doc), 'Copied as Markdown');
   } catch (err) {
-    fail("Couldn't copy the document", err);
+    fail('Couldn’t copy the document', err);
   }
 }
 
@@ -74,12 +74,12 @@ export async function shareDoc(doc: Doc): Promise<void> {
       else await navigator.share({ title: doc.title, text: [doc.title, text].filter(Boolean).join('\n\n') });
       return;
     }
-    await copyWithToast(markdown, 'Copied as Markdown', "Sharing isn't available in this browser, so the document was copied instead.");
+    await copyWithToast(markdown, 'Copied as Markdown', 'Sharing isn’t available in this browser, so the document was copied instead.');
   } catch (err) {
     const name = (err as { name?: string } | null)?.name;
     if (name === 'AbortError') return;
-    if (markdown) await copyWithToast(markdown, 'Copied as Markdown', "The share sheet didn't open, so the document was copied instead.");
-    else fail("Couldn't share the document", err);
+    if (markdown) await copyWithToast(markdown, 'Copied as Markdown', 'The share sheet didn’t open, so the document was copied instead.');
+    else fail('Couldn’t share the document', err);
   }
 }
 

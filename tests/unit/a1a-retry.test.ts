@@ -151,7 +151,7 @@ describe('automatic retries', () => {
       }),
     );
     expect(mock.messageRequests()).toHaveLength(2);
-    expect(log.slice(0, 5)).toEqual(['thinking:Plan first.', 'text:The full', 'text: answer ', "retry:1:Couldn't reach Claude", 'restart']);
+    expect(log.slice(0, 5)).toEqual(['thinking:Plan first.', 'text:The full', 'text: answer ', "retry:1:Couldn’t reach Claude", 'restart']);
     expect(log.filter((l) => l === 'restart')).toHaveLength(1);
     expect(shownAfterRestarts(log, 'text:')).toBe(result.text);
     expect(shownAfterRestarts(log, 'thinking:')).toBe('Plan first.');
@@ -252,7 +252,7 @@ describe('network failures, visibility and cancelling', () => {
     online = true;
     window.dispatchEvent(new Event('online'));
     expect((await call).text).toBe('Recovered.');
-    expect(reasons).toEqual(["You're offline"]);
+    expect(reasons).toEqual(["You’re offline"]);
   });
 
   it('does not send anything when already cancelled', async () => {

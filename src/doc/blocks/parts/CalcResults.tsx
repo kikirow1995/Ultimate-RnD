@@ -48,7 +48,7 @@ function ResultValue({ output, result }: { output: CalcOutput; result: OutputRes
       <span className="flex max-w-full flex-col items-start gap-0.5 font-sans tracking-normal">
         <span className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-danger">
           <TriangleAlert size={15} aria-hidden className="shrink-0" />
-          Can't calculate
+          Can’t calculate
         </span>
         <span className="text-[12px] leading-snug font-normal text-fg-subtle">{result.error}</span>
       </span>

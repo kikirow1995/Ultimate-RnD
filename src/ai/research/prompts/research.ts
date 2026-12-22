@@ -43,6 +43,13 @@ What you could not find or verify.
 
 Write densely: no introduction, no restating the brief, no closing remarks.`;
 
+/** Sent when an agent reached the length limit before it started its report. */
+export const WRITE_UP_NOW =
+  'You have reached the length limit. Stop researching and write your findings report now from what you have already found, starting with the exact line "## Findings report".';
+
+/** Added to a report that was cut off, for the writer. */
+export const CUT_OFF_REPORT_NOTE = '(This report was cut off by the length limit; later sections are missing.)';
+
 export interface ResearchInput {
   request: ResearchRequest;
   plan: ResearchPlan;

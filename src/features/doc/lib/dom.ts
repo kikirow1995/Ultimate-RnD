@@ -104,7 +104,7 @@ export async function copyWithToast(text: string, title: string, description?: s
   toast(
     ok
       ? { title, description, tone: 'success' }
-      : { title: "Couldn't copy", description: 'Your browser blocked the clipboard. Try again.', tone: 'danger' },
+      : { title: 'Couldn’t copy', description: 'Your browser blocked the clipboard. Try again.', tone: 'danger' },
   );
 }
 

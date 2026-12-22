@@ -13,6 +13,7 @@ import Anthropic, {
   type ClientOptions,
 } from '@anthropic-ai/sdk';
 import type { ModelInfo as ApiModel } from '@anthropic-ai/sdk/resources/models';
+import { STORAGE_COPY, storageProblem } from '@/db/errors';
 import type { LiveModel } from '@/lib/models';
 import { getApiKey } from '@/stores/apiKey';
 import { getSettings } from '@/stores/settings';
@@ -55,10 +56,21 @@ export class OutputFormatError extends Error {
   /** The reply hit max_tokens. */
   readonly truncated: boolean;
   constructor(issues: string[], truncated: boolean) {
-    super(`Claude's reply did not match the expected format: ${issues.slice(0, 3).join('; ')}`);
+    super(`Claude’s reply did not match the expected format: ${issues.slice(0, 3).join('; ')}`);
     this.name = 'OutputFormatError';
     this.issues = issues;
     this.truncated = truncated;
+  }
+}
+
+/**
+ * The web tools were still working when the call ran out of continuations (stop_reason
+ * "pause_turn"): there is no answer yet, only the work so far.
+ */
+export class UnfinishedTurnError extends Error {
+  constructor() {
+    super('Claude was still working when it ran out of turns.');
+    this.name = 'UnfinishedTurnError';
   }
 }
 
@@ -77,6 +89,8 @@ export type ApiErrorKind =
   | 'refusal'
   | 'aborted'
   | 'server'
+  /** This device couldn't save (out of space, or storage turned off). */
+  | 'storage'
   | 'unknown';
 
 /** An error turned into words a non-developer understands. */
@@ -135,7 +149,8 @@ export function isAbortError(err: unknown): boolean {
   if (err instanceof APIUserAbortError) return true;
   if (typeof err !== 'object' || err === null) return false;
   const name = (err as { name?: unknown }).name;
-  return name === 'AbortError' || name === 'APIUserAbortError';
+  // The database also calls a write that failed for lack of space an AbortError.
+  return (name === 'AbortError' && !storageProblem(err)) || name === 'APIUserAbortError';
 }
 
 /** Remove anything that looks like an API key, collapse whitespace and cap the length. */
@@ -165,8 +180,8 @@ function refusalMessage(err: RefusalError): string {
     return 'It asked Claude to write out its private reasoning. Ask for a short explanation instead.';
   const area = err.category ? REFUSAL_LABELS[err.category] : undefined;
   return area
-    ? `Claude's ${area} safety checks stopped it. Try rewording the request, or pick another model in Settings.`
-    : "Claude's safety checks stopped it. Try rewording the request, or pick another model in Settings.";
+    ? `Claude’s ${area} safety checks stopped it. Try rewording the request, or pick another model in Settings.`
+    : 'Claude’s safety checks stopped it. Try rewording the request, or pick another model in Settings.';
 }
 
 function fromApiError(e: APIError): FriendlyError {
@@ -214,18 +229,18 @@ function fromApiError(e: APIError): FriendlyError {
     return make(
       'auth',
       'API key not accepted',
-      "Claude didn't accept this API key. Check it in Settings, or create a new one at platform.claude.com.",
+      'Claude didn’t accept this API key. Check the key and try again, or create a new one at platform.claude.com.',
       false,
     );
   if (status === 403 || type === 'permission_error')
     return make(
       'permission',
       'Not allowed',
-      "This API key isn't allowed to do that. It may not have access to this model: pick another one in Settings.",
+      'This API key isn’t allowed to do that. It may not have access to this model: pick another one in Settings.',
       false,
     );
   if (status === 404 || type === 'not_found_error')
-    return make('not_found', 'Model not available', "Your API key can't use this model. Pick another model in Settings.", false);
+    return make('not_found', 'Model not available', 'Your API key can’t use this model. Pick another model in Settings.', false);
   if (status === 413 || type === 'request_too_large')
     return make('too_large', 'Too much to send', 'This request is bigger than Claude accepts. Try a shorter document or fewer sources.', false);
   if (status === 429 || type === 'rate_limit_error')
@@ -233,16 +248,23 @@ function fromApiError(e: APIError): FriendlyError {
       'rate_limit',
       'Rate limit reached',
       wait !== undefined
-        ? `Claude's rate limit was reached. It can take more in about ${formatWait(wait)}.`
+        ? `Claude’s rate limit was reached. It can take more in about ${formatWait(wait)}.`
         : 'Too many requests at once. Wait a moment, or lower parallel requests in Settings.',
       true,
     );
   if (status === 529 || type === 'overloaded_error')
-    return make('overloaded', 'Claude is busy', "Anthropic's servers are overloaded right now. Try again in a minute.", true);
+    return make('overloaded', 'Claude is busy', 'Anthropic’s servers are overloaded right now. Try again in a minute.', true);
   if (status === 408 || status === 504 || type === 'timeout_error')
     return make('timeout', 'Claude took too long', 'The request timed out. Try again.', true);
   if ((status !== undefined && status >= 500) || type === 'api_error' || status === 409)
-    return make('server', 'Claude had a problem', "Anthropic's servers returned an error. Try again in a moment.", true);
+    return make('server', 'Claude had a problem', 'Anthropic’s servers returned an error. Try again in a moment.', true);
+  if (/data retention|\bretention\b/i.test(apiMessage))
+    return make(
+      'not_found',
+      'Model not available',
+      'This model only works for Claude accounts with the standard 30-day data retention. Pick Claude Opus 5.5 or a Sonnet or Haiku model in Settings instead.',
+      false,
+    );
   if (/prompt is too long|context window|too many tokens/i.test(apiMessage))
     return make(
       'too_large',
@@ -254,7 +276,7 @@ function fromApiError(e: APIError): FriendlyError {
     return make(
       'invalid_request',
       'Request not accepted',
-      apiMessage ? `Claude couldn't process this request: ${clean(apiMessage)}` : "Claude couldn't process this request.",
+      apiMessage ? `Claude couldn’t process this request: ${clean(apiMessage)}` : 'Claude couldn’t process this request.',
       false,
     );
   if (status === undefined)
@@ -274,11 +296,18 @@ export function describeError(err: unknown): FriendlyError {
     return err.truncated
       ? {
           kind: 'unknown',
-          title: "Claude's answer was cut off",
+          title: 'Claude’s answer was cut off',
           message: 'It hit the length limit before finishing. Try again, or pick a model that can write longer answers.',
           retryable: true,
         }
-      : { kind: 'unknown', title: "Claude's answer wasn't usable", message: "It didn't come back in the expected format. Try again.", retryable: true };
+      : { kind: 'unknown', title: 'Claude’s answer wasn’t usable', message: 'It didn’t come back in the expected format. Try again.', retryable: true };
+  if (err instanceof UnfinishedTurnError)
+    return {
+      kind: 'unknown',
+      title: 'Claude ran out of turns',
+      message: 'It was still looking things up when it had to stop. Try again, or allow fewer searches.',
+      retryable: true,
+    };
   if (err instanceof APIConnectionTimeoutError)
     return { kind: 'timeout', title: 'Claude took too long', message: 'The connection timed out. Try again.', retryable: true };
   // The response closed before the message was complete (a proxy or mobile network dropped it).
@@ -287,10 +316,12 @@ export function describeError(err: unknown): FriendlyError {
   if (err instanceof APIConnectionError || (err instanceof TypeError && /fetch|network|load failed/i.test(err.message))) {
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     return offline
-      ? { kind: 'network', title: "You're offline", message: 'Reconnect to the internet and try again.', retryable: true }
-      : { kind: 'network', title: "Couldn't reach Claude", message: 'Check your internet connection and try again.', retryable: true };
+      ? { kind: 'network', title: 'You’re offline', message: 'Reconnect to the internet and try again.', retryable: true }
+      : { kind: 'network', title: 'Couldn’t reach Claude', message: 'Check your internet connection and try again.', retryable: true };
   }
   if (err instanceof APIError) return fromApiError(err);
+  const storage = storageProblem(err);
+  if (storage) return { kind: 'storage', ...STORAGE_COPY[storage], retryable: false };
   const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
   return { kind: 'unknown', title: 'Something went wrong', message: raw ? clean(raw) : 'An unexpected error happened.', retryable: false };
 }
@@ -304,13 +335,16 @@ function toLiveModel(m: ApiModel): LiveModel {
     ...(m.max_input_tokens != null ? { max_input_tokens: m.max_input_tokens } : {}),
     ...(m.max_tokens != null ? { max_tokens: m.max_tokens } : {}),
     ...(m.capabilities ? { capabilities: { ...m.capabilities } } : {}),
+    ...(m.lifecycle && m.lifecycle !== 'active' ? { lifecycle: m.lifecycle } : {}),
+    ...(m.retires_at ? { retires_at: m.retires_at } : {}),
   };
 }
 
 /** Every model the key can use (GET /v1/models, all pages). */
 async function listModels(client: Anthropic, signal?: AbortSignal): Promise<LiveModel[]> {
   const out: LiveModel[] = [];
-  for await (const model of client.models.list({ limit: 100 }, { signal })) out.push(toLiveModel(model));
+  // Retired models stay in the list as a record, but requests to them fail.
+  for await (const model of client.models.list({ limit: 100 }, { signal })) if (model.lifecycle !== 'retired') out.push(toLiveModel(model));
   return out;
 }
 

@@ -323,7 +323,7 @@ async function mermaid(code: string, ctx: StaticBlockContext): Promise<string> {
 }
 
 function errorCard(lang: BlockLang, raw: string): string {
-  return `<figure class="block block-error"><p class="block-eyebrow">${NAMES[lang]}</p><p>This ${NOUNS[lang]} couldn't be displayed because its data has a problem.</p><details><summary>Show source</summary><pre><code>${esc(raw.trim())}</code></pre></details></figure>`;
+  return `<figure class="block block-error"><p class="block-eyebrow">${NAMES[lang]}</p><p>This ${NOUNS[lang]} couldn’t be displayed because its data has a problem.</p><details><summary>Show source</summary><pre><code>${esc(raw.trim())}</code></pre></details></figure>`;
 }
 
 /** One rich block → static HTML (never throws: problems become a calm error card). */

@@ -28,7 +28,7 @@ const CONTENT = String.raw`> [!NOTE]
 
 ## The idea in one minute
 
-Compound interest means you earn interest on your interest. Each period, the interest is added to the balance, so the next period's interest is calculated on a bigger number [1]. Over short periods the effect is small; over decades it dominates.
+Compound interest means you earn interest on your interest. Each period, the interest is added to the balance, so the next period’s interest is calculated on a bigger number [1]. Over short periods the effect is small; over decades it dominates.
 
 ${'```'}stats
 {"items":[{"label":"$10,000 after 30 years at 7%","value":"$76,123","note":"Yearly compounding [1]"},{"label":"Share of that balance that is growth","value":"86.9%","sentiment":"positive"},{"label":"Time to double at 7%","value":"10.2 years","note":"Rule of 72 says 10.3 [3]"},{"label":"APY of 6% compounded monthly","value":"6.17%","note":"[6]"}]}
@@ -107,7 +107,7 @@ ${'```'}
 ## A short history
 
 ${'```'}timeline
-{"items":[{"date":"1202","title":"Liber Abaci","description":"Fibonacci's book of commercial arithmetic, with problems on interest and investment, spreads Hindu–Arabic numerals in Europe [5]."},{"date":"1494","title":"The rule of 72 in print","description":"Luca Pacioli's Summa de arithmetica contains an early reference to the rule [3]."},{"date":"1613","title":"A whole book on compounding","description":"Richard Witt's Arithmeticall Questions is devoted entirely to compound interest [1]."},{"date":"1683","title":"The discovery of e","description":"Jacob Bernoulli finds the constant e while studying interest compounded ever more often [4].","highlight":true}]}
+{"items":[{"date":"1202","title":"Liber Abaci","description":"Fibonacci’s book of commercial arithmetic, with problems on interest and investment, spreads Hindu–Arabic numerals in Europe [5]."},{"date":"1494","title":"The rule of 72 in print","description":"Luca Pacioli’s Summa de arithmetica contains an early reference to the rule [3]."},{"date":"1613","title":"A whole book on compounding","description":"Richard Witt’s Arithmeticall Questions is devoted entirely to compound interest [1]."},{"date":"1683","title":"The discovery of e","description":"Jacob Bernoulli finds the constant e while studying interest compounded ever more often [4].","highlight":true}]}
 ${'```'}
 
 ## Questions people ask

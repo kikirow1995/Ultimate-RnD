@@ -404,14 +404,14 @@ export const apiErrors = {
 
 const supported = (on = true) => ({ supported: on });
 
-function capabilities(opts: { efforts: string[]; adaptive: boolean }): Record<string, unknown> {
+function capabilities(opts: { efforts: string[]; adaptive: boolean; unlisted?: string[] }): Record<string, unknown> {
   const all = ['low', 'medium', 'high', 'xhigh', 'max'];
   return {
     batch: supported(),
     citations: supported(),
     code_execution: supported(),
     context_management: { supported: true },
-    effort: { supported: opts.efforts.length > 0, ...Object.fromEntries(all.map((e) => [e, supported(opts.efforts.includes(e))])) },
+    effort: { supported: opts.efforts.length > 0, ...Object.fromEntries(all.map((e) => [e, opts.unlisted?.includes(e) ? null : supported(opts.efforts.includes(e))])) },
     image_input: supported(),
     pdf_input: supported(),
     structured_outputs: supported(),
@@ -425,11 +425,17 @@ export interface MockModel {
   max_input_tokens: number;
   max_tokens: number;
   efforts?: string[];
+  /** Effort levels the API reports as null instead of yes or no. */
+  unlistedEfforts?: string[];
   adaptive?: boolean;
+  lifecycle?: string;
+  retires_at?: string | null;
 }
 
 export const DEFAULT_MODELS: MockModel[] = [
   { id: 'claude-fable-5-2', display_name: 'Claude Fable 5.2', max_input_tokens: 1_000_000, max_tokens: 128_000 },
+  { id: 'claude-opus-5-6', display_name: 'Claude Opus 5.6', max_input_tokens: 1_000_000, max_tokens: 128_000 },
+  { id: 'claude-sonnet-5-6', display_name: 'Claude Sonnet 5.6', max_input_tokens: 1_000_000, max_tokens: 128_000 },
   { id: 'claude-opus-5-5', display_name: 'Claude Opus 5.5', max_input_tokens: 1_000_000, max_tokens: 128_000 },
   { id: 'claude-sonnet-5-5', display_name: 'Claude Sonnet 5.5', max_input_tokens: 1_000_000, max_tokens: 128_000 },
   { id: 'claude-haiku-5-5', display_name: 'Claude Haiku 5.5', max_input_tokens: 1_000_000, max_tokens: 64_000 },
@@ -448,13 +454,13 @@ export function modelsResponse(request: { url: string }, models: MockModel[] = D
     id: m.id,
     display_name: m.display_name,
     created_at: '2026-10-01T00:00:00Z',
-    lifecycle: 'active',
+    lifecycle: m.lifecycle ?? 'active',
     deprecated_at: null,
-    retires_at: null,
+    retires_at: m.retires_at ?? null,
     line: null,
     max_input_tokens: m.max_input_tokens,
     max_tokens: m.max_tokens,
-    capabilities: capabilities({ efforts: m.efforts ?? ['low', 'medium', 'high', 'xhigh', 'max'], adaptive: m.adaptive ?? true }),
+    capabilities: capabilities({ efforts: m.efforts ?? ['low', 'medium', 'high', 'xhigh', 'max'], adaptive: m.adaptive ?? true, unlisted: m.unlistedEfforts }),
   }));
   return jsonResponse({
     data,

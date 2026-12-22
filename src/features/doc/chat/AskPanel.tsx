@@ -76,7 +76,7 @@ export function AskPanel({ doc, onCitation, autoFocus }: { doc: Doc; onCitation:
         await updateDoc(doc.id, { notes }, { touch: false });
         toast({ title: 'Saved to your notes', tone: 'success', action: { label: 'Open notes', onClick: () => ui.openPanel('notes') } });
       } catch {
-        toast({ title: "Couldn't save to notes", description: 'Please try again.', tone: 'danger' });
+        toast({ title: 'Couldn’t save to notes', description: 'Please try again.', tone: 'danger' });
       }
     },
     [doc.id, ui],
@@ -90,7 +90,7 @@ export function AskPanel({ doc, onCitation, autoFocus }: { doc: Doc; onCitation:
     try {
       await clearDocChat(doc.id);
     } catch {
-      toast({ title: "Couldn't clear the chat", tone: 'danger' });
+      toast({ title: 'Couldn’t clear the chat', tone: 'danger' });
     }
   };
 

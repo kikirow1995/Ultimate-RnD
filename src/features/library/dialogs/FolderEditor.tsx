@@ -74,7 +74,7 @@ function EditorDialog({ open, req, folder, index }: { open: boolean; req: Folder
       }
     } catch (err) {
       setBusy(false);
-      toast({ title: folder ? "Couldn't save the folder" : "Couldn't create the folder", description: (err as Error).message, tone: 'danger' });
+      toast({ title: folder ? 'Couldn’t save the folder' : 'Couldn’t create the folder', description: (err as Error).message, tone: 'danger' });
     }
   };
 

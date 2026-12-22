@@ -84,7 +84,7 @@ async function autoPlacement(choice: PlacementChoice | undefined): Promise<Place
   }
   if (choice && (await isLiveFolder(choice.folderId))) return { folderId: choice.folderId };
   const folderId = await ensurePath([FALLBACK_FOLDER.name], { createdBy: 'ai', emojis: [FALLBACK_FOLDER.emoji] });
-  return { folderId, warning: `Couldn't choose a folder automatically, so the document went into "${FALLBACK_FOLDER.name}".` };
+  return { folderId, warning: `Couldn’t choose a folder automatically, so the document went into “${FALLBACK_FOLDER.name}”.` };
 }
 
 /** The folder a finished document goes into, following the request's destination. */
@@ -100,7 +100,7 @@ export async function resolvePlacement(request: ResearchRequest, choice?: Placem
     const folderId = await ensurePath([name], { parentId: parentOk ? dest.parentId : ROOT_ID, createdBy: 'user' });
     return parentOk
       ? { folderId }
-      : { folderId, warning: `The folder you picked for "${name}" no longer exists, so it was created at the top of your library.` };
+      : { folderId, warning: `The folder you picked for “${name}” no longer exists, so it was created at the top of your library.` };
   }
   return autoPlacement(choice);
 }

@@ -256,7 +256,7 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
       console.error('[library] apply plan failed', err);
       setApplying(false);
       const p = await toProblem(err, 'Applying the plan');
-      toast({ title: "Couldn't apply the changes", description: p.message, tone: 'danger' });
+      toast({ title: 'Couldn’t apply the changes', description: p.message, tone: 'danger' });
     }
   };
 

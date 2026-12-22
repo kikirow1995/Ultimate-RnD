@@ -119,8 +119,8 @@ describe('CalculatorBlock', () => {
       />,
     );
     const text = el.textContent ?? '';
-    expect(text).toMatch(/Unknown name "rat".*Did you mean "a"\?/);
-    expect(text).toContain('Needs "x", which could not be calculated');
+    expect(text).toMatch(/Unknown name “rat”.*Did you mean “a”\?/);
+    expect(text).toContain('Needs “x”, which could not be calculated');
     expect(el.querySelector('[role="tooltip"]')?.textContent).toMatch(/division by zero/);
     expect(text).toContain('42');
   });

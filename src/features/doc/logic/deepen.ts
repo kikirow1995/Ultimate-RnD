@@ -32,7 +32,7 @@ export interface TeamSummary {
   cost: string;
 }
 
-/** "4 agents", "Opus 5.5", "High effort", "$0.70–$2.10" for the saved defaults. */
+/** "4 agents", "Opus 5.6", "High effort", "$0.70–$2.10" for the saved defaults. */
 export function teamSummary(defaults: ResearchDefaults): TeamSummary {
   const ids = new Set(Object.values(defaults.models));
   const est = estimateResearchCost({

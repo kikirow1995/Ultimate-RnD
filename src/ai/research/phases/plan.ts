@@ -26,6 +26,7 @@ export async function planPhase(ctx: JobContext): Promise<void> {
       jobId: ctx.id,
       model: request.models.lead,
       effort: request.effort,
+      maxTokens: 64_000,
       system: PLANNER_SYSTEM,
       messages: [{ role: 'user', content }],
       schema: planSchema,

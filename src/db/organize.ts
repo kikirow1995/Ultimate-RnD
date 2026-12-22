@@ -135,7 +135,7 @@ export async function applyOrganizePlan(plan: OrganizePlan, label: string, opts:
       const docsLeft = await db.docs.where('folderId').anyOf([...gone]).filter((d) => !d.deletedAt).count();
       const foldersLeft = await db.folders.where('parentId').anyOf([...gone]).filter((f) => !f.deletedAt && !gone.has(f.id)).count();
       // Never remove a folder that still holds something (this undoes the whole transaction).
-      if (docsLeft || foldersLeft) throw new Error("Couldn't apply the plan because a folder it would remove isn't empty. Nothing was changed.");
+      if (docsLeft || foldersLeft) throw new Error('Couldn’t apply the plan because a folder it would remove isn’t empty. Nothing was changed.');
       await db.folders.bulkDelete([...gone]);
     }
 
@@ -172,7 +172,7 @@ export async function undoOrganize(snapshotId: ID): Promise<void> {
     const snap: StoredSnapshot | undefined = await db.snapshots.get(snapshotId);
     if (!snap) throw new Error('This organisation was already undone.');
     const applied = snap.applied;
-    if (!applied) throw new Error("This organisation can't be undone because its record is incomplete.");
+    if (!applied) throw new Error('This organisation can’t be undone because its record is incomplete.');
 
     const now = Date.now();
     const folders = new Map((await db.folders.toArray()).map((f) => [f.id, f]));

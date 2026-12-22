@@ -89,7 +89,7 @@ const cartesianChart = z
         ctx.addIssue({
           code: 'custom',
           path: ['series', i, 'data'],
-          message: `series "${s.name}" has ${s.data.length} values but x has ${c.x.length} labels`,
+          message: `series “${s.name}” has ${s.data.length} values but x has ${c.x.length} labels`,
         });
     });
   });
@@ -134,7 +134,7 @@ const radarChart = z
         ctx.addIssue({
           code: 'custom',
           path: ['series', i, 'data'],
-          message: `series "${s.name}" has ${s.data.length} values but there are ${c.indicators.length} indicators`,
+          message: `series “${s.name}” has ${s.data.length} values but there are ${c.indicators.length} indicators`,
         });
     });
   });
@@ -243,7 +243,7 @@ export const scorecardSpec = z
         ctx.addIssue({
           code: 'custom',
           path: ['options', i, 'scores'],
-          message: `option "${o.name}" has ${o.scores.length} scores but there are ${s.criteria.length} criteria`,
+          message: `option “${o.name}” has ${o.scores.length} scores but there are ${s.criteria.length} criteria`,
         });
     });
     if (s.weights && s.weights.length !== s.criteria.length)
@@ -319,12 +319,12 @@ export const calculatorSpec = z
   .superRefine((c, ctx) => {
     const ids = new Set<string>();
     c.inputs.forEach((i, idx) => {
-      if (ids.has(i.id)) ctx.addIssue({ code: 'custom', path: ['inputs', idx, 'id'], message: `duplicate id "${i.id}"` });
+      if (ids.has(i.id)) ctx.addIssue({ code: 'custom', path: ['inputs', idx, 'id'], message: `duplicate id “${i.id}”` });
       ids.add(i.id);
     });
     c.outputs.forEach((o, idx) => {
       if (o.id) {
-        if (ids.has(o.id)) ctx.addIssue({ code: 'custom', path: ['outputs', idx, 'id'], message: `duplicate id "${o.id}"` });
+        if (ids.has(o.id)) ctx.addIssue({ code: 'custom', path: ['outputs', idx, 'id'], message: `duplicate id “${o.id}”` });
         ids.add(o.id);
       }
     });
@@ -394,7 +394,7 @@ export const datatableSpec = z
   })
   .superRefine((t, ctx) => {
     const keys = new Set(t.columns.map((c) => c.key));
-    if (t.sortBy && !keys.has(t.sortBy)) ctx.addIssue({ code: 'custom', path: ['sortBy'], message: `sortBy "${t.sortBy}" is not a column key` });
+    if (t.sortBy && !keys.has(t.sortBy)) ctx.addIssue({ code: 'custom', path: ['sortBy'], message: `sortBy “${t.sortBy}” is not a column key` });
   });
 export type DatatableSpec = z.output<typeof datatableSpec>;
 

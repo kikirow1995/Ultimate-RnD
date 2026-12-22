@@ -51,7 +51,7 @@ export function DocMissing() {
       <EmptyState
         className="pt-[12vh]"
         icon={FileQuestion}
-        title="This document isn't here"
+        title="This document isn’t here"
         description="It may have been deleted for good, or the link is from another device. Your library is still safe."
         action={
           <Button variant="primary" icon={Library} onClick={() => navigate(paths.library())}>
@@ -73,7 +73,7 @@ export function DocTrashed({ doc }: { doc: Doc }) {
       toast({ title: 'Restored from the Trash', description: doc.title, tone: 'success' });
     } catch (err) {
       console.error('[doc] restore failed', err);
-      toast({ title: "Couldn't restore the document", description: 'Please try again.', tone: 'danger' });
+      toast({ title: 'Couldn’t restore the document', description: 'Please try again.', tone: 'danger' });
     } finally {
       setBusy(false);
     }

@@ -4,12 +4,14 @@ import { useMemo } from 'react';
 import { callClaude, callStructured, type CallResult, type Turn, type WebTools } from '@/ai/call';
 import { describeError, isAbortError, RefusalError } from '@/ai/client';
 import { stripUnknownCitations } from '@/ai/research/citations';
+import { isCutOff } from '@/ai/transport/blocks';
 import { db, kvGet, kvSet } from '@/db/db';
 import { uid } from '@/lib/utils';
 import type { ChatMessage, ChatThread, Doc, ID } from '@/types';
 import { historyTurns, renderAnswer, type StoredMessage } from './features/chat/history';
 import { chatSystem, normalizeQuestions, SUGGEST_SYSTEM, suggestSchema, suggestUserContent } from './features/chat/prompt';
 import { deleteThreads, findThread, forgetReplay, saveAnswer, saveQuestion } from './features/chat/store';
+import { repairInvalidBlocks } from './features/shared/blocks';
 import { cappedEffort, utilityModel } from './features/shared/config';
 import { hashString, plainText } from './features/shared/text';
 
@@ -23,7 +25,7 @@ const SUGGEST_MIN_CHARS = 200;
 /** The error saved on an answer the reader stopped (the panel shows it as their choice, not a failure). */
 export const STOPPED = 'Stopped before Claude finished.';
 const CUT_OFF = 'The answer was cut off because it got too long. Ask for a shorter answer, or about one part at a time.';
-const NO_ANSWER = "Claude didn't write an answer. Try asking again.";
+const NO_ANSWER = 'Claude didn’t write an answer. Try asking again.';
 
 /**
  * The document's conversation, live. `undefined` while loading; a thread with no messages
@@ -66,7 +68,7 @@ export async function askDocument(opts: AskOptions): Promise<ChatMessage> {
   const question = opts.question.trim();
   if (!question) throw new Error('Type a question first.');
   const doc = await db.docs.get(opts.docId);
-  if (!doc || doc.deletedAt) throw new Error("This document isn't available any more.");
+  if (!doc || doc.deletedAt) throw new Error('This document isn’t available any more.');
 
   const asked: StoredMessage = { id: uid('m_'), role: 'user', text: question, createdAt: Date.now() };
   const earlier = await saveQuestion(doc.id, asked);
@@ -119,11 +121,21 @@ async function answerQuestion(doc: Doc, earlier: StoredMessage[], question: stri
       restart();
       result = await send(historyTurns(earlier, undefined));
     }
-    return answerMessage(result, docNumbers, result.model === model ? replayKey : undefined);
+    const answer = answerMessage(result, docNumbers, result.model === model ? replayKey : undefined);
+    return answer.error ? answer : { ...answer, text: await withValidBlocks(answer.text, doc.id, opts.signal) };
   } catch (err) {
     const text = stripUnknownCitations(partial.trim(), docNumbers);
     const stopped = isAbortError(err) || !!opts.signal?.aborted;
     return { id: uid('m_'), role: 'assistant', text, error: stopped ? STOPPED : describeError(err).message, createdAt: Date.now() };
+  }
+}
+
+/** Charts and other blocks in the answer, checked and mended like a document's. The answer itself is never lost to this. */
+async function withValidBlocks(text: string, docId: ID, signal?: AbortSignal): Promise<string> {
+  try {
+    return (await repairInvalidBlocks(text, { kind: 'chat', docId, signal })).markdown.trim() || text;
+  } catch {
+    return text; // the renderer shows a small notice in place of a block it can't draw
   }
 }
 
@@ -140,8 +152,9 @@ function answerMessage(result: CallResult, docNumbers: ReadonlySet<number>, repl
     createdAt: Date.now(),
   };
   if (result.refused) return { ...base, error: describeError(new RefusalError(result.refusalCategory, result.model)).message };
-  if (result.stopReason === 'max_tokens') return { ...base, error: CUT_OFF };
+  if (isCutOff(result.stopReason)) return { ...base, error: CUT_OFF };
   if (!text) return { ...base, error: NO_ANSWER };
+  if (result.stopReason !== 'end_turn' && result.stopReason !== 'stop_sequence') return base;
   return { ...base, blocks: result.content, ...(replayKey ? { replayKey } : {}) };
 }
 

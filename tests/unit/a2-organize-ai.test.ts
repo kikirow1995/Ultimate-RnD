@@ -97,7 +97,7 @@ describe('proposeOrganization: one go', () => {
     ]);
     // "New folder" is left empty by the plan, so it is offered for removal.
     expect(plan.deleteEmptyFolderIds).toEqual(['nf']);
-    expect(warnings).toEqual(["Skipped 1 suggestion that didn't match anything in your library."]);
+    expect(warnings).toEqual(["Skipped 1 suggestion that didn’t match anything in your library."]);
     expect(progress).toEqual(['Looking through your library…', 'Designing a tidy structure…', 'Checking the plan…']);
 
     const call = structured.mock.calls[0][0];
@@ -134,7 +134,7 @@ describe('proposeOrganization: one go', () => {
       organize_plan: () => noPlan,
     });
     const { warnings } = await proposeOrganization({ folderId: ROOT_ID });
-    expect(warnings).toEqual(["Couldn't summarise 1 document, so Claude went by its title and opening text."]);
+    expect(warnings).toEqual(["Couldn’t summarise 1 document, so Claude went by its title and opening text."]);
   });
 
   it('only touches what is in scope', async () => {
@@ -154,7 +154,7 @@ describe('proposeOrganization: one go', () => {
     });
     const { plan } = await proposeOrganization({ folderId: 'w' });
     const prompt = promptOf(structured.mock.calls[0][0]);
-    expect(prompt).toContain('Organise the folder "Work" and everything in it.');
+    expect(prompt).toContain('Organise the folder “Work” and everything in it.');
     expect(prompt).toMatch(/^F1 \| Work \| 1 document, 1 folder \| fixed: the folder being organised$/m);
     expect(prompt).not.toContain('Holiday plans');
     // The scope folder itself can't be renamed; "Personal" is outside the scope.
@@ -256,7 +256,7 @@ describe('proposeOrganization: large libraries', () => {
     expect(plan.docMoves.find((m) => m.docId === 'd8')).toEqual({ docId: 'd8', folderRef: 'new:1' });
     expect(plan.docMoves.find((m) => m.docId === 'd9')).toEqual({ docId: 'd9', folderRef: 'new:2' });
     expect(plan.deleteEmptyFolderIds).toEqual(['old']);
-    expect(warnings).toEqual(["1 document stayed where it was because Claude didn't place it."]);
+    expect(warnings).toEqual(["1 document stayed where it was because Claude didn’t place it."]);
     expect(progress).toContain('Designing the folder structure…');
     expect(progress).toContain('Filing documents (130 of 130)…');
   });

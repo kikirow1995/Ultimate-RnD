@@ -100,7 +100,7 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
       const info = describeError(err);
       if (info.kind === 'aborted') {
         if (controller.current === ctrl) setPhase({ name: 'compose' });
-      } else setPhase({ name: 'error', title: info.kind === 'unknown' ? "Couldn't edit the document" : info.title, message: info.message, retryable: true });
+      } else setPhase({ name: 'error', title: info.kind === 'unknown' ? 'Couldn’t edit the document' : info.title, message: info.message, retryable: true });
     } finally {
       if (controller.current === ctrl) controller.current = null;
     }
@@ -130,7 +130,7 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
         action: { label: 'Undo', onClick: () => void updateDoc(doc.id, { content: before }) },
       });
     } catch {
-      toast({ title: "Couldn't save the changes", description: 'Please try again.', tone: 'danger' });
+      toast({ title: 'Couldn’t save the changes', description: 'Please try again.', tone: 'danger' });
     } finally {
       setSaving(false);
     }
@@ -181,7 +181,7 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
       open={open}
       onClose={onClose}
       title="Edit with AI"
-      description={phase.name === 'compose' ? "Describe the change. You'll see a preview before anything is saved." : undefined}
+      description={phase.name === 'compose' ? 'Describe the change. You’ll see a preview before anything is saved.' : undefined}
       size="lg"
       tall={phase.name !== 'compose'}
       dismissible={phase.name !== 'streaming'}

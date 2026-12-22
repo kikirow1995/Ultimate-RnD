@@ -72,7 +72,7 @@ describe('HTML export', () => {
     expect(html).toContain('<div class="diagram"><div class="pic-wide"><svg');
     expect(html).toMatch(/<div class="pic-narrow"><svg[^>]*viewBox="0 0 300 200"/);
     // The broken chart becomes a calm error card, not a crash.
-    expect(html).toContain("This chart couldn't be displayed");
+    expect(html).toContain("This chart couldn’t be displayed");
     expect(html).toContain('Exported from Ultimate R&amp;D');
   });
 

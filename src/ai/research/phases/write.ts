@@ -4,8 +4,9 @@
  * The findings go in as plain text with [n] markers (never as cited text blocks), next to a
  * numbered list of exactly the sources they cite.
  */
-import { callClaude, type CallOptions } from '@/ai/call';
+import { callClaude, type CallOptions, type CallResult, type Turn } from '@/ai/call';
 import { RefusalError } from '@/ai/client';
+import { isCutOff, resumable } from '@/ai/transport/blocks';
 import { getTemplate } from '@/lib/templates';
 import { countWords } from '@/lib/utils';
 import { runtime } from '@/stores/runtime';
@@ -14,10 +15,17 @@ import { attemptTwice, modelName, type JobContext } from '../context';
 import { normalizeDraft } from '../document';
 import { PipelineError } from '../errors';
 import { describeExisting, requireAppendTarget } from '../existing';
-import { writerSystem, writeUserContent } from '../prompts/write';
+import { CONTINUE_WRITING, writerSystem, writeUserContent } from '../prompts/write';
 import { evidenceNumbers } from '../sources';
 
 const DRAFT_SAVE_MS = 2000;
+/** Room for the writer's reasoning and the whole document (clamped to the model's own limit). */
+const WRITER_MAX_TOKENS = 128_000;
+/** Extra requests when a draft reaches the length limit. */
+const MAX_CONTINUATIONS = 2;
+
+/** Added to a document that still didn't fit. */
+export const LENGTH_NOTE = '> [!WARNING]\n> This document reached the length limit, so its last section may be incomplete.';
 
 /** The sources the findings cite, in registry order: the only numbers the writer may use. */
 export function evidenceSources(ctx: JobContext): Source[] {
@@ -62,7 +70,8 @@ export async function writePhase(ctx: JobContext): Promise<void> {
     jobId: ctx.id,
     model: request.models.writer,
     effort: request.effort,
-    maxTokens: 64_000,
+    maxTokens: WRITER_MAX_TOKENS,
+    cache: false,
     system: writerSystem(getTemplate(request.templateId)),
     messages: [{ role: 'user', content }],
     signal: ctx.signal,
@@ -74,21 +83,39 @@ export async function writePhase(ctx: JobContext): Promise<void> {
       if (Date.now() - shownAt > 1000) {
         shownAt = Date.now();
         // Counted on the whole draft: words split across deltas were missed when counting deltas.
-        ctx.detail(`${label}: about ${countWords(draft).toLocaleString()} words so far`);
+        ctx.detail(`${label}: about ${countWords(draft).toLocaleString('en-GB')} words so far`);
       }
       ctx.saveSoon(DRAFT_SAVE_MS);
     },
-    onRestart: restart,
     ...ctx.notices('The writer'),
   };
-  const result = await attemptTwice(ctx, 'The writer', () => {
-    restart();
-    return callClaude(options);
-  });
-  ctx.addUsage(result.usage);
-  if (result.refused) throw new RefusalError(result.refusalCategory, result.model);
 
-  const text = (result.text || draft).trim();
+  /** One draft: when a reply is cut off, Claude carries on from where it stopped. */
+  const writeDraft = async (): Promise<{ text: string; complete: boolean }> => {
+    restart();
+    const parts: string[] = [];
+    const turns: Turn[] = [...options.messages];
+    for (let pass = 0; ; pass++) {
+      const result: CallResult = await callClaude({
+        ...options,
+        messages: turns,
+        onRestart: () => {
+          restart();
+          for (const part of parts) options.onText?.(part);
+        },
+      });
+      ctx.addUsage(result.usage);
+      if (result.refused) throw new RefusalError(result.refusalCategory, result.model);
+      parts.push(result.text);
+      const turn = result.stopReason === 'max_tokens' ? resumable(result.content) : [];
+      if (!turn.length || pass >= MAX_CONTINUATIONS) return { text: parts.join(''), complete: !isCutOff(result.stopReason) };
+      ctx.log('info', 'The draft reached the length limit, so the writer is carrying on from there');
+      turns.push({ role: 'assistant', content: turn }, { role: 'user', content: CONTINUE_WRITING });
+    }
+  };
+  const written = await attemptTwice(ctx, 'The writer', writeDraft);
+
+  const text = (written.text || draft).trim();
   if (!text) {
     throw new PipelineError({
       kind: 'unknown',
@@ -97,11 +124,13 @@ export async function writePhase(ctx: JobContext): Promise<void> {
       retryable: true,
     });
   }
-  if (result.stopReason === 'max_tokens') ctx.log('warn', 'The draft reached the length limit, so its ending may be cut short.');
-
   job.draft = normalizeDraft(text);
+  if (!written.complete) {
+    ctx.log('warn', 'The draft reached the length limit, so its ending may be cut short.');
+    job.draft = `${job.draft.trimEnd()}\n\n${LENGTH_NOTE}\n`;
+  }
   rt.setDraft(ctx.id, job.draft);
   ctx.enter('reviewing', 'review');
-  ctx.log('success', `Draft ready: ${countWords(job.draft).toLocaleString()} words`);
+  ctx.log('success', `Draft ready: ${countWords(job.draft).toLocaleString('en-GB')} words`);
   await ctx.save();
 }

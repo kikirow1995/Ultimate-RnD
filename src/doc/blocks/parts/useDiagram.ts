@@ -45,7 +45,7 @@ export function useDiagram(
       } catch (e) {
         if (cancelled) return;
         const error: DiagramError = isLoadFailure(e)
-          ? { message: "Couldn't load the diagram engine. Check your connection and try again.", detail: String(e) }
+          ? { message: 'Couldn’t load the diagram engine. Check your connection and try again.', detail: String(e) }
           : describeDiagramError(e);
         // Mid-stream the text is often incomplete: keep what is on screen and wait for more.
         setState((prev) => (streaming ? prev : { status: 'error', error, diagram: prev.diagram }));

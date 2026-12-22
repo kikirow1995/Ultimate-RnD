@@ -149,7 +149,7 @@ async function menuDownload(page, item) {
     });
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Share…' }).click();
-    await page.getByText("Sharing isn't available in this browser, so the document was copied instead.").waitFor();
+    await page.getByText("Sharing isn’t available in this browser, so the document was copied instead.").waitFor();
     const clip = await page.evaluate(() => navigator.clipboard.readText());
     expect(clip.startsWith(`# ${SAMPLE}`), 'the Markdown is on the clipboard');
   });
@@ -297,7 +297,7 @@ async function menuDownload(page, item) {
       };
     });
     await toolbar.getByRole('button', { name: 'Share' }).click();
-    await page.getByText("The share sheet didn't open, so the document was copied instead.").waitFor();
+    await page.getByText("The share sheet didn’t open, so the document was copied instead.").waitFor();
   });
 
   await app.assertNoErrors();

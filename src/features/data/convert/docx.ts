@@ -288,12 +288,12 @@ export function docxToMarkdown(data: Uint8Array): DocxConversion {
   try {
     files = unzipSync(data, { filter: (f) => PARTS.includes(f.name) && f.originalSize <= MAX_PART_BYTES });
   } catch {
-    throw new DocxError("This Word file couldn't be opened. It may be damaged or password-protected.");
+    throw new DocxError('This Word file couldn’t be opened. It may be damaged or password-protected.');
   }
   const text = (name: string) => (files[name] ? new TextDecoder().decode(files[name]) : undefined);
   const doc = parseXml(text('word/document.xml'));
   const body = doc ? child(doc.documentElement, 'body') : undefined;
-  if (!body) throw new DocxError("This doesn't look like a Word document (.docx).");
+  if (!body) throw new DocxError('This doesn’t look like a Word document (.docx).');
 
   const env: Env = {
     styles: readStyles(parseXml(text('word/styles.xml'))),

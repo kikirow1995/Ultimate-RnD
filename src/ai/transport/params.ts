@@ -3,9 +3,10 @@
  * capabilities and the user's settings. Pure: no network, no state.
  *
  * Rules (see docs/CONTRACTS.md, Claude API facts): adaptive thinking only where the model
- * supports it; effort only where supported (clamped); top-level auto prompt caching; web
- * tools in the model's versions; server-side refusal fallbacks on the beta endpoint. Never
- * sends temperature/top_p/top_k, tool_choice, budget_tokens or an assistant prefill.
+ * supports it; effort only where supported (clamped); top-level auto prompt caching unless the
+ * caller says the prompt won't be sent again; web tools in the model's versions; server-side
+ * refusal fallbacks on the beta endpoint. Never sends temperature/top_p/top_k, tool_choice,
+ * budget_tokens or an assistant prefill.
  */
 import type {
   BetaMessageParam,
@@ -26,6 +27,8 @@ export interface RequestInput {
   maxTokens?: number;
   effort?: Effort;
   showThinking?: boolean;
+  /** Cache the prompt for the next request (default true). Writing the cache costs a little extra. */
+  cache?: boolean;
   web?: {
     search?: { maxUses: number; allowedDomains?: string[]; blockedDomains?: string[] };
     fetch?: { maxUses: number; maxContentTokens?: number };
@@ -76,6 +79,8 @@ function webTools(web: RequestInput['web'], model: ModelInfo): BetaToolUnion[] {
     const base = {
       name: 'web_fetch' as const,
       max_uses: Math.floor(fetch.maxUses),
+      // Off by default for opened pages: without it, nothing read there could be cited.
+      citations: { enabled: true },
       ...(fetch.maxContentTokens ? { max_content_tokens: Math.floor(fetch.maxContentTokens) } : {}),
     };
     tools.push(model.webFetchTool === 'web_fetch_20260318' ? { ...base, type: 'web_fetch_20260318' } : { ...base, type: 'web_fetch_20250910' });
@@ -110,7 +115,7 @@ export function buildRequest(
     model: modelId,
     max_tokens: maxTokens,
     messages: toMessageParams(input.messages),
-    cache_control: { type: 'ephemeral' },
+    ...(input.cache === false ? {} : { cache_control: { type: 'ephemeral' as const } }),
     ...(system.trim() ? { system } : {}),
     ...(model.adaptiveThinking ? { thinking: { type: 'adaptive', display: showThinking ? 'summarized' : 'omitted' } } : {}),
     ...(Object.keys(outputConfig).length ? { output_config: outputConfig } : {}),

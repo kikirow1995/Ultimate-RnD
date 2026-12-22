@@ -97,7 +97,7 @@ or choose **Customise** to change them for this run.
 
 | Choice | Options |
 | --- | --- |
-| Models | A model for each role: lead planner, research agents, writer, utility. The default is Claude Opus 5.5 for every role. Fable, Opus, Sonnet and Haiku models are available, and your key's model list is read from the API. |
+| Models | A model for each role: lead planner, research agents, writer, utility. The default is Claude Opus 5.6 for every role. Fable, Opus, Sonnet and Haiku models are available, and your key's model list is read from the API. |
 | Effort | Low, Medium, High, Extra high or Max. This is clamped to what each model supports. |
 | Agents | 1–12 research agents, with 1–20 web searches each. |
 | Depth | Quick brief, Standard or Deep dive. These are presets for agents, searches, length and fact-checking. |

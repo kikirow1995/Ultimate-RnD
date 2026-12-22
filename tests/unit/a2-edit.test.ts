@@ -160,7 +160,7 @@ describe('editDocument: one section', () => {
   });
 
   it('rejects a section that is not in the document', async () => {
-    await expect(editDocument({ doc: paper(), instruction: 'Rewrite', sectionId: 'h-missing' })).rejects.toThrow("That section isn't in the document");
+    await expect(editDocument({ doc: paper(), instruction: 'Rewrite', sectionId: 'h-missing' })).rejects.toThrow("That section isn’t in the document");
     expect(claude).not.toHaveBeenCalled();
   });
 });
@@ -185,9 +185,9 @@ describe('editDocument: blocks and failures', () => {
     replies('', { refused: true, refusalCategory: 'bio', stopReason: 'refusal' });
     await expect(editDocument({ doc: paper(), instruction: 'Expand' })).rejects.toBeInstanceOf(RefusalError);
     replies(`\n${SUMMARY_MARKER} Nothing.`);
-    await expect(editDocument({ doc: paper(), instruction: 'Expand' })).rejects.toThrow(/didn't send back any text/);
+    await expect(editDocument({ doc: paper(), instruction: 'Expand' })).rejects.toThrow(/didn’t send back any text/);
     replies(`## Findings\n${SUMMARY_MARKER} Nothing.`);
-    await expect(editDocument({ doc: paper(), instruction: 'Expand', sectionId: 'h-findings' })).rejects.toThrow(/didn't send back any text/);
+    await expect(editDocument({ doc: paper(), instruction: 'Expand', sectionId: 'h-findings' })).rejects.toThrow(/didn’t send back any text/);
     await expect(editDocument({ doc: paper(), instruction: '  ' })).rejects.toThrow('Describe the change');
   });
 

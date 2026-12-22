@@ -41,7 +41,7 @@ export function DocTitle({ doc }: { doc: Pick<Doc, 'id' | 'title'> }) {
     if (!save || !next || next === doc.title) return;
     updateDoc(doc.id, { title: next }).catch((err: unknown) => {
       console.error('[doc] rename failed', err);
-      toast({ title: "Couldn't rename the document", description: 'Please try again.', tone: 'danger' });
+      toast({ title: 'Couldn’t rename the document', description: 'Please try again.', tone: 'danger' });
     });
   };
 

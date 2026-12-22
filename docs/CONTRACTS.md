@@ -109,6 +109,32 @@ final report and implement a fallback without it.
   `glass` / `backdrop-blur` bars inside pages blur correctly once the entrance ends. Don't
   add `both`/`forwards` fills to ancestors of fixed or blurred elements.
 
+### Words and conventions in the interface (glossary)
+
+Apply these to every user-facing string. Code identifiers, route paths (`#/trash`), stored
+values and model-facing prompts stay as they are.
+
+| Use | Not | Notes |
+| --- | --- | --- |
+| **Bin** (a place, always capitalised: "Move to Bin", "The Bin is empty", "Empty Bin", "Restore from Bin") | Trash, trash | British usage. The page title is "Bin". |
+| **document(s)** | doc(s) | Counts too: "3 documents · 2 folders", "1 document". |
+| **Library (top level)** | Unfiled, "the top level of your Library", Root | As a destination or location (pickers, move targets, breadcrumbs, "Filed in"). |
+| **Not in a folder** | Unfiled | As a filter or tile for documents that have no folder. |
+| **›** between folder names | / | "Work › Market research". When rendered as elements, mark the separator `aria-hidden`. |
+| **System** (theme option) | Auto | Theme options everywhere read "Light · Dark · System", in that order. |
+| **Extra high** (effort) | X-high | If a tile is too narrow for the visible text, its accessible name must still start with the visible text (WCAG 2.5.3). |
+| **for example** | e.g. | In sentences: "For example: …". |
+| **Back** with a `ChevronLeft` icon | ← `ArrowLeft` | Icon-only round button in compact top bars (document, mission control, the collapsed page bar); "‹ Back" text in the large page header and in-step wizard footers. × only closes sheets, dialogs and the composer. |
+| **Sparkles** icon | Plus, FlaskConical | For every "start new research" entry point. Plus stays for "new folder" / "new note". |
+| ’ (U+2019) for apostrophes, ‘ ’ and “ ” for quotation marks | ' and " | In UI strings, toasts, errors and sample text. Not in prompts, CSS, code or JSON. Tests should match either form, e.g. `/couldn[’']t/`. |
+| en-GB | en, en-US | `lang="en-GB"`; format dates and numbers with `'en-GB'` (never the browser default locale) so "17 December 2026", "1,234". |
+
+Focus: never hard-code `outline-accent` / `ring-accent` for focus. Use the global
+`:focus-visible` style (`--focus-ring`, ≥ 3:1 in both themes) or
+`outline-[var(--focus-ring)]` / `ring-[var(--focus-ring)]`; don't clip it with
+`overflow-hidden` on the focused element (use `outline-offset` inside, or a ring on an
+inner element).
+
 ## Checking your work
 
 ```bash
@@ -238,9 +264,9 @@ API key (`src/stores/apiKey.ts`): `getApiKey()`, `setApiKey(key, remember)`, `cl
 `useApiKey()`, `maskKey()`, `looksLikeApiKey()`. Stored only in localStorage (remember) or
 sessionStorage. **Never** put it in IndexedDB, exports, backups, logs or error messages.
 
-Models (`src/lib/models.ts`): `MODEL_CATALOG`, `DEFAULT_MODEL` (`claude-opus-5-5`),
+Models (`src/lib/models.ts`): `MODEL_CATALOG`, `DEFAULT_MODEL` (`claude-opus-5-6`),
 `DEFAULT_ROLE_MODELS`, `ROLE_INFO`, `EFFORT_INFO`, `EFFORT_ORDER`, `getModelInfo`,
-`effortFor(model, wanted)`, `usageFromApi`, `addUsage`, `emptyUsage`,
+`effortFor(model, wanted)`, `capEffort(effort, max)`, `usageFromApi`, `addUsage`, `emptyUsage`,
 `estimateResearchCost`. Live-aware helpers in `src/lib/modelsLive.ts`: `liveModelInfo(id)`,
 `useModelInfo(id)`, `useModelChoices()`.
 
@@ -352,19 +378,27 @@ coding. Key facts:
 
 - Browser client: `new Anthropic({ apiKey, dangerouslyAllowBrowser: true })`. SDK 1.23 sends
   API version 2026-10-21.
-- Default model `claude-opus-5-5`. Never silently downgrade; the user picks models.
+- Default model `claude-opus-5-6`. Never silently downgrade; the user picks models. Opus 5.6
+  and the Fable 5 models need the account's standard 30-day data retention: an organisation
+  with zero data retention gets a 400, which `describeError` explains (Opus 5.5 works there).
+  `ModelInfo.note` says so in the model pickers.
 - Thinking: `thinking: { type: 'adaptive', display: 'summarized' }` to stream readable
-  reasoning summaries (`display: 'omitted'` otherwise). Opus 5.5 cannot disable thinking;
-  `budget_tokens` → 400 on current models. Haiku 4.5 (legacy) has no adaptive thinking and
+  reasoning summaries (`display: 'omitted'` otherwise). Opus and Sonnet 5.6 and Opus 5.5
+  cannot disable thinking, and 5.6 sends each summary only when its thinking block ends, so
+  show progress in another way. `budget_tokens` → 400 on current models. Haiku 4.5 (legacy) has no adaptive thinking and
   no effort: send neither.
-- Effort: `output_config: { effort }` (`low|medium|high|xhigh|max`). Opus 5.5 and Haiku 5.5
-  default to `medium`, so always set it explicitly; clamp with `effortFor()`.
+- Effort: `output_config: { effort }` (`low|medium|high|xhigh|max`). Opus 5.6/5.5, Sonnet 5.6
+  and Haiku 5.5 default to `medium`, so always set it explicitly; clamp with `effortFor()`.
 - No `temperature`/`top_p`/`top_k` (400 on this API version). No assistant prefill.
-- Forced `tool_choice` (`any`/`tool`) → 400 on Opus 5.5 / Sonnet 5.5 / Fable 5.2: use
+- Forced `tool_choice` (`any`/`tool`) → 400 on Opus and Sonnet 5.5/5.6 and Fable 5.1/5.2: use
   structured outputs (`output_config: { format: { type: 'json_schema', schema } }` or
   `client.messages.parse` with `zodOutputFormat` from `@anthropic-ai/sdk/helpers/zod`) for
   JSON. Schemas: `additionalProperties: false` on every object, no recursion, no numeric
-  min/max or string length constraints.
+  min/max or string length constraints. On 5.6, `stop_reason: 'schema_enforcement_failed'`
+  means the reply is unusable: throw it away and send the original request again.
+- **Replaying a conversation is append-only** on current models: once a turn with thinking
+  blocks is sent back, changing `system`, `tools` or any earlier message is a 400. Changing
+  `max_tokens`, effort or caching is fine.
 - Structured outputs are **incompatible with citations**, so never combine `output_config.format`
   with web search. Research agents return free text; planning/finalising/organising use
   structured output without tools.
@@ -375,13 +409,18 @@ coding. Key facts:
   appeared in the conversation. Tool errors come back with HTTP 200 as an error object inside
   `web_search_tool_result.content` (object instead of array). Results carry `url`, `title`,
   `page_age`. Text blocks carry `citations` (`web_search_result_location` with `url`,
-  `title`, `cited_text`).
+  `title`, `cited_text`). Opened pages are cited by document title only
+  (`citations: { enabled: true }` on the fetch tool); `CitationReader`
+  (`src/ai/transport/blocks.ts`) works out which page is meant.
 - `stop_reason: 'pause_turn'`: append the assistant content unchanged and send again
-  (cap ~5 continuations). Pass the last `container.id` back as `container` if present.
+  (`maxContinuations`, default 5; still paused after that throws `UnfinishedTurnError`). Pass the last `container.id` back as `container` if present.
+- Cut-off replies: `isCutOff(stopReason)` covers `max_tokens` and
+  `model_context_window_exceeded`. To carry on after `max_tokens`, send `resumable(content)`
+  back as the assistant turn and ask for the rest.
 - Refusals: check `stop_reason === 'refusal'` before reading content. **Server-side
   fallbacks are on by default** (setting `serverFallbacks`): use `client.beta.messages` with
   `betas: ['server-side-fallback-2026-07-01']` and `fallbacks: 'default'` for models whose
-  `ModelInfo.serverFallback` is true (Fable 5.2/5.1, Opus 5.5/5, Sonnet 5.5; not Haiku, not
+  `ModelInfo.serverFallback` is true (Fable 5.x, Opus 5 and later, Sonnet 5.5 and later; not Haiku, not
   4.x). Response may contain `{type:'fallback', from:{model}, to:{model}}` content blocks;
   `usage.iterations` may contain `fallback_message` entries.
 - In API version 2026-10-21 never put text blocks with non-empty `citations` into a **user**
@@ -389,7 +428,8 @@ coding. Key facts:
   their content blocks unchanged (thinking blocks included).
 - Streaming: `client.messages.stream(params, { signal })` (or `client.beta.messages.stream`);
   events `content_block_start/delta/stop`, `message_delta`; `.finalMessage()`. Use
-  max_tokens up to 64000 when streaming. Opus 5.5 has 1M context, 128K max output.
+  max_tokens as a ceiling, not a cost: only what is written is billed. Current Opus, Sonnet and
+  Fable models have a 1M context and 128K max output.
 - Prompt caching: top-level `cache_control: { type: 'ephemeral' }` on the request (auto
   caching), keep system prompts byte-stable.
 - Usage: `input_tokens`, `output_tokens`, `cache_read_input_tokens`,

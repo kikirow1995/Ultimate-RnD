@@ -165,7 +165,7 @@ export function ResearchSection() {
         </SettingsRow>
         <SwitchRow
           label="Safety fallbacks"
-          description="Fable, Opus 5 and later, and Sonnet 5.5 can decline a request that trips their safety checks, even a harmless one. With this on, Anthropic re-runs it on a fallback model in the same request, billed at that model’s price, so your research keeps going. With it off, that step stops."
+          description="Fable, Opus 5 and later, and Sonnet 5.5 and later can decline a request that trips their safety checks, even a harmless one. With this on, Anthropic re-runs it on a fallback model in the same request, billed at that model’s price, so your research keeps going. With it off, that step stops."
           checked={serverFallbacks}
           onChange={(v) => set({ serverFallbacks: v })}
         />

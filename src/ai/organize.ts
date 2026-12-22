@@ -84,7 +84,7 @@ async function readLibrary(): Promise<Library> {
 }
 
 function unmatchedWarning(n: number): string[] {
-  return n ? [`Skipped ${plural(n, 'suggestion')} that didn't match anything in your library.`] : [];
+  return n ? [`Skipped ${plural(n, 'suggestion')} that didn’t match anything in your library.`] : [];
 }
 
 function context(ws: Workspace, lib: Library): { aliases: Aliases; refs: RefResolver; folders: string[] } {
@@ -196,7 +196,7 @@ async function planInStages(ws: Workspace, scope: OrganizeScope, lib: Library, s
   const placed = new Set(placements.map((p) => refs.doc(p.doc)));
   const missed = ws.docs.filter((d) => !placed.has(d.id)).length;
   const warnings = unmatchedWarning(refs.unresolved);
-  if (missed) warnings.push(`${plural(missed, 'document')} stayed where ${missed === 1 ? 'it was' : 'they were'} because Claude didn't place ${missed === 1 ? 'it' : 'them'}.`);
+  if (missed) warnings.push(`${plural(missed, 'document')} stayed where ${missed === 1 ? 'it was' : 'they were'} because Claude didn’t place ${missed === 1 ? 'it' : 'them'}.`);
   return { plan, warnings };
 }
 
@@ -231,7 +231,7 @@ export async function proposeOrganization(
       onProgress: (done, total) => progress(`Summarising documents (${done} of ${total})…`),
     });
     if (outcome.failed)
-      warnings.push(`Couldn't summarise ${plural(outcome.failed, 'document')}, so Claude went by ${outcome.failed === 1 ? 'its' : 'their'} title and opening text.`);
+      warnings.push(`Couldn’t summarise ${plural(outcome.failed, 'document')}, so Claude went by ${outcome.failed === 1 ? 'its' : 'their'} title and opening text.`);
     if (outcome.changes.length) {
       metadata = outcome.changes;
       const patches = new Map(metadata.map((c) => [c.id, c.patch]));

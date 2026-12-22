@@ -5,6 +5,7 @@
  * renumbering so a document's first citation is [1].
  */
 import type { CallResult, FoundSource } from '@/ai/call';
+import { CitationReader } from '@/ai/transport/blocks';
 import { normaliseUrl } from '@/db/repo';
 import { domainOf, safeHref, truncate } from '@/lib/utils';
 import type { AgentState, Source } from '@/types';
@@ -48,7 +49,8 @@ export class SourceRegistry {
 /* ───────────────────────── Findings from a cited answer ───────────────────────── */
 
 type Block = Record<string, unknown>;
-type Part = { kind: 'text'; text: string } | { kind: 'tool' };
+/** The parts of an answer in order: its text, and the places where tools or reasoning came in between. */
+type Part = { kind: 'text'; text: string } | { kind: 'tool' } | { kind: 'pause' };
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 const REPORT_HEADING_RE = /^#{1,4}[ \t]*findings report\b.*$/gim;
@@ -69,38 +71,31 @@ export interface Findings {
   text: string;
   /** Every URL the agent searched up, fetched or cited. */
   urls: string[];
+  /** The agent got as far as its "## Findings report" heading. */
+  hasReport: boolean;
 }
 
 /**
  * Convert an agent's answer into findings text. Citations come back as structured objects
- * on text blocks (web_search_result_location with url/title/cited_text); each cited block
- * gets the registry number(s) of its sources. Bracketed numbers the model typed itself are
- * removed: they would not match the registry.
+ * on text blocks: search results by URL, opened pages by title and quote (CitationReader
+ * works out which page). Each cited block gets the registry number(s) of its sources.
+ * Bracketed numbers the model typed itself are removed: they would not match the registry.
  */
-export function extractFindings(result: CallResult, registry: SourceRegistry, agentId: string): Findings {
+export function extractFindings(result: Pick<CallResult, 'content' | 'searchResults' | 'citations' | 'text'>, registry: SourceRegistry, agentId: string): Findings {
   const urls = new Set<string>();
   const keep = (s: Source | undefined) => {
     if (s) urls.add(s.url);
     return s;
   };
-  const fetchedByTitle = new Map<string, string>();
+  const reader = new CitationReader();
   const parts: Part[] = [];
 
   for (const r of result.searchResults) keep(registry.add(r, agentId));
 
-  const resolve = (c: Block): Source | undefined => {
-    const snippet = str(c.cited_text);
-    const url = str(c.url);
-    if (url) return keep(registry.add({ url, title: str(c.title) ?? '', snippet }, agentId));
-    const docTitle = str(c.document_title);
-    const fetched = docTitle ? fetchedByTitle.get(docTitle) : undefined;
-    return fetched ? keep(registry.add({ url: fetched, title: docTitle ?? '', snippet }, agentId)) : undefined;
-  };
-
   for (const block of result.content) {
+    const cited = reader.read(block);
     if (block.type === 'text') {
-      const citations = Array.isArray(block.citations) ? (block.citations as Block[]) : [];
-      const numbers = [...new Set(citations.map(resolve).flatMap((s) => (s ? [s.n] : [])))];
+      const numbers = [...new Set(cited.flatMap((c) => keep(registry.add(c, agentId))?.n ?? []))];
       parts.push({ kind: 'text', text: attachMarker(removeCitationsFromText(str(block.text) ?? ''), numbers) });
     } else if (block.type === 'web_search_tool_result') {
       if (Array.isArray(block.content)) {
@@ -113,38 +108,46 @@ export function extractFindings(result: CallResult, registry: SourceRegistry, ag
     } else if (block.type === 'web_fetch_tool_result') {
       const page = block.content as Block | undefined;
       const url = page && str(page.url);
-      if (url) {
-        const doc = page.content as Block | undefined;
-        const title = doc ? str(doc.title) : undefined;
-        if (title) fetchedByTitle.set(title, url);
-        keep(registry.add({ url, title: title ?? '' }, agentId));
-      }
+      if (url) keep(registry.add({ url, title: str((page.content as Block | undefined)?.title) ?? '' }, agentId));
       parts.push({ kind: 'tool' });
     } else if (block.type === 'server_tool_use') {
       parts.push({ kind: 'tool' });
+    } else if (block.type === 'thinking' || block.type === 'redacted_thinking') {
+      parts.push({ kind: 'pause' });
     }
   }
   for (const c of result.citations) keep(registry.add(c, agentId));
 
-  return { text: reportText(parts, result.text), urls: [...urls] };
+  return { ...reportText(parts, result.text), urls: [...urls] };
+}
+
+/** Text in reading order. What was written before and after a tool call are separate paragraphs. */
+function joinParts(parts: Part[]): string {
+  let out = '';
+  let gap = false;
+  for (const p of parts) {
+    if (p.kind !== 'text') {
+      gap = true;
+      continue;
+    }
+    if (!p.text) continue;
+    out += (gap && out && !/\s$/.test(out) ? '\n\n' : '') + p.text;
+    gap = false;
+  }
+  return out;
 }
 
 /** The final report: from the last "## Findings report" heading, else the text after the last tool call. */
-function reportText(parts: Part[], fallback: string): string {
-  const texts = parts.flatMap((p) => (p.kind === 'text' ? [p.text] : []));
-  const full = texts.length ? texts.join('') : removeCitationsFromText(fallback);
+function reportText(parts: Part[], fallback: string): { text: string; hasReport: boolean } {
+  const full = parts.some((p) => p.kind === 'text') ? joinParts(parts) : removeCitationsFromText(fallback);
   const headings = [...full.matchAll(REPORT_HEADING_RE)];
   if (headings.length) {
     const last = headings[headings.length - 1];
-    return full.slice((last.index ?? 0) + last[0].length).trim();
+    return { text: full.slice((last.index ?? 0) + last[0].length).trim(), hasReport: true };
   }
   const lastTool = parts.findLastIndex((p) => p.kind === 'tool');
-  const tail = parts
-    .slice(lastTool + 1)
-    .flatMap((p) => (p.kind === 'text' ? [p.text] : []))
-    .join('')
-    .trim();
-  return tail.length >= MIN_TAIL ? tail : full.trim();
+  const tail = joinParts(parts.slice(lastTool + 1)).trim();
+  return { text: tail.length >= MIN_TAIL ? tail : full.trim(), hasReport: false };
 }
 
 /* ───────────────────────── Evidence and renumbering ───────────────────────── */

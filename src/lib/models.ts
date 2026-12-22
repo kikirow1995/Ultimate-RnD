@@ -33,8 +33,14 @@ export interface ModelInfo {
   webSearchTool: 'web_search_20260318' | 'web_search_20250305';
   webFetchTool: 'web_fetch_20260318' | 'web_fetch_20250910';
   structuredOutputs: boolean;
+  /** Higher prices ($/MTok) once a prompt is longer than `above` tokens. */
+  longPrompt?: { above: number; inputPrice: number; outputPrice: number; cacheReadPrice: number; cacheWritePrice: number };
   /** Shown as a pill in the picker. */
   badge?: string;
+  /** Something to know before choosing it (shown under the blurb). */
+  note?: string;
+  /** Due to be switched off (the Models API says so): still works, but better not picked anew. */
+  deprecated?: boolean;
   /** Listed in the picker by default (others appear only if the Models API returns them). */
   featured: boolean;
 }
@@ -49,153 +55,223 @@ const base = {
   webSearchTool: 'web_search_20260318' as const,
   webFetchTool: 'web_fetch_20260318' as const,
   structuredOutputs: true,
+  serverFallback: false,
+  featured: false,
 };
+
+/** Prices in the order input, output, cache read, 5-minute cache write ($/MTok). */
+const prices = (inputPrice: number, outputPrice: number, cacheReadPrice: number, cacheWritePrice: number) => ({
+  inputPrice,
+  outputPrice,
+  cacheReadPrice,
+  cacheWritePrice,
+});
+
+/** Effort levels before "xhigh" arrived with Opus 4.7. */
+const EFFORTS_NO_XHIGH: Effort[] = ['low', 'medium', 'high', 'max'];
+
+/** Some models only run for organisations that let Anthropic keep requests for 30 days (the normal setting). */
+const RETENTION_NOTE = 'Needs the standard 30-day data retention on your Claude account.';
 
 export const MODEL_CATALOG: ModelInfo[] = [
   {
     ...base,
+    ...prices(8, 40, 0.2, 10),
     id: 'claude-fable-5-2',
     name: 'Claude Fable 5.2',
     family: 'fable',
     blurb: 'Most capable. Deepest reasoning for the hardest research.',
-    inputPrice: 8,
-    outputPrice: 40,
-    cacheReadPrice: 0.2,
-    cacheWritePrice: 10,
+    note: RETENTION_NOTE,
     serverFallback: true,
     badge: 'Most capable',
     featured: true,
   },
   {
     ...base,
-    id: 'claude-opus-5-5',
-    name: 'Claude Opus 5.5',
+    ...prices(4, 20, 0.2, 5),
+    id: 'claude-opus-5-6',
+    name: 'Claude Opus 5.6',
     family: 'opus',
     blurb: 'Excellent all-rounder for long, careful research and writing.',
-    inputPrice: 4,
-    outputPrice: 20,
-    cacheReadPrice: 0.2,
-    cacheWritePrice: 5,
+    note: RETENTION_NOTE,
     serverFallback: true,
     badge: 'Recommended',
     featured: true,
   },
   {
     ...base,
-    id: 'claude-sonnet-5-5',
-    name: 'Claude Sonnet 5.5',
+    ...prices(2, 10, 0.1, 2.5),
+    id: 'claude-sonnet-5-6',
+    name: 'Claude Sonnet 5.6',
     family: 'sonnet',
     blurb: 'Fast and smart. Great for parallel research agents.',
-    inputPrice: 2,
-    outputPrice: 10,
-    cacheReadPrice: 0.1,
-    cacheWritePrice: 2.5,
     serverFallback: true,
     badge: 'Balanced',
     featured: true,
   },
   {
     ...base,
+    ...prices(0.1, 0.5, 0.01, 0.125),
+    longPrompt: { above: 100_000, inputPrice: 0.5, outputPrice: 2.5, cacheReadPrice: 0.05, cacheWritePrice: 0.625 },
     id: 'claude-haiku-5-5',
     name: 'Claude Haiku 5.5',
     family: 'haiku',
     blurb: 'Fastest and cheapest. Good for quick briefs and utility work.',
-    inputPrice: 0.1,
-    outputPrice: 0.5,
-    cacheReadPrice: 0.01,
-    cacheWritePrice: 0.125,
-    serverFallback: false,
     badge: 'Fastest',
     featured: true,
   },
   {
     ...base,
+    ...prices(4, 20, 0.2, 5),
+    id: 'claude-opus-5-5',
+    name: 'Claude Opus 5.5',
+    family: 'opus',
+    blurb: 'Previous Opus release, at the same price.',
+    serverFallback: true,
+  },
+  {
+    ...base,
+    ...prices(2, 10, 0.1, 2.5),
+    id: 'claude-sonnet-5-5',
+    name: 'Claude Sonnet 5.5',
+    family: 'sonnet',
+    blurb: 'Previous Sonnet release, at the same price.',
+    serverFallback: true,
+  },
+  {
+    ...base,
+    ...prices(10, 50, 0.25, 12.5),
     id: 'claude-fable-5-1',
     name: 'Claude Fable 5.1',
     family: 'fable',
     blurb: 'Previous Fable release.',
-    inputPrice: 10,
-    outputPrice: 50,
-    cacheReadPrice: 0.25,
-    cacheWritePrice: 12.5,
+    note: RETENTION_NOTE,
     serverFallback: true,
-    featured: false,
   },
   {
     ...base,
+    ...prices(10, 50, 1, 12.5),
+    id: 'claude-fable-5',
+    name: 'Claude Fable 5',
+    family: 'fable',
+    blurb: 'Earlier Fable release.',
+    note: RETENTION_NOTE,
+    serverFallback: true,
+  },
+  {
+    ...base,
+    ...prices(8, 40, 0.2, 10),
+    id: 'claude-mythos-5-2',
+    name: 'Claude Mythos 5.2',
+    family: 'mythos',
+    blurb: 'For organisations Anthropic has verified.',
+    note: RETENTION_NOTE,
+    serverFallback: true,
+  },
+  {
+    ...base,
+    ...prices(10, 50, 0.25, 12.5),
+    id: 'claude-mythos-5-1',
+    name: 'Claude Mythos 5.1',
+    family: 'mythos',
+    blurb: 'Previous Mythos release, for verified organisations.',
+    note: RETENTION_NOTE,
+    serverFallback: true,
+  },
+  {
+    ...base,
+    ...prices(10, 50, 1, 12.5),
+    id: 'claude-mythos-5',
+    name: 'Claude Mythos 5',
+    family: 'mythos',
+    blurb: 'Earlier Mythos release, for verified organisations.',
+    note: RETENTION_NOTE,
+    serverFallback: true,
+  },
+  {
+    ...base,
+    ...prices(5, 25, 0.5, 6.25),
     id: 'claude-opus-5',
     name: 'Claude Opus 5',
     family: 'opus',
-    blurb: 'Previous Opus release.',
-    inputPrice: 5,
-    outputPrice: 25,
-    cacheReadPrice: 0.5,
-    cacheWritePrice: 6.25,
+    blurb: 'Earlier Opus release.',
     serverFallback: true,
-    featured: false,
   },
   {
     ...base,
+    ...prices(2, 10, 0.2, 2.5),
     id: 'claude-sonnet-5',
     name: 'Claude Sonnet 5',
     family: 'sonnet',
-    blurb: 'Previous Sonnet release.',
-    inputPrice: 2,
-    outputPrice: 10,
-    cacheReadPrice: 0.2,
-    cacheWritePrice: 2.5,
-    serverFallback: false,
-    featured: false,
+    blurb: 'Earlier Sonnet release.',
   },
   {
     ...base,
+    ...prices(5, 25, 0.5, 6.25),
     id: 'claude-opus-4-8',
     name: 'Claude Opus 4.8',
     family: 'opus',
     blurb: 'Opus 4 series.',
-    inputPrice: 5,
-    outputPrice: 25,
-    cacheReadPrice: 0.5,
-    cacheWritePrice: 6.25,
-    serverFallback: false,
-    featured: false,
   },
   {
     ...base,
+    ...prices(5, 25, 0.5, 6.25),
+    id: 'claude-opus-4-7',
+    name: 'Claude Opus 4.7',
+    family: 'opus',
+    blurb: 'Opus 4 series.',
+  },
+  {
+    ...base,
+    ...prices(5, 25, 0.5, 6.25),
+    id: 'claude-opus-4-6',
+    name: 'Claude Opus 4.6',
+    family: 'opus',
+    blurb: 'Opus 4 series.',
+    efforts: EFFORTS_NO_XHIGH,
+  },
+  {
+    ...base,
+    ...prices(5, 25, 0.5, 6.25),
+    id: 'claude-opus-4-5',
+    name: 'Claude Opus 4.5',
+    family: 'opus',
+    blurb: 'Older Opus.',
+    contextWindow: 200_000,
+    maxOutput: 64_000,
+    efforts: ['low', 'medium', 'high'],
+    adaptiveThinking: false,
+    webSearchTool: 'web_search_20250305',
+    webFetchTool: 'web_fetch_20250910',
+    deprecated: true,
+    note: 'Anthropic is switching this model off on 22 January 2027.',
+  },
+  {
+    ...base,
+    ...prices(3, 15, 0.3, 3.75),
     id: 'claude-sonnet-4-6',
     name: 'Claude Sonnet 4.6',
     family: 'sonnet',
     blurb: 'Previous-generation Sonnet.',
-    inputPrice: 3,
-    outputPrice: 15,
-    cacheReadPrice: 0.3,
-    cacheWritePrice: 3.75,
-    efforts: ['low', 'medium', 'high', 'max'],
-    serverFallback: false,
-    featured: false,
+    efforts: EFFORTS_NO_XHIGH,
   },
   {
     ...base,
+    ...prices(1, 5, 0.1, 1.25),
     id: 'claude-haiku-4-5',
     name: 'Claude Haiku 4.5',
     family: 'haiku',
     blurb: 'Previous-generation Haiku (no effort control).',
-    inputPrice: 1,
-    outputPrice: 5,
-    cacheReadPrice: 0.1,
-    cacheWritePrice: 1.25,
     contextWindow: 200_000,
     maxOutput: 64_000,
     efforts: [],
     adaptiveThinking: false,
     webSearchTool: 'web_search_20250305',
     webFetchTool: 'web_fetch_20250910',
-    serverFallback: false,
-    featured: false,
   },
 ];
 
-export const DEFAULT_MODEL = 'claude-opus-5-5';
+export const DEFAULT_MODEL = 'claude-opus-5-6';
 
 export const DEFAULT_ROLE_MODELS: RoleModels = {
   lead: DEFAULT_MODEL,
@@ -228,6 +304,10 @@ export interface LiveModel {
   max_input_tokens?: number;
   max_tokens?: number;
   capabilities?: Record<string, unknown>;
+  /** 'active' | 'deprecated' | 'retired'. */
+  lifecycle?: string;
+  /** When Anthropic plans to switch it off (RFC 3339). */
+  retires_at?: string;
 }
 
 function familyOf(id: string): ModelFamily {
@@ -250,32 +330,34 @@ function versionOf(id: string): number {
 function guessModel(id: string, live?: LiveModel): ModelInfo {
   const family = familyOf(id);
   const v = versionOf(id);
-  const modern = v >= 4.6 || family === 'fable' || family === 'mythos';
-  const priceByFamily: Record<ModelFamily, [number, number]> = {
-    fable: [8, 40],
-    mythos: [8, 40],
+  const top = family === 'fable' || family === 'mythos';
+  const modern = v >= 4.6 || top;
+  // A newer release usually costs what the newest one in its family costs.
+  const newest = MODEL_CATALOG.find((m) => m.family === family && m.featured) ?? MODEL_CATALOG.find((m) => m.family === family);
+  const priced = newest && v >= versionOf(newest.id) ? newest : undefined;
+  const older: Record<ModelFamily, [number, number]> = {
+    fable: [10, 50],
+    mythos: [10, 50],
     opus: [5, 25],
     sonnet: [3, 15],
     haiku: [1, 5],
     other: [5, 25],
   };
-  const [inP, outP] = priceByFamily[family];
+  const [inP, outP] = older[family];
   return {
     ...base,
+    ...(priced
+      ? prices(priced.inputPrice, priced.outputPrice, priced.cacheReadPrice, priced.cacheWritePrice)
+      : prices(inP, outP, inP * 0.1, inP * 1.25)),
+    ...(priced?.longPrompt ? { longPrompt: priced.longPrompt } : {}),
     id,
     name: live?.display_name ?? id,
     family,
     blurb: 'Available on your account.',
-    inputPrice: inP,
-    outputPrice: outP,
-    cacheReadPrice: inP * 0.1,
-    cacheWritePrice: inP * 1.25,
-    efforts: modern ? ALL_EFFORTS : [],
+    efforts: v >= 4.7 || top ? ALL_EFFORTS : v >= 4.6 ? EFFORTS_NO_XHIGH : [],
     adaptiveThinking: modern,
     webSearchTool: modern ? 'web_search_20260318' : 'web_search_20250305',
     webFetchTool: modern ? 'web_fetch_20260318' : 'web_fetch_20250910',
-    serverFallback: false,
-    featured: false,
   };
 }
 
@@ -303,13 +385,22 @@ export function mergeLiveModel(info: ModelInfo, live?: LiveModel): ModelInfo {
     const effortSupported = leaf(caps, 'effort');
     if (effortSupported === false) out.efforts = [];
     else if (effortSupported === true) {
-      const levels = ALL_EFFORTS.filter((e) => leaf(caps, 'effort', e) !== false);
+      // A level the API says nothing about (xhigh is null on older models) keeps the catalog's answer.
+      const levels = ALL_EFFORTS.filter((e) => leaf(caps, 'effort', e) ?? info.efforts.includes(e));
       if (levels.length) out.efforts = levels;
     }
     const adaptive = leaf(caps, 'thinking', 'types', 'adaptive');
     if (adaptive !== undefined) out.adaptiveThinking = adaptive;
     const so = leaf(caps, 'structured_outputs');
     if (so !== undefined) out.structuredOutputs = so;
+  }
+  if (live.lifecycle && live.lifecycle !== 'active') {
+    out.deprecated = true;
+    const day = live.retires_at ? new Date(live.retires_at) : undefined;
+    out.note =
+      day && !Number.isNaN(day.getTime())
+        ? `Anthropic is switching this model off on ${day.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}.`
+        : 'Anthropic is retiring this model.';
   }
   return out;
 }
@@ -326,6 +417,11 @@ export function effortFor(model: ModelInfo, wanted: Effort): Effort | undefined 
   const idx = ALL_EFFORTS.indexOf(wanted);
   for (let i = idx; i >= 0; i--) if (model.efforts.includes(ALL_EFFORTS[i])) return ALL_EFFORTS[i];
   return model.efforts[0];
+}
+
+/** `effort`, but no higher than `max`. */
+export function capEffort(effort: Effort, max: Effort): Effort {
+  return ALL_EFFORTS.indexOf(effort) > ALL_EFFORTS.indexOf(max) ? max : effort;
 }
 
 /** Price per web search (USD). $10 per 1,000 searches. */
@@ -361,12 +457,9 @@ export function usageFromApi(modelId: string, u: RawUsage | null | undefined): U
   const cacheWrite = u?.cache_creation_input_tokens ?? 0;
   const searches = u?.server_tool_use?.web_search_requests ?? 0;
   const fetches = u?.server_tool_use?.web_fetch_requests ?? 0;
-  // Haiku 5.5 is priced higher above 100K prompt tokens.
-  const longPrompt = m.id === 'claude-haiku-5-5' && input + cacheRead + cacheWrite > 100_000;
-  const inP = longPrompt ? 0.5 : m.inputPrice;
-  const outP = longPrompt ? 2.5 : m.outputPrice;
+  const p = m.longPrompt && input + cacheRead + cacheWrite > m.longPrompt.above ? m.longPrompt : m;
   const cost =
-    (input * inP + output * outP + cacheRead * m.cacheReadPrice + cacheWrite * m.cacheWritePrice) / 1_000_000 +
+    (input * p.inputPrice + output * p.outputPrice + cacheRead * p.cacheReadPrice + cacheWrite * p.cacheWritePrice) / 1_000_000 +
     searches * WEB_SEARCH_PRICE;
   return {
     inputTokens: input,

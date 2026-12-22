@@ -26,4 +26,4 @@ export const CONTINUE_REQUEST =
   "Your reply was cut off by the length limit. Continue the conversion exactly where it stopped, even mid-sentence. Don't repeat anything, and add no preamble.";
 
 /** Added at the end when the file was too long to convert in full. */
-export const TRUNCATED_NOTE = '> [!NOTE]\n> This file is too long to convert in full, so the end is missing.';
+export const TRUNCATED_NOTE = '> [!NOTE]\n> This file is too long to convert in one go, so the end is missing. To get all of it, split the PDF into smaller files and import those.';

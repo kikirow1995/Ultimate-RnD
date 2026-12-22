@@ -155,7 +155,7 @@ function ImporterDialog({ open, req }: { open: boolean; req: ImporterRequest }) 
     } catch (err) {
       console.error('[library] import failed', err);
       const p = await toProblem(err, 'Importing');
-      toast({ title: "Couldn't import the files", description: p.message, tone: 'danger' });
+      toast({ title: 'Couldn’t import the files', description: p.message, tone: 'danger' });
       setPhase('pick');
     } finally {
       if (abortRef.current === controller) abortRef.current = null;

@@ -110,7 +110,7 @@ function tokenize(src: string): Token[] {
         continue outer;
       }
     }
-    throw new FormulaError(`Unexpected character "${ch}" ${at(i)}`, i);
+    throw new FormulaError(`Unexpected character “${ch}” ${at(i)}`, i);
   }
   tokens.push({ type: 'end', text: '', pos: src.length });
   return tokens;
@@ -163,7 +163,7 @@ const ARITY: Record<FnName, [number, number]> = {
 };
 const FUNCTION_NAMES = Object.keys(ARITY) as FnName[];
 
-const describeToken = (t: Token) => (t.type === 'end' ? 'the end of the formula' : `"${t.text}"`);
+const describeToken = (t: Token) => (t.type === 'end' ? 'the end of the formula' : `“${t.text}”`);
 
 /** Closest known name (edit distance ≤ 2, or a case-only difference). */
 function suggest(name: string, known: readonly string[]): string | undefined {
@@ -207,8 +207,8 @@ class Parser {
     if (this.peek().type === 'end') throw new FormulaError('The formula is empty', 0);
     const node = this.expr(0);
     const t = this.peek();
-    if (t.type === ')') throw new FormulaError(`Unexpected ")" ${at(t.pos)}: there is no "(" to close`, t.pos);
-    if (t.type === ',') throw new FormulaError(`Unexpected "," ${at(t.pos)}: commas only separate function arguments`, t.pos);
+    if (t.type === ')') throw new FormulaError(`Unexpected “)” ${at(t.pos)}: there is no “(” to close`, t.pos);
+    if (t.type === ',') throw new FormulaError(`Unexpected “,” ${at(t.pos)}: commas only separate function arguments`, t.pos);
     return node;
   }
 
@@ -233,7 +233,7 @@ class Parser {
       const [lbp, rbp] = INFIX[op];
       if (lbp < minBp) break;
       if (COMPARISONS.has(op)) {
-        if (compared) throw new FormulaError(`Comparisons can't be chained ${at(t.pos)}: use if(…) to combine conditions`, t.pos);
+        if (compared) throw new FormulaError(`Comparisons can’t be chained ${at(t.pos)}: use if(…) to combine conditions`, t.pos);
         compared = true;
       }
       this.next();
@@ -247,7 +247,7 @@ class Parser {
     const t = this.peek();
     if (t.type === 'end' || t.type === ')' || t.type === ',' || (t.type === 'op' && t.text !== '-' && t.text !== '+')) {
       const hint = op.text === '%' ? ' (% is the remainder operator; write x / 100 for a percentage)' : '';
-      throw new FormulaError(`Expected a value after "${op.text}" ${at(op.pos)} but found ${describeToken(t)}${hint}`, t.pos);
+      throw new FormulaError(`Expected a value after “${op.text}” ${at(op.pos)} but found ${describeToken(t)}${hint}`, t.pos);
     }
     return this.expr(bp);
   }
@@ -262,7 +262,7 @@ class Parser {
       case '(': {
         const inner = this.expr(0);
         const close = this.next();
-        if (close.type !== ')') throw new FormulaError(`Missing ")" to close the "(" ${at(t.pos)}`, close.pos);
+        if (close.type !== ')') throw new FormulaError(`Missing “)” to close the “(” ${at(t.pos)}`, close.pos);
         return inner;
       }
       case 'op':
@@ -270,9 +270,9 @@ class Parser {
           const arg = this.operand(t, PREFIX_BP);
           return t.text === '-' ? { kind: 'neg', arg } : arg;
         }
-        throw new FormulaError(`Expected a number, name or "(" ${at(t.pos)} but found "${t.text}"`, t.pos);
+        throw new FormulaError(`Expected a number, name or “(” ${at(t.pos)} but found “${t.text}”`, t.pos);
       default:
-        throw new FormulaError(`Expected a number, name or "(" ${at(t.pos)} but found ${describeToken(t)}`, t.pos);
+        throw new FormulaError(`Expected a number, name or “(” ${at(t.pos)} but found ${describeToken(t)}`, t.pos);
     }
   }
 
@@ -280,9 +280,9 @@ class Parser {
     const name = t.text;
     if (!this.known.has(name)) {
       if ((FUNCTION_NAMES as string[]).includes(name.toLowerCase()))
-        throw new FormulaError(`"${name}" is a function ${at(t.pos)}: write ${name.toLowerCase()}(…)`, t.pos);
+        throw new FormulaError(`“${name}” is a function ${at(t.pos)}: write ${name.toLowerCase()}(…)`, t.pos);
       const hint = suggest(name, [...this.known]);
-      throw new FormulaError(`Unknown name "${name}" ${at(t.pos)}${hint ? `. Did you mean "${hint}"?` : ''}`, t.pos);
+      throw new FormulaError(`Unknown name “${name}” ${at(t.pos)}${hint ? `. Did you mean “${hint}”?` : ''}`, t.pos);
     }
     if (!this.refs.includes(name)) this.refs.push(name);
     return { kind: 'var', name };
@@ -293,7 +293,7 @@ class Parser {
     if (!(fn in ARITY)) {
       const hint = suggest(fn, FUNCTION_NAMES);
       throw new FormulaError(
-        `Unknown function "${t.text}" ${at(t.pos)}${hint ? `. Did you mean "${hint}"?` : `. Available: ${FUNCTION_NAMES.join(', ')}`}`,
+        `Unknown function “${t.text}” ${at(t.pos)}${hint ? `. Did you mean “${hint}”?` : `. Available: ${FUNCTION_NAMES.join(', ')}`}`,
         t.pos,
       );
     }
@@ -307,7 +307,7 @@ class Parser {
       }
     }
     const close = this.next();
-    if (close.type !== ')') throw new FormulaError(`Missing ")" to close ${fn}( ${at(open.pos)}`, close.pos);
+    if (close.type !== ')') throw new FormulaError(`Missing “)” to close ${fn}( ${at(open.pos)}`, close.pos);
     const [min, max] = ARITY[fn];
     if (args.length < min || args.length > max) {
       const want = min === max ? `${min}` : max === Infinity ? `at least ${min}` : `${min} or ${max}`;
@@ -374,7 +374,7 @@ function build(node: Node): Evaluator {
       const name = node.name;
       return (vars) => {
         const v = hasOwn(vars, name) ? vars[name] : undefined;
-        if (typeof v !== 'number') throw new FormulaError(`No value for "${name}"`);
+        if (typeof v !== 'number') throw new FormulaError(`No value for “${name}”`);
         return v;
       };
     }

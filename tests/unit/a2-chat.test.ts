@@ -178,14 +178,14 @@ describe('askDocument', () => {
 
     claude.mockResolvedValueOnce(answered(''));
     const empty = await askDocument({ docId: 'd1', question: 'Hello?' });
-    expect(empty.error).toMatch(/didn't write an answer/);
+    expect(empty.error).toMatch(/didn’t write an answer/);
   });
 
   it('rejects an empty question or a missing document without saving anything', async () => {
     await expect(askDocument({ docId: 'd1', question: '   ' })).rejects.toThrow('Type a question first.');
-    await expect(askDocument({ docId: 'gone', question: 'Hi?' })).rejects.toThrow("isn't available");
+    await expect(askDocument({ docId: 'gone', question: 'Hi?' })).rejects.toThrow("isn’t available");
     await db.docs.update('d1', { deletedAt: 5 });
-    await expect(askDocument({ docId: 'd1', question: 'Hi?' })).rejects.toThrow("isn't available");
+    await expect(askDocument({ docId: 'd1', question: 'Hi?' })).rejects.toThrow("isn’t available");
     expect(claude).not.toHaveBeenCalled();
     expect(await db.chats.count()).toBe(0);
   });
@@ -276,7 +276,7 @@ describe('askDocument: conversation history', () => {
     claude.mockRejectedValueOnce(rejected);
     const message = await askDocument({ docId: 'd1', question: 'First?' });
     expect(claude).toHaveBeenCalledTimes(1);
-    expect(message.error).toBe("Claude couldn't process this request: Bad thing");
+    expect(message.error).toBe("Claude couldn’t process this request: Bad thing");
   });
 });
 

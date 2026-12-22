@@ -72,7 +72,7 @@ export function paletteActions({ theme, installed }: ActionContext): PaletteActi
         try {
           await (await library()).createNote(ROOT_ID);
         } catch (err) {
-          fail("Couldn't create the note", err);
+          fail('Couldn’t create the note', err);
         }
       },
     },
@@ -82,7 +82,7 @@ export function paletteActions({ theme, installed }: ActionContext): PaletteActi
       icon: FileDown,
       section: 'create',
       keywords: 'upload pdf word markdown docx add',
-      run: () => library().then((m) => m.openImporter()).catch((err: unknown) => fail("Couldn't open the importer", err)),
+      run: () => library().then((m) => m.openImporter()).catch((err: unknown) => fail('Couldn’t open the importer', err)),
     },
     {
       id: 'organise',
@@ -90,7 +90,7 @@ export function paletteActions({ theme, installed }: ActionContext): PaletteActi
       icon: WandSparkles,
       section: 'create',
       keywords: 'organize tidy sort clean folders ai',
-      run: () => library().then((m) => m.openOrganizer()).catch((err: unknown) => fail("Couldn't open the organiser", err)),
+      run: () => library().then((m) => m.openOrganizer()).catch((err: unknown) => fail('Couldn’t open the organiser', err)),
     },
     { id: 'go-home', label: 'Home', icon: House, section: 'go', keywords: 'start dashboard today', run: () => go(paths.home) },
     { id: 'go-library', label: 'Library', icon: LibraryBig, section: 'go', keywords: 'folders documents all files', run: () => go(paths.library()) },
@@ -120,7 +120,7 @@ export function paletteActions({ theme, installed }: ActionContext): PaletteActi
         import('@/features/settings/sample')
           .then((m) => m.openOrAddSample())
           .then(({ doc }) => go(paths.doc(doc.id)))
-          .catch((err: unknown) => fail("Couldn't open the sample", err)),
+          .catch((err: unknown) => fail('Couldn’t open the sample', err)),
     },
   ];
   if (!installed)

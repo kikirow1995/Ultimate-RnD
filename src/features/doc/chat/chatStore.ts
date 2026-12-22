@@ -140,14 +140,14 @@ export async function askQuestion(docId: ID, question: string, webSearch: boolea
     cancelAnimationFrame(frame);
     const info = await import('@/ai/client')
       .then((m) => m.describeError(err))
-      .catch(() => ({ kind: 'unknown', title: "Couldn't get an answer", message: 'Please try again.', retryable: true }));
+      .catch(() => ({ kind: 'unknown', title: 'Couldn’t get an answer', message: 'Please try again.', retryable: true }));
     if (info.kind === 'aborted') patch(docId, () => ({ pending: null }));
     else
       patch(docId, () => ({
         pending: null,
         problem: {
           kind: info.kind,
-          title: info.kind === 'unknown' ? "Couldn't get an answer" : info.title,
+          title: info.kind === 'unknown' ? 'Couldn’t get an answer' : info.title,
           message: info.message,
           retryable: info.retryable || info.kind === 'unknown',
           question: q,

@@ -127,7 +127,7 @@ export function CitationSheet({ sources }: { sources: Source[] }) {
           </div>
         </div>
       ) : (
-        <p className="pb-4 text-[14.5px] text-fg-muted">This citation doesn't match a saved source.</p>
+        <p className="pb-4 text-[14.5px] text-fg-muted">This citation doesn’t match a saved source.</p>
       )}
     </Sheet>
   );

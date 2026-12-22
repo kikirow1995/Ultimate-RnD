@@ -9,7 +9,7 @@ const SOURCES_HEADING_RE = /^#{2,3}[ \t]+(?:sources|references|bibliography|work
 
 /** The NOTE shown on documents written without live web research. */
 export const KNOWLEDGE_NOTE =
-  "> [!NOTE]\n> This document was written from Claude's built-in knowledge, without live web research. Recent developments may be missing, so check important figures before relying on them.";
+  '> [!NOTE]\n> This document was written from Claude’s built-in knowledge, without live web research. Recent developments may be missing, so check important figures before relying on them.';
 
 const inFence = (markdown: string, offset: number) =>
   scanFencedBlocks(markdown).some((b) => offset >= b.start && offset < b.end);

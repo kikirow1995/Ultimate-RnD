@@ -44,7 +44,7 @@ describe('moveItems', () => {
     const work = await createFolder({ name: 'Work' });
     const sub = await createFolder({ name: 'Sub', parentId: work.id });
     expect(await moveItems({ docIds: [], folderIds: [work.id] }, sub.id)).toBe(false);
-    expect(lastToast()?.title).toMatch(/can't go inside itself/);
+    expect(lastToast()?.title).toMatch(/can’t go inside itself/);
     expect((await db.folders.get(work.id))?.parentId).toBe(ROOT_ID);
 
     const doc = await createDoc({ title: 'Here', folderId: work.id });

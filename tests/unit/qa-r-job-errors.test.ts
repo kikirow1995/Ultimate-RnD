@@ -73,6 +73,16 @@ describe('classifyJobError on the messages the app really stores', () => {
     expect(classifyJobError(empty).kind).toBe('billing');
   });
 
+  it('a full or blocked device is a storage problem, not a billing one', () => {
+    for (const name of ['QuotaExceededError', 'MissingAPIError']) {
+      const { message } = describeError(Object.assign(new Error('x'), { name }));
+      expect(classifyJobError(message), message).toMatchObject({ kind: 'storage', needsSettings: false });
+    }
+    for (const raw of ['QuotaExceededError', 'The quota has been exceeded.', 'Encountered full disk: out of storage space']) {
+      expect(classifyJobError(raw).kind, raw).toBe('storage');
+    }
+  });
+
   it('server errors stay generic and never ask for Settings', async () => {
     const friendly = describeError(await sdkError(apiErrors.server()));
     expect(classifyJobError(friendly.message)).toMatchObject({ kind: 'other', needsSettings: false });

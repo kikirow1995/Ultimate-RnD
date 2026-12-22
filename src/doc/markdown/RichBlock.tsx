@@ -23,17 +23,17 @@ export const BLOCK_NOUNS: Record<BlockLang, string> = {
 };
 
 const ERROR_TITLES: Record<BlockLang, string> = {
-  chart: "This chart couldn't be displayed",
-  datatable: "This table couldn't be displayed",
-  stats: "These key figures couldn't be displayed",
-  timeline: "This timeline couldn't be displayed",
-  mermaid: "This diagram couldn't be displayed",
-  scorecard: "This scorecard couldn't be displayed",
-  proscons: "This pros and cons list couldn't be displayed",
-  faq: "This FAQ couldn't be displayed",
-  calculator: "This calculator couldn't be displayed",
-  flashcards: "These flashcards couldn't be displayed",
-  quiz: "This quiz couldn't be displayed",
+  chart: 'This chart couldn’t be displayed',
+  datatable: 'This table couldn’t be displayed',
+  stats: 'These key figures couldn’t be displayed',
+  timeline: 'This timeline couldn’t be displayed',
+  mermaid: 'This diagram couldn’t be displayed',
+  scorecard: 'This scorecard couldn’t be displayed',
+  proscons: 'This pros and cons list couldn’t be displayed',
+  faq: 'This FAQ couldn’t be displayed',
+  calculator: 'This calculator couldn’t be displayed',
+  flashcards: 'These flashcards couldn’t be displayed',
+  quiz: 'This quiz couldn’t be displayed',
 };
 
 /** Typical rendered height per block type, so placeholders do not make the page jump. */

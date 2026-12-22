@@ -87,7 +87,7 @@ function MoveDialog({ open, req, index }: { open: boolean; req: MoveRequest; ind
       setTarget(f.id);
       setQuery('');
     } catch (err) {
-      toast({ title: "Couldn't create the folder", description: (err as Error).message, tone: 'danger' });
+      toast({ title: 'Couldn’t create the folder', description: (err as Error).message, tone: 'danger' });
     } finally {
       setCreatingIn(null);
     }

@@ -10,6 +10,7 @@
 import type { Turn } from '@/ai/call';
 import { stripUnknownCitations } from '@/ai/research/citations';
 import { citationsOf, normalizeUrl, textSeparator } from '@/ai/transport/blocks';
+import { scanFencedBlocks } from '@/doc/spec';
 import { domainOf, safeHref } from '@/lib/utils';
 import type { ChatMessage } from '@/types';
 
@@ -79,15 +80,17 @@ const linkUrl = (href: string) => href.replace(/\(/g, '%28').replace(/\)/g, '%29
 /**
  * The answer as Markdown: text blocks joined in order, web citations turned into inline links
  * such as ([example.com](https://example.com/page)), and citation numbers that are not in the
- * document's source list removed. Also returns the cited web pages.
+ * document's source list removed. A chart, table or code block has to stay as it is, so links
+ * for what is inside one go on a line of their own below it. Also returns the cited web pages.
  */
 export function renderAnswer(content: readonly Record<string, unknown>[], docSourceNumbers: ReadonlySet<number>): { text: string; sources: { url: string; title: string }[] } {
   let out = '';
   let prevType: unknown;
   const sources = new Map<string, { url: string; title: string }>();
+  /** Where each group of links belongs in `out`. */
+  const marks: { at: number; links: string[] }[] = [];
   for (const block of content) {
     if (block.type === 'text' && typeof block.text === 'string' && block.text) {
-      let text = block.text;
       const links: string[] = [];
       for (const cite of citationsOf(block)) {
         const href = safeHref(cite.url);
@@ -97,13 +100,21 @@ export function renderAnswer(content: readonly Record<string, unknown>[], docSou
         const link = `[${domainOf(href)}](${linkUrl(href)})`;
         if (!links.includes(link)) links.push(link);
       }
-      if (links.length) {
-        const at = text.length - (/\s*$/.exec(text)?.[0].length ?? 0);
-        text = `${text.slice(0, at)} (${links.join(', ')})${text.slice(at)}`;
-      }
-      out += textSeparator(prevType, out) + text;
+      out += textSeparator(prevType, out) + block.text;
+      if (links.length) marks.push({ at: out.length - (/\s*$/.exec(block.text)?.[0].length ?? 0), links });
     }
     prevType = block.type;
   }
+
+  const fences = scanFencedBlocks(out);
+  const below = new Map<number, Set<string>>();
+  const inserts: { at: number; text: string }[] = [];
+  for (const { at, links } of marks) {
+    const fence = fences.find((f) => at > f.start && at <= f.end);
+    if (!fence) inserts.push({ at, text: ` (${links.join(', ')})` });
+    else below.set(fence.end, new Set([...(below.get(fence.end) ?? []), ...links]));
+  }
+  for (const [at, links] of below) inserts.push({ at, text: `\n\n(${[...links].join(', ')})\n\n` });
+  for (const { at, text } of inserts.sort((a, b) => b.at - a.at)) out = out.slice(0, at) + text + out.slice(at);
   return { text: stripUnknownCitations(out.trim(), docSourceNumbers), sources: [...sources.values()] };
 }

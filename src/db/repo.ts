@@ -114,7 +114,7 @@ export async function moveFolder(folderId: ID, newParentId: ID): Promise<void> {
   await db.transaction('rw', db.folders, async () => {
     const folders = await getAllFolders();
     if (!canMoveFolder(folderId, newParentId, folders)) {
-      throw new Error("A folder can't be moved inside itself");
+      throw new Error('A folder can’t be moved inside itself');
     }
     if (newParentId !== ROOT_ID && !folders.some((f) => f.id === newParentId)) {
       throw new Error('Destination folder not found');

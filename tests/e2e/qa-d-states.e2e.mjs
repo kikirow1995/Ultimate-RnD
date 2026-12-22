@@ -273,7 +273,7 @@ const measureScroll = (page, step = 60) =>
 
   await checks.step('desktop: a missing document says so and leads back to the Library', async () => {
     await app.go('/doc/d_does_not_exist');
-    await page.getByRole('heading', { name: "This document isn't here" }).waitFor();
+    await page.getByRole('heading', { name: "This document isn’t here" }).waitFor();
     await sleep(800); // let the page fade in (and menus fade out)
     await app.shotTo('states-desktop-missing');
     await page.getByRole('button', { name: 'Go to the Library' }).click();
@@ -435,7 +435,7 @@ const measureScroll = (page, step = 60) =>
     await page.getByText('Restored from the Trash').waitFor();
     await page.locator('#doc-title').waitFor();
     await app.go('/doc/d_missing_on_phone');
-    await page.getByRole('heading', { name: "This document isn't here" }).waitFor();
+    await page.getByRole('heading', { name: "This document isn’t here" }).waitFor();
     await sleep(400);
     await app.shotTo('states-phone-missing');
     await page.getByRole('button', { name: 'Back' }).click();

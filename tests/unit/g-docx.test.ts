@@ -113,6 +113,6 @@ describe('docxToMarkdown', () => {
 
   it('throws a friendly error for files that are not Word documents', () => {
     expect(() => docxToMarkdown(new Uint8Array([1, 2, 3, 4]))).toThrow(DocxError);
-    expect(() => docxToMarkdown(zipSync({ 'hello.txt': strToU8('hi') }))).toThrow(/doesn't look like a Word document/);
+    expect(() => docxToMarkdown(zipSync({ 'hello.txt': strToU8('hi') }))).toThrow(/doesn’t look like a Word document/);
   });
 });

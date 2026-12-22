@@ -66,12 +66,12 @@ export function MermaidBlock({ spec, raw, streaming, sources, onCitationClick }:
 
 function DiagramProblem({ code, error, onRetry }: { code: string; error: DiagramError; onRetry: () => void }) {
   const lines = code.split('\n');
-  const loadFailure = error.message.startsWith("Couldn't load");
+  const loadFailure = error.message.startsWith('Couldn’t load');
   return (
     <div className="rounded-2xl border border-danger/25 bg-danger-soft/50 p-4">
       <p className="flex items-center gap-2 text-[14.5px] font-semibold text-fg">
         <TriangleAlert size={17} className="shrink-0 text-danger" aria-hidden />
-        {loadFailure ? 'Diagram unavailable' : "This diagram couldn't be drawn"}
+        {loadFailure ? 'Diagram unavailable' : 'This diagram couldn’t be drawn'}
       </p>
       <p className="mt-1 text-[13.5px] leading-snug text-fg-muted">
         {error.line ? <span className="font-semibold text-fg">Line {error.line}: </span> : null}

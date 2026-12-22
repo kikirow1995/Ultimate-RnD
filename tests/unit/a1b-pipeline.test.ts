@@ -7,6 +7,7 @@ import type { CallOptions, CallResult } from '@/ai/call';
 import { NoApiKeyError, RefusalError } from '@/ai/client';
 import { isJobRunning, startResearch, waitForJob } from '@/ai/jobs';
 import { KNOWLEDGE_NOTE } from '@/ai/research/document';
+import { LENGTH_NOTE } from '@/ai/research/phases/write';
 import { RESEARCHER_SYSTEM } from '@/ai/research/prompts/research';
 import { db } from '@/db/db';
 import { validateMermaidBlocks } from '@/doc/blocks/mermaidValidate';
@@ -190,12 +191,14 @@ describe('a full research run', () => {
     for (const call of research) {
       expect(call.system).toBe(RESEARCHER_SYSTEM);
       expect(call.model).toBe('claude-sonnet-5-5');
-      expect(call.web).toEqual({ search: { maxUses: 5 }, fetch: { maxUses: 3 } });
+      expect(call.web).toEqual({ search: { maxUses: 5 }, fetch: { maxUses: 3, maxContentTokens: 25_000 } });
+      expect(call.maxTokens).toBe(64_000);
     }
     expect(userText(research[0])).toContain('Other agents');
 
     const writer = claude.mock.calls.map(([o]) => o).find((o) => o.kind === 'write')!;
-    expect(writer.maxTokens).toBe(64_000);
+    expect(writer.maxTokens).toBe(128_000);
+    expect(writer.cache).toBe(false);
     expect(writer.web).toBeUndefined();
     expect(writer.model).toBe('claude-opus-5-5');
     expect(typeof writer.messages[0].content).toBe('string');
@@ -272,6 +275,45 @@ describe('a full research run', () => {
     const check = structured.mock.calls.map(([o]) => o).find((o) => o.schemaName === 'fact_check')!;
     expect(check.model).toBe('claude-opus-5-5');
     expect(userText(check)).toContain('<draft>');
+    expect(check.effort).toBe('high');
+  });
+
+  it('lets the writer carry on when a draft reaches the length limit', async () => {
+    const parts = ['Grid batteries grew quickly.\n\n## Market\n\nCapacity rose in ', '2025 across', ' every region.\n'];
+    let pass = 0;
+    const writer: CallOptions[] = [];
+    const answer = (opts: CallOptions, stopReason: string) => {
+      const text = parts[Math.min(pass++, 2)];
+      writer.push({ ...opts, messages: [...opts.messages] });
+      opts.onText?.(text);
+      return result(text, { stopReason });
+    };
+    claude.mockImplementation(async (opts) => (opts.kind === 'research' ? script.researcher(opts) : answer(opts, pass < 2 ? 'max_tokens' : 'end_turn')));
+    const { job, doc } = await run();
+    expect(job.status).toBe('done');
+    expect(writer).toHaveLength(3);
+    expect(writer[1].messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(userText(writer[1])).toContain('exactly where it stopped');
+    expect(doc!.content).toContain('Capacity rose in 2025 across every region.');
+    expect(doc!.content).not.toContain(LENGTH_NOTE);
+
+    pass = 0;
+    claude.mockImplementation(async (opts) => (opts.kind === 'research' ? script.researcher(opts) : answer(opts, 'max_tokens')));
+    const cut = await run();
+    expect(cut.doc!.content).toContain(LENGTH_NOTE);
+    expect(cut.job.log.some((l) => l.level === 'warn' && l.message.includes('length limit'))).toBe(true);
+  });
+
+  it('never marks a run done when it was cancelled in another tab while saving', async () => {
+    const metadata = script.metadata;
+    script.metadata = (opts) => {
+      void db.jobs.toCollection().modify({ status: 'cancelled' });
+      return metadata(opts);
+    };
+    const { job, doc } = await run();
+    expect(job.status).toBe('cancelled');
+    expect(doc).toBeUndefined();
+    expect((await db.docs.toArray()).map((d) => d.title)).toEqual(['Old battery notes']);
   });
 
   it('writes from model knowledge with a note when web search is off', async () => {
@@ -287,6 +329,45 @@ describe('a full research run', () => {
     expect(doc!.content.startsWith(KNOWLEDGE_NOTE)).toBe(true);
     expect(doc!.sources).toEqual([]);
     expect(doc!.meta?.webSearch).toBe(false);
+  });
+});
+
+describe('agents that run out of room', () => {
+  const cutOff = (text: string, extra: Partial<CallResult> = {}) => result(text, { stopReason: 'max_tokens', ...extra });
+
+  it('asks an agent for its report when it had not started it, and keeps the pages it had opened', async () => {
+    const asked: CallOptions[] = [];
+    script.researcher = async (opts) => {
+      if (agentName(opts) !== '?') return cutOff('Still reading.', { content: (await researcherAnswer(opts, [PAGES.market])).content.slice(0, 2).concat({ type: 'text', text: 'Still reading about capacity.' }) });
+      asked.push(opts);
+      return researcherAnswer(opts, [PAGES.market, PAGES.outlook]);
+    };
+    const { job } = await run();
+    expect(job.status).toBe('done');
+    expect(asked).toHaveLength(2);
+    expect(userText(asked[0])).toContain('write your findings report now');
+    expect(asked[0].messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(asked[0].system).toBe(RESEARCHER_SYSTEM);
+    expect(job.agents.every((a) => a.status === 'done')).toBe(true);
+  });
+
+  it('keeps a report that was cut off and says so to the writer', async () => {
+    script.researcher = async (opts) => ({ ...(await researcherAnswer(opts, [PAGES.market])), stopReason: 'max_tokens' });
+    await run();
+    const writer = claude.mock.calls.map(([o]) => o).find((o) => o.kind === 'write')!;
+    expect(userText(writer)).toContain('cut off by the length limit; later sections are missing');
+  });
+
+  it('tries again when the context window is full and there is no report', async () => {
+    let calls = 0;
+    script.researcher = async (opts) => {
+      if (agentName(opts) === 'Beta') return researcherAnswer(opts, [PAGES.market]);
+      calls++;
+      return calls === 1 ? cutOff('Reading.', { stopReason: 'model_context_window_exceeded' }) : researcherAnswer(opts, [PAGES.outlook]);
+    };
+    const { job } = await run();
+    expect(calls).toBe(2);
+    expect(job.agents.map((a) => a.status)).toEqual(['done', 'done']);
   });
 });
 
@@ -320,11 +401,11 @@ describe('agent failures', () => {
     expect(job.agents.map((a) => a.status)).toEqual(['declined', 'error']);
     expect(claude.mock.calls.some(([o]) => o.kind === 'write')).toBe(false);
     const toast = useUI.getState().toasts.find((t) => t.tone === 'danger');
-    expect(toast?.title).toContain("Couldn't finish");
+    expect(toast?.title).toContain("Couldn’t finish");
     expect(toast?.action?.label).toBe('Details');
   });
 
-  it('fails with Claude\'s refusal message when the planner declines', async () => {
+  it('fails with Claude’s refusal message when the planner declines', async () => {
     structured.mockImplementation((async (opts: StructuredOptions) => {
       if (opts.schemaName === 'research_plan') throw new RefusalError('cyber', 'claude-opus-5-5');
       throw new Error('unexpected');
@@ -345,7 +426,7 @@ describe('agent failures', () => {
     expect(doc!.summary).toBe('Grid batteries are scaling fast: capacity grew 25% in 2025 and costs keep falling.');
     const folders = await db.folders.toArray();
     expect(folders.find((f) => f.id === doc!.folderId)?.name).toBe('Research');
-    expect(job.log.some((l) => l.message.startsWith("Couldn't write the summary"))).toBe(true);
+    expect(job.log.some((l) => l.message.startsWith("Couldn’t write the summary"))).toBe(true);
   });
 });
 

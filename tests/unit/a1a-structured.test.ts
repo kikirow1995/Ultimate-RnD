@@ -199,6 +199,25 @@ describe('callStructured', () => {
     expect(req.body!.output_config).toEqual({ effort: 'high', format: { type: 'json_schema', schema: toOutputSchema(Plan, 'plan') } });
     expect(outputSchema(req)).toEqual(toOutputSchema(Plan, 'plan'));
     expect(req.body).not.toHaveProperty('tools');
+    expect(req.body).not.toHaveProperty('cache_control');
+  });
+
+  it('asks again from scratch when the schema could not be enforced', async () => {
+    const broken: MessageScript = { blocks: [{ text: '{"title": "Tid' }], stopReason: 'schema_enforcement_failed' };
+    const mock = useMock(scripts(broken, structuredScript(validPlan)));
+    const ask = () => callStructured({ kind: 'organize', model: 'claude-opus-5-6', system: 's', messages: [{ role: 'user', content: 'Plan.' }], schema: Plan });
+    expect((await ask()).data).toEqual(validPlan);
+    const [first, second] = mock.messageRequests();
+    expect(second.body!.messages).toEqual(first.body!.messages);
+
+    useMock(scripts(broken));
+    expect(describeError(await ask().catch((e: unknown) => e))).toMatchObject({ retryable: true });
+  });
+
+  it('reads the JSON even when Claude wrote a sentence before it', async () => {
+    useMock(scripts({ blocks: [{ text: 'Here is the plan {as asked}.' }, { thinking: 'Now the JSON.' }, { text: JSON.stringify(validPlan) }] }));
+    const { data } = await callStructured({ kind: 'organize', model: 'claude-opus-5-6', system: 's', messages: [{ role: 'user', content: 'Plan.' }], schema: Plan });
+    expect(data).toEqual(validPlan);
   });
 
   it('repairs an invalid reply with one extra turn that lists the problems', async () => {
@@ -240,7 +259,7 @@ describe('callStructured', () => {
     expect(err).toBeInstanceOf(OutputFormatError);
     expect((err as OutputFormatError).truncated).toBe(false);
     expect((err as OutputFormatError).issues.length).toBeGreaterThan(0);
-    expect(describeError(err)).toMatchObject({ title: "Claude's answer wasn't usable", retryable: true });
+    expect(describeError(err)).toMatchObject({ title: "Claude’s answer wasn’t usable", retryable: true });
     expect(await db.usage.count()).toBe(2);
   });
 
@@ -251,7 +270,7 @@ describe('callStructured', () => {
     );
     expect(err).toBeInstanceOf(OutputFormatError);
     expect((err as OutputFormatError).truncated).toBe(true);
-    expect(describeError(err).title).toBe("Claude's answer was cut off");
+    expect(describeError(err).title).toBe("Claude’s answer was cut off");
   });
 
   it('throws RefusalError when Claude declines', async () => {

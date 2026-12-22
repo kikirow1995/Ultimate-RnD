@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { callClaude, type CallOptions } from '@/ai/call';
-import { describeError, NoApiKeyError, setTestFetch } from '@/ai/client';
+import { describeError, NoApiKeyError, setTestFetch, UnfinishedTurnError } from '@/ai/client';
 import { db } from '@/db/db';
 import { clearApiKey, setApiKey } from '@/stores/apiKey';
 import { getSettings } from '@/stores/settings';
@@ -149,7 +149,7 @@ describe('callClaude: request parameters', () => {
     expect(req.body).not.toHaveProperty('output_config');
     expect(req.body!.tools).toEqual([
       { name: 'web_search', type: 'web_search_20250305', max_uses: 3 },
-      { name: 'web_fetch', type: 'web_fetch_20250910', max_uses: 2 },
+      { name: 'web_fetch', type: 'web_fetch_20250910', max_uses: 2, citations: { enabled: true } },
     ]);
   });
 
@@ -159,8 +159,12 @@ describe('callClaude: request parameters', () => {
     });
     expect(req.body!.tools).toEqual([
       { name: 'web_search', type: 'web_search_20260318', max_uses: 5, allowed_domains: ['nature.com'] },
-      { name: 'web_fetch', type: 'web_fetch_20260318', max_uses: 2, max_content_tokens: 20_000 },
+      { name: 'web_fetch', type: 'web_fetch_20260318', max_uses: 2, max_content_tokens: 20_000, citations: { enabled: true } },
     ]);
+  });
+
+  it('leaves prompt caching off for one-off requests', async () => {
+    expect((await capture({ cache: false })).body).not.toHaveProperty('cache_control');
   });
 
   it('skips server-side fallbacks when the setting is off or the model has none', async () => {
@@ -281,11 +285,19 @@ describe('callClaude: web search, citations and pause_turn', () => {
     expect(result.usage.outputTokens).toBe(30);
   });
 
-  it('gives up after five continuations', async () => {
-    const mock = useMock(scripts({ blocks: [{ toolUse: { name: 'web_search', input: { query: 'x' } } }], stopReason: 'pause_turn' }));
-    const result = await callClaude(base({ web: { search: { maxUses: 9 } } }));
+  it('says so when Claude is still working after the last continuation', async () => {
+    const paused = scripts({ blocks: [{ toolUse: { name: 'web_search', input: { query: 'x' } } }], stopReason: 'pause_turn' });
+    const mock = useMock(paused);
+    const err = await callClaude(base({ web: { search: { maxUses: 9 } } })).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(UnfinishedTurnError);
+    expect(describeError(err)).toMatchObject({ retryable: true });
     expect(mock.messageRequests()).toHaveLength(6);
-    expect(result.stopReason).toBe('pause_turn');
+    // What was used so far is still counted.
+    expect(await db.usage.count()).toBeGreaterThan(0);
+
+    const longer = useMock(paused);
+    await callClaude(base({ web: { search: { maxUses: 9 } }, maxContinuations: 8 })).catch(() => {});
+    expect(longer.messageRequests()).toHaveLength(9);
   });
 });
 

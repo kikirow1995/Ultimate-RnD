@@ -37,7 +37,7 @@ export function NotesPanel({ doc, onCitation, autoFocus }: { doc: Doc; onCitatio
       } catch {
         dirty.current = true;
         setState('idle');
-        toast({ title: "Couldn't save your notes", description: 'Your text is still here. Try again in a moment.', tone: 'danger' });
+        toast({ title: 'Couldn’t save your notes', description: 'Your text is still here. Try again in a moment.', tone: 'danger' });
       }
     };
     return {

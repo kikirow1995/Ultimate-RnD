@@ -61,6 +61,13 @@ describe('describeError: API errors', () => {
     ['401', apiErrors.auth, 'auth', 'API key not accepted', false],
     ['403', apiErrors.permission, 'permission', 'Not allowed', false],
     ['404', () => apiErrors.notFound(), 'not_found', 'Model not available', false],
+    [
+      '400 data retention',
+      () => apiErrors.badRequest('claude-opus-5-6 is not available for organizations with zero data retention. Update your data retention settings to use this model.'),
+      'not_found',
+      'Model not available',
+      false,
+    ],
     ['400 credit balance', apiErrors.creditBalance, 'billing', 'Out of API credit', false],
     ['402 billing', () => errorResponse(402, 'billing_error', 'Payment required'), 'billing', 'Out of API credit', false],
     ['429 spend limit', apiErrors.spendLimit, 'billing', 'Spending limit reached', false],
@@ -99,6 +106,13 @@ describe('describeError: API errors', () => {
     const info = describeError(await sdkError(res));
     expect(info).toMatchObject({ kind, title, retryable, status: res.status, requestId: res.headers['request-id'] });
     expect(info.message.length).toBeGreaterThan(10);
+  });
+
+  it('explains a full device and a browser that blocks storage', () => {
+    const wrapped = Object.assign(new Error('AbortError'), { name: 'AbortError', inner: new DOMException('The quota has been exceeded.', 'QuotaExceededError') });
+    expect(describeError(wrapped)).toMatchObject({ kind: 'storage', title: 'This device is out of storage space', retryable: false });
+    const blocked = Object.assign(new Error('IndexedDB API missing.'), { name: 'MissingAPIError' });
+    expect(describeError(blocked)).toMatchObject({ kind: 'storage', title: 'This browser isn’t saving anything' });
   });
 
   it('says how long to wait when the server gave retry-after', async () => {
@@ -173,15 +187,15 @@ describe('describeError: other errors', () => {
 
   it('says when the device is offline', () => {
     online = false;
-    expect(describeError(new APIConnectionError({ message: 'Connection error.' })).title).toBe("You're offline");
+    expect(describeError(new APIConnectionError({ message: 'Connection error.' })).title).toBe("You’re offline");
   });
 
   it('explains refusals by category', () => {
     expect(describeError(new RefusalError('bio')).message).toContain('biology');
     expect(describeError(new RefusalError('cyber')).message).toContain('cybersecurity');
     expect(describeError(new RefusalError('reasoning_extraction')).message).toContain('short explanation');
-    expect(describeError(new RefusalError(null)).message).toContain("Claude's safety checks");
-    expect(describeError(new RefusalError('something_new')).message).toContain("Claude's safety checks");
+    expect(describeError(new RefusalError(null)).message).toContain("Claude’s safety checks");
+    expect(describeError(new RefusalError('something_new')).message).toContain("Claude’s safety checks");
   });
 
   it('recognises abort errors', () => {

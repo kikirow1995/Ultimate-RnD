@@ -33,8 +33,8 @@ export function compileCalculator(spec: CalculatorSpec): CompiledOutput[] {
       if (late)
         throw new FormulaError(
           late === output.id
-            ? `The formula uses its own result "${late}"`
-            : `"${late}" is calculated further down; results can only use the inputs and the results above them`,
+            ? `The formula uses its own result “${late}”`
+            : `“${late}” is calculated further down; results can only use the inputs and the results above them`,
         );
       return { output, formula };
     } catch (e) {
@@ -54,7 +54,7 @@ export function evaluateCalculator(compiled: readonly CompiledOutput[], inputs: 
     if (!formula) result = { ok: false, error: error ?? 'This formula could not be read' };
     else {
       const blocked = formula.refs.find((r) => failed.has(r));
-      if (blocked) result = { ok: false, error: `Needs "${blocked}", which could not be calculated` };
+      if (blocked) result = { ok: false, error: `Needs “${blocked}”, which could not be calculated` };
       else {
         try {
           result = { ok: true, value: formula(vars) };

@@ -70,7 +70,7 @@ async function restorePlacement(p: Placement) {
     for (const f of p.folders) await moveFolder(f.id, f.parentId === ROOT_ID || live.has(f.parentId) ? f.parentId : ROOT_ID);
     toast({ title: 'Moved back', tone: 'neutral' });
   } catch (err) {
-    fail("Couldn't undo the move", err);
+    fail('Couldn’t undo the move', err);
   }
 }
 
@@ -87,7 +87,7 @@ export async function moveItems(items: Items, targetId: ID): Promise<boolean> {
     });
     const blocked = folderIds.some((id) => targetId !== ROOT_ID && descendantFolderIds(id, all).includes(targetId));
     if (blocked || items.folderIds.includes(targetId)) {
-      toast({ title: "A folder can't go inside itself", tone: 'warning' });
+      toast({ title: 'A folder can’t go inside itself', tone: 'warning' });
       return false;
     }
     const docs = (await db.docs.bulkGet(items.docIds)).filter((d): d is Doc => !!d && !d.deletedAt && d.folderId !== targetId);
@@ -112,7 +112,7 @@ export async function moveItems(items: Items, targetId: ID): Promise<boolean> {
     });
     return true;
   } catch (err) {
-    fail("Couldn't move the items", err);
+    fail('Couldn’t move the items', err);
     return false;
   }
 }
@@ -168,12 +168,12 @@ export async function trashItems(items: Items, opts: { confirm?: boolean } = {})
         onClick: () =>
           void Promise.all(batches.map((b) => restoreBatch(b)))
             .then(() => toast({ title: 'Restored', tone: 'success' }))
-            .catch((err) => fail("Couldn't restore", err)),
+            .catch((err) => fail('Couldn’t restore', err)),
       },
     });
     return true;
   } catch (err) {
-    fail("Couldn't move to the Trash", err);
+    fail('Couldn’t move to the Trash', err);
     return false;
   }
 }
@@ -188,7 +188,7 @@ export async function setFavorite(docIds: ID[], value: boolean): Promise<void> {
     const what = docIds.length === 1 ? 'Document' : `${docIds.length} documents`;
     toast({ title: value ? `${what} added to Favourites` : `${what} removed from Favourites`, tone: value ? 'success' : 'neutral' });
   } catch (err) {
-    fail("Couldn't update Favourites", err);
+    fail('Couldn’t update Favourites', err);
   }
 }
 
@@ -200,7 +200,7 @@ export async function renameDoc(doc: Pick<Doc, 'id' | 'title'>): Promise<void> {
   try {
     await updateDoc(doc.id, { title });
   } catch (err) {
-    fail("Couldn't rename the document", err);
+    fail('Couldn’t rename the document', err);
   }
 }
 
@@ -210,7 +210,7 @@ export async function duplicate(doc: Pick<Doc, 'id' | 'title'>): Promise<void> {
     if (!copy) return;
     toast({ title: 'Duplicated', description: copy.title, tone: 'success', action: { label: 'Open', onClick: () => go(paths.doc(copy.id)) } });
   } catch (err) {
-    fail("Couldn't duplicate the document", err);
+    fail('Couldn’t duplicate the document', err);
   }
 }
 
@@ -232,7 +232,7 @@ export async function exportDocAs(docId: ID, format: ExportFormat): Promise<void
     }
     toast({ title: 'Exported', description: `${base}.${format}`, tone: 'success' });
   } catch (err) {
-    fail("Couldn't export the document", err);
+    fail('Couldn’t export the document', err);
   }
 }
 
@@ -251,7 +251,7 @@ export async function shareDoc(docId: ID): Promise<void> {
     else await navigator.share({ title: doc.title, text: [doc.title, text].filter(Boolean).join('\n\n') });
   } catch (err) {
     if ((err as Error)?.name === 'AbortError') return;
-    fail("Couldn't share the document", err);
+    fail('Couldn’t share the document', err);
   }
 }
 
@@ -280,7 +280,7 @@ export async function addSample(): Promise<void> {
       action: { label: 'Open', onClick: () => go(paths.doc(doc.id)) },
     });
   } catch (err) {
-    fail("Couldn't add the sample", err);
+    fail('Couldn’t add the sample', err);
   }
 }
 
@@ -291,7 +291,7 @@ export async function undoOrganisation(snapshotId: ID, label?: string): Promise<
     toast({ title: 'Organisation undone', description: label, tone: 'success' });
     return true;
   } catch (err) {
-    fail("Couldn't undo the organisation", err);
+    fail('Couldn’t undo the organisation', err);
     return false;
   }
 }
@@ -324,11 +324,11 @@ export async function addTag(docIds: ID[]): Promise<boolean> {
     toast({
       title: `Tagged ${docs.length === 1 ? 'document' : `${docs.length} documents`} #${tag}`,
       tone: 'success',
-      ...(before.length ? { action: { label: 'Undo', onClick: () => void setTags(before).catch((err) => fail("Couldn't undo", err)) } } : {}),
+      ...(before.length ? { action: { label: 'Undo', onClick: () => void setTags(before).catch((err) => fail('Couldn’t undo', err)) } } : {}),
     });
     return true;
   } catch (err) {
-    fail("Couldn't add the tag", err);
+    fail('Couldn’t add the tag', err);
     return false;
   }
 }
@@ -348,13 +348,13 @@ export async function renameTag(from: string, to: string, docs: Pick<Doc, 'id' |
         onClick: () =>
           void setTags(before).then(
             () => navigate(paths.tag(from), { replace: true }),
-            (err) => fail("Couldn't undo", err),
+            (err) => fail('Couldn’t undo', err),
           ),
       },
     });
     return true;
   } catch (err) {
-    fail("Couldn't rename the tag", err);
+    fail('Couldn’t rename the tag', err);
     return false;
   }
 }
@@ -366,11 +366,11 @@ export async function removeTag(tag: string, docs: Pick<Doc, 'id' | 'tags'>[]): 
     await setTags(before.map((d) => ({ id: d.id, tags: removeTagFrom(d.tags, tag) })));
     toast({
       title: `Removed #${tag} from ${before.length === 1 ? '1 document' : `${before.length} documents`}`,
-      action: { label: 'Undo', onClick: () => void setTags(before).catch((err) => fail("Couldn't undo", err)) },
+      action: { label: 'Undo', onClick: () => void setTags(before).catch((err) => fail('Couldn’t undo', err)) },
     });
     return true;
   } catch (err) {
-    fail("Couldn't remove the tag", err);
+    fail('Couldn’t remove the tag', err);
     return false;
   }
 }

@@ -44,6 +44,14 @@ export interface ModelUsage {
 const billedRefusal = (category: string | null | undefined, outputTokens: number) =>
   outputTokens > 0 || (category != null && BILLED_PRE_OUTPUT.has(category));
 
+/** The same model, whether or not the id carries a date. */
+const sameModel = (a: string, b: string) => a.replace(/-\d{8}$/, '') === b.replace(/-\d{8}$/, '');
+
+interface Handoff {
+  from?: { model?: string | null } | null;
+  trigger?: { category?: string | null } | null;
+}
+
 function add(map: Map<string, UsageTotals>, model: string, u: UsageTotals): void {
   map.set(model, addUsage(map.get(model) ?? emptyUsage(), u));
 }
@@ -60,21 +68,26 @@ export function meterMessage(msg: MeteredMessage): ModelUsage[] {
   const iterations = usage.iterations ?? [];
 
   if (iterations.length) {
+    // The server's tool loop also lists several attempts, all on one model. Only an attempt
+    // that was followed by another model handed over, and its fallback block says why.
     const attempts = iterations.filter((it) => it.type === 'message' || it.type === 'fallback_message');
-    const handoffs = msg.content.filter((b) => b.type === 'fallback');
-    const lastAttempt = attempts[attempts.length - 1];
-    let declined = 0;
+    const handoffs = msg.content.filter((b) => b.type === 'fallback') as Handoff[];
+    const last = attempts.length - 1;
+    const declined = new Map<unknown, string | null | undefined>();
+    attempts.forEach((it, i) => {
+      const model = it.model || msg.model;
+      const next = attempts[i + 1];
+      if (!next || sameModel(model, next.model || msg.model)) return;
+      const at = handoffs.findIndex((h) => h.from?.model != null && sameModel(h.from.model, model));
+      const [handoff] = handoffs.splice(at >= 0 ? at : 0, 1);
+      declined.set(it, handoff?.trigger?.category);
+    });
     for (const it of iterations) {
       const model = it.model || msg.model;
       const out = it.output_tokens ?? 0;
-      const isAttempt = it.type === 'message' || it.type === 'fallback_message';
-      if (isAttempt && it !== lastAttempt) {
-        // An attempt that handed over to a fallback model: billed per its refusal category.
-        const handoff = handoffs[declined++] as { trigger?: { category?: string | null } } | undefined;
-        if (!billedRefusal(handoff?.trigger?.category, out)) continue;
-      } else if (isAttempt && refused && !billedRefusal(finalCategory, out)) continue;
-      const totals = usageFromApi(model, it);
-      add(byModel, model, { ...totals, requests: 0 });
+      if (declined.has(it) && !billedRefusal(declined.get(it), out)) continue;
+      if (it === attempts[last] && refused && !billedRefusal(finalCategory, out)) continue;
+      add(byModel, model, { ...usageFromApi(model, it), requests: 0 });
     }
   } else if (!refused || billedRefusal(finalCategory, usage.output_tokens ?? 0)) {
     // Tokens only here: tool use is added once below.

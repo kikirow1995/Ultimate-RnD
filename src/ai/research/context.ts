@@ -144,6 +144,42 @@ export class JobContext {
     }, ms);
   }
 
+  /**
+   * Write the finished document and the finished job in one transaction, so a run is never
+   * "cancelled" with its document saved, nor "done" without it. `write` saves the document
+   * (or returns null when there is nothing to finish, and then the job is left as it is);
+   * `finish` updates the in-memory job. A cancel that got in first stops the run instead.
+   */
+  async commit<T>(write: () => Promise<T | null>, finish: (written: T) => void): Promise<T | null> {
+    await this.save(); // lets queued writes land first
+    this.checkpoint();
+    const before = { ...this.job };
+    try {
+      const outcome = await db.transaction('rw', [db.docs, db.versions, db.jobs], async (): Promise<{ stop: StopReason } | { written: T | null }> => {
+        const stored = await db.jobs.get(this.id);
+        if (!stored) return { stop: 'deleted' };
+        if (stored.status === 'cancelled') return { stop: 'cancelled' };
+        const written = await write();
+        if (written !== null) {
+          finish(written);
+          this.job.updatedAt = Date.now();
+          await db.jobs.put(this.job);
+        }
+        return { written };
+      });
+      if ('stop' in outcome) {
+        this.close();
+        this.stop(outcome.stop);
+        throw stopError();
+      }
+      if (outcome.written !== null) this.close();
+      return outcome.written;
+    } catch (err) {
+      Object.assign(this.job, before);
+      throw err;
+    }
+  }
+
   /** No more writes after this (the run is over, or someone else now owns the record). */
   close(): void {
     if (this.timer) clearTimeout(this.timer);

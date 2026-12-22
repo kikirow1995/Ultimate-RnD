@@ -57,7 +57,7 @@ export function GoDeeperSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocI
       navigate(paths.job(jobId));
     } catch (err) {
       const info = describeError(err);
-      toast({ title: info.kind === 'unknown' ? "Couldn't start the research" : info.title, description: info.message, tone: 'danger' });
+      toast({ title: info.kind === 'unknown' ? 'Couldn’t start the research' : info.title, description: info.message, tone: 'danger' });
       setStarting(false);
     }
   };

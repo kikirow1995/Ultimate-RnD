@@ -31,7 +31,7 @@ export function DocTags({ doc }: { doc: Pick<Doc, 'id' | 'tags'> }) {
     updateDoc(doc.id, { tags: next }, { touch: false }).catch((err: unknown) => {
       console.error('[doc] tags failed', err);
       setPending(null);
-      toast({ title: "Couldn't update the tags", description: 'Please try again.', tone: 'danger' });
+      toast({ title: 'Couldn’t update the tags', description: 'Please try again.', tone: 'danger' });
     });
   };
   const commit = () => {

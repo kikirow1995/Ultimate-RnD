@@ -4,6 +4,7 @@
  */
 import { callClaude, callStructured, type Turn } from '@/ai/call';
 import { isAbortError, RefusalError } from '@/ai/client';
+import { isCutOff, resumable } from '@/ai/transport/blocks';
 import { cleanTitle, normalizeEmoji, normalizeTags, oneLine } from '@/ai/research/schemas';
 import { liveModelInfo } from '@/lib/modelsLive';
 import { CONTINUE_REQUEST, CONVERT_SYSTEM, convertRequest, TRUNCATED_NOTE } from './features/convert/prompt';
@@ -81,15 +82,17 @@ export async function convertFileWithClaude(
     });
     if (result.refused) throw new RefusalError(result.refusalCategory, result.model);
     parts.push(result.text);
-    truncated = result.stopReason === 'max_tokens';
-    if (!truncated || pass === MAX_CONTINUATIONS) break;
-    turns.push({ role: 'assistant', content: result.content }, { role: 'user', content: CONTINUE_REQUEST });
+    truncated = isCutOff(result.stopReason);
+    // Asking for more only helps when the reply was too long; a full context window stays full.
+    const turn = result.stopReason === 'max_tokens' ? resumable(result.content) : [];
+    if (!turn.length || pass === MAX_CONTINUATIONS) break;
+    turns.push({ role: 'assistant', content: turn }, { role: 'user', content: CONTINUE_REQUEST });
   }
 
   const { body, heading } = takeTitleHeading(tidyMarkdown(unwrapMarkdownFence(parts.join(''))));
   const full = truncated ? `${body.trimEnd()}\n\n${TRUNCATED_NOTE}\n` : body;
   const content = tidyMarkdown((await repairInvalidBlocks(full, { kind: 'other', signal })).markdown);
-  if (!content.trim() || content.trim() === TRUNCATED_NOTE) throw new Error("Claude couldn't find any text in this PDF.");
+  if (!content.trim() || content.trim() === TRUNCATED_NOTE) throw new Error('Claude couldn’t find any text in this PDF.');
   return { ...(await describeFile(content, heading, file.name, signal)), content };
 }
 

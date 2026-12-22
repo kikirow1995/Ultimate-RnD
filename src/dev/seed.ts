@@ -198,7 +198,7 @@ const REQUEST: ResearchRequest = {
   templateId: 'deep-dive',
   depth: 'standard',
   agents: 4,
-  models: { lead: 'claude-opus-5-5', research: 'claude-opus-5-5', writer: 'claude-opus-5-5', utility: 'claude-opus-5-5' },
+  models: { lead: 'claude-opus-5-6', research: 'claude-opus-5-6', writer: 'claude-opus-5-6', utility: 'claude-opus-5-6' },
   effort: 'high',
   webSearch: true,
   webFetch: true,
@@ -352,7 +352,7 @@ export async function seed(): Promise<void> {
   // Usage: 60 days, deterministic pseudo-random
   let x = 42;
   const rand = () => ((x = (x * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
-  const models = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'];
+  const models = ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-fable-5-2'];
   const kinds: UsageRecord['kind'][] = ['plan', 'research', 'write', 'finalize', 'chat', 'organize'];
   const records: Omit<UsageRecord, 'id'>[] = [];
   for (let d = 60; d >= 0; d--) {

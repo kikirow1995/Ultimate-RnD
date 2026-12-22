@@ -8,8 +8,10 @@
  * The run only fails when no agent produced findings. On resume, agents that already
  * finished keep their findings and only the others run again.
  */
-import { callClaude, type CallOptions, type FoundSource } from '@/ai/call';
+import { callClaude, type CallOptions, type CallResult, type FoundSource } from '@/ai/call';
 import type { FriendlyError } from '@/ai/client';
+import { isCutOff, resumable } from '@/ai/transport/blocks';
+import { liveModelInfo } from '@/lib/modelsLive';
 import { domainOf, truncate } from '@/lib/utils';
 import { runtime } from '@/stores/runtime';
 import type { AgentBrief, AgentState, ResearchPlan } from '@/types';
@@ -17,13 +19,17 @@ import { scanCitations } from '../citations';
 import type { JobContext } from '../context';
 import { isStop, PipelineError, stopError, toFriendly } from '../errors';
 import { fetchBudget } from '../prompts/plan';
-import { RESEARCHER_SYSTEM, researchUserContent } from '../prompts/research';
-import { extractFindings } from '../sources';
+import { CUT_OFF_REPORT_NOTE, RESEARCHER_SYSTEM, researchUserContent, WRITE_UP_NOW } from '../prompts/research';
+import { extractFindings, type Findings } from '../sources';
 
 /** Shorter answers are treated as a failed attempt. */
 const MIN_FINDINGS_CHARS = 120;
 /** Errors that every other agent will hit too: no point retrying. */
-const FATAL_KINDS = new Set<FriendlyError['kind']>(['no_key', 'auth', 'permission', 'billing', 'not_found']);
+const FATAL_KINDS = new Set<FriendlyError['kind']>(['no_key', 'auth', 'permission', 'billing', 'not_found', 'storage']);
+/** Room for an agent's reasoning, searches and report. A ceiling, not a cost: only what is written is billed. */
+const AGENT_MAX_TOKENS = 64_000;
+/** The most text one opened page may add to an agent's context. */
+const PAGE_TOKENS = 25_000;
 
 const isFinished = (a: AgentState) => (a.status === 'done' && !!a.findings) || a.status === 'declined';
 
@@ -85,7 +91,8 @@ async function runAgent(ctx: JobContext, plan: ResearchPlan, brief: AgentBrief, 
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       ctx.checkpoint();
-      const result = await callClaude(agentCall(ctx, plan, brief, state));
+      const call = agentCall(ctx, plan, brief, state);
+      const result = await callClaude(call);
       ctx.addUsage(result.usage, state);
       if (result.refused) {
         state.status = 'declined';
@@ -93,16 +100,9 @@ async function runAgent(ctx: JobContext, plan: ResearchPlan, brief: AgentBrief, 
         ctx.log('warn', `${brief.name}: Claude declined this part of the research`, brief.id);
         break;
       }
-      const findings = extractFindings(result, ctx.registry, brief.id);
+      const findings = await finishReport(ctx, brief, state, call, result);
       findings.urls.forEach((url) => addUrl(state, url));
-      if (findings.text.length < MIN_FINDINGS_CHARS) {
-        throw new PipelineError({
-          kind: 'unknown',
-          title: 'No report',
-          message: 'The agent finished without writing up what it found.',
-          retryable: true,
-        });
-      }
+      if (findings.text.length < MIN_FINDINGS_CHARS) throw noReport('The agent finished without writing up what it found.');
       state.findings = findings.text;
       state.status = 'done';
       const cites = scanCitations(findings.text).length;
@@ -122,7 +122,7 @@ async function runAgent(ctx: JobContext, plan: ResearchPlan, brief: AgentBrief, 
       failures.push(friendly);
       state.status = 'error';
       state.error = friendly.message;
-      ctx.log('error', `${brief.name} couldn't finish: ${friendly.message}`, brief.id);
+      ctx.log('error', `${brief.name} couldn’t finish: ${friendly.message}`, brief.id);
     }
   }
 
@@ -132,19 +132,51 @@ async function runAgent(ctx: JobContext, plan: ResearchPlan, brief: AgentBrief, 
   await ctx.save();
 }
 
+const noReport = (message: string) => new PipelineError({ kind: 'unknown', title: 'No report', message, retryable: true });
+
+/**
+ * The agent's findings. An agent that ran out of room before starting its report is asked
+ * once more, in the same conversation, to write up what it has; a report that was cut off
+ * says so, so the writer doesn't take the missing sections for "nothing found".
+ */
+async function finishReport(ctx: JobContext, brief: AgentBrief, state: AgentState, call: CallOptions, result: CallResult): Promise<Findings> {
+  let findings = extractFindings(result, ctx.registry, brief.id);
+  if (!isCutOff(result.stopReason)) return findings;
+  let last = result;
+  const turn = findings.hasReport || result.stopReason !== 'max_tokens' ? [] : resumable(result.content);
+  if (turn.length) {
+    ctx.log('info', `${brief.name} ran out of room, so it is writing up what it has so far`, brief.id);
+    runtime().patchAgent(ctx.id, brief.id, { activity: 'Writing up its findings' });
+    last = await callClaude({
+      ...call,
+      messages: [...call.messages, { role: 'assistant', content: turn }, { role: 'user', content: WRITE_UP_NOW }],
+    });
+    ctx.addUsage(last.usage, state);
+    // Read together with the first part: the report may cite pages opened there.
+    if (!last.refused) findings = extractFindings({ ...last, content: [...turn, ...last.content] }, ctx.registry, brief.id);
+  }
+  if (!findings.hasReport) throw noReport('The agent ran out of room before it could write up what it found.');
+  return isCutOff(last.stopReason) ? { ...findings, text: `${findings.text}\n\n${CUT_OFF_REPORT_NOTE}` } : findings;
+}
+
 function agentCall(ctx: JobContext, plan: ResearchPlan, brief: AgentBrief, state: AgentState): CallOptions {
   const { request } = ctx;
   const rt = runtime();
   const searches = Math.max(1, Math.round(request.searchesPerAgent));
+  const fetches = fetchBudget(searches);
+  // Every page an agent opens stays in its context: on a small context window they must share half of it.
+  const pageTokens = Math.min(PAGE_TOKENS, Math.floor(liveModelInfo(request.models.research).contextWindow / 2 / fetches));
   return {
     kind: 'research',
     jobId: ctx.id,
     model: request.models.research,
     effort: request.effort,
+    maxTokens: AGENT_MAX_TOKENS,
+    maxContinuations: Math.max(6, Math.ceil((searches + fetches) / 3)),
     system: RESEARCHER_SYSTEM,
     messages: [{ role: 'user', content: researchUserContent({ request, plan, brief, now: new Date() }) }],
     web: request.webSearch
-      ? { search: { maxUses: searches }, ...(request.webFetch ? { fetch: { maxUses: fetchBudget(searches) } } : {}) }
+      ? { search: { maxUses: searches }, ...(request.webFetch ? { fetch: { maxUses: fetches, maxContentTokens: pageTokens } } : {}) }
       : undefined,
     signal: ctx.signal,
     onThinking: (delta) => rt.appendAgent(ctx.id, brief.id, 'thinking', delta),

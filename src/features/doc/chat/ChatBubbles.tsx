@@ -94,7 +94,7 @@ export const AssistantBubble = memo(
           >
             <CircleAlert size={16} className={cn('mt-0.5 shrink-0', text ? 'text-warning' : 'text-danger')} aria-hidden />
             <div className="min-w-0 flex-1">
-              <p>{text ? 'The answer stopped early.' : "Couldn't answer this one."}</p>
+              <p>{text ? 'The answer stopped early.' : 'Couldn’t answer this one.'}</p>
               <p className="text-fg-muted">{message.error}</p>
             </div>
             {onRetry && (

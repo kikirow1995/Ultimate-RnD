@@ -27,10 +27,10 @@ describe('team presets', () => {
 
   it('puts the preset model in every role', () => {
     expect(presetModels('faster')).toEqual({
-      lead: 'claude-sonnet-5-5',
-      research: 'claude-sonnet-5-5',
-      writer: 'claude-sonnet-5-5',
-      utility: 'claude-sonnet-5-5',
+      lead: 'claude-sonnet-5-6',
+      research: 'claude-sonnet-5-6',
+      writer: 'claude-sonnet-5-6',
+      utility: 'claude-sonnet-5-6',
     });
   });
 
@@ -102,7 +102,7 @@ describe('research defaults helpers', () => {
   });
 
   it('summarises the models in a few words', () => {
-    expect(modelsSummary({ models: presetModels('recommended') })).toBe('Opus 5.5');
+    expect(modelsSummary({ models: presetModels('recommended') })).toBe('Opus 5.6');
     expect(modelsSummary({ models: { ...presetModels('recommended'), utility: 'claude-haiku-5-5' } })).toBe('Mixed models');
   });
 

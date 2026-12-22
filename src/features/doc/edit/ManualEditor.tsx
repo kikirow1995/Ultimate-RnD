@@ -110,7 +110,7 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
         toast({ title: 'Saved', tone: 'success' });
       }
     } catch {
-      toast({ title: "Couldn't save", description: 'Your text is still here. Try again.', tone: 'danger' });
+      toast({ title: 'Couldn’t save', description: 'Your text is still here. Try again.', tone: 'danger' });
     } finally {
       setSaving(false);
     }
@@ -136,7 +136,7 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
     if (dirty) {
       const ok = await confirmDialog({
         title: 'Discard your changes?',
-        message: "Your edits since the last save won't be kept.",
+        message: 'Your edits since the last save won’t be kept.',
         confirmLabel: 'Discard',
         cancelLabel: 'Keep editing',
         danger: true,

@@ -19,6 +19,7 @@ import {
   type BlockIssue,
   type BlockLang,
 } from '@/doc/spec';
+import { capEffort } from '@/lib/models';
 import { truncate } from '@/lib/utils';
 import { runtime } from '@/stores/runtime';
 import { stripUnknownCitations } from '../citations';
@@ -77,8 +78,9 @@ async function factCheck(ctx: JobContext, draft: string): Promise<string> {
       kind: 'review',
       jobId: ctx.id,
       model: request.models.writer,
-      effort: request.effort,
-      maxTokens: 16_000,
+      // Comparing texts doesn't get better with the highest levels, only slower and dearer.
+      effort: capEffort(request.effort, 'high'),
+      maxTokens: 64_000,
       system: FACT_CHECK_SYSTEM,
       messages: [{ role: 'user', content: factCheckUserContent({ draft, sources: evidenceSources(ctx), findings: ctx.findings() }) }],
       schema: factCheckSchema,
@@ -152,7 +154,7 @@ async function repairBlock(ctx: JobContext, issue: BlockIssue): Promise<string |
       jobId: ctx.id,
       model: ctx.request.models.utility,
       effort: 'low',
-      maxTokens: 8000,
+      maxTokens: 16_000,
       system: REPAIR_SYSTEM,
       messages: [{ role: 'user', content: repairUserContent(issue) }],
       schema: repairSchema,
@@ -199,7 +201,7 @@ export async function repairBlocks(ctx: JobContext, draft: string): Promise<stri
       ctx.log('info', `Fixed a ${name} that had a formatting problem`);
     } else {
       out = dropBlock(out, issue);
-      ctx.log('warn', `Removed a ${name} that couldn't be fixed (${truncate(issue.error, 100)})`);
+      ctx.log('warn', `Removed a ${name} that couldn’t be fixed (${truncate(issue.error, 100)})`);
     }
   });
   return out;

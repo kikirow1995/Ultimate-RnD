@@ -162,8 +162,8 @@ describe('automatic retries are shown where the user looks', () => {
 
   it("an agent's retry shows on its card", () => {
     const ctx = new JobContext(job({ id: 'j_agent' }), new AbortController());
-    ctx.notices('Market Analyst', 'a1').onRetry?.(1, 2000, "Couldn't reach Claude");
-    expect(runtime().jobs.j_agent.agents.a1.activity).toBe("Couldn't reach Claude. Trying again in 2s");
+    ctx.notices('Market Analyst', 'a1').onRetry?.(1, 2000, "Couldn’t reach Claude");
+    expect(runtime().jobs.j_agent.agents.a1.activity).toBe("Couldn’t reach Claude. Trying again in 2s");
     ctx.close();
   });
 });

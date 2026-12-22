@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { closeRunawayBlocks, ensureKnowledgeNote, KNOWLEDGE_NOTE, normalizeDraft, stripWrappingFence } from '@/ai/research/document';
-import { capEffort, docIdForJob, firstParagraph } from '@/ai/research/phases/finalize';
+import { docIdForJob, firstParagraph } from '@/ai/research/phases/finalize';
+import { capEffort } from '@/lib/models';
 import { applyEdits } from '@/ai/research/phases/review';
 import { cleanTitle, normalizeEmoji, normalizePlan, normalizeTags, type PlanOutput } from '@/ai/research/schemas';
 import { scanFencedBlocks, validateBlocks } from '@/doc/spec';

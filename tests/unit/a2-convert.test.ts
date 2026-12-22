@@ -137,15 +137,15 @@ describe('convertFileWithClaude', () => {
     replies({ refused: true, refusalCategory: 'cyber', stopReason: 'refusal' });
     await expect(convertFileWithClaude(FILE)).rejects.toBeInstanceOf(RefusalError);
     replies('  \n');
-    await expect(convertFileWithClaude(FILE)).rejects.toThrow("Claude couldn't find any text in this PDF.");
+    await expect(convertFileWithClaude(FILE)).rejects.toThrow("Claude couldn’t find any text in this PDF.");
     expect(structured).not.toHaveBeenCalled();
   });
 
   it('refuses files Claude cannot take before sending anything', async () => {
     await expect(convertFileWithClaude({ ...FILE, base64: '' })).rejects.toThrow('This file is empty.');
     await expect(convertFileWithClaude({ ...FILE, base64: 'A'.repeat(MAX_BASE64_CHARS + 4) })).rejects.toThrow(/too big to send to Claude: about 23 MB/);
-    await expect(convertFileWithClaude({ ...FILE, base64: '***' })).rejects.toThrow("This file couldn't be read");
-    await expect(convertFileWithClaude({ ...FILE, base64: btoa('Just some text') })).rejects.toThrow("This file isn't a PDF");
+    await expect(convertFileWithClaude({ ...FILE, base64: '***' })).rejects.toThrow("This file couldn’t be read");
+    await expect(convertFileWithClaude({ ...FILE, base64: btoa('Just some text') })).rejects.toThrow("This file isn’t a PDF");
     await expect(convertFileWithClaude({ ...FILE, base64: pdf(700) })).rejects.toThrow('This PDF has 700 pages, and Claude can read up to 600 at a time.');
     useSettings.setState((s) => ({ defaults: { ...s.defaults, models: { ...s.defaults.models, utility: 'claude-haiku-4-5' } } }));
     await expect(convertFileWithClaude({ ...FILE, base64: pdf(150) })).rejects.toThrow(/can read up to 100 at a time/);

@@ -291,7 +291,7 @@ describe('normalizeOrganizePlan: empty folders', () => {
   it('removes only folders that end up empty', () => {
     const { plan: p, warnings } = normalize(plan({ deleteEmptyFolderIds: ['s', 'p', 'w'] }));
     expect(p.deleteEmptyFolderIds).toEqual(['s']);
-    expect(warnings).toEqual(["Kept 2 folders that aren't empty."]);
+    expect(warnings).toEqual(['Kept 2 folders that aren’t empty.']);
   });
 
   it('removes a folder the plan empties, and its empty subfolders', () => {

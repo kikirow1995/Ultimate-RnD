@@ -16,7 +16,7 @@ export function estimateFor(d: ResearchDefaults): { low: number; high: number } 
   });
 }
 
-/** "Opus 5.5" when every role uses one model, "Mixed models" otherwise. */
+/** "Opus 5.6" when every role uses one model, "Mixed models" otherwise. */
 export function modelsSummary(d: Pick<ResearchDefaults, 'models'>): string {
   const ids = new Set(Object.values(d.models));
   return ids.size === 1 ? shortModelName(getModelInfo(d.models.research).name) : 'Mixed models';

@@ -98,7 +98,7 @@ describe('DocRenderer', () => {
 
   it('shows a calm error card for an invalid block', async () => {
     const root = await mount(<DocRenderer content={'```chart\n{"type":"bar","x":["a","b"],"series":[{"name":"s","data":[1]}]}\n```'} />);
-    expect(root.textContent).toContain("This chart couldn't be displayed");
+    expect(root.textContent).toContain("This chart couldn’t be displayed");
     expect(root.textContent).toContain('The rest of the document is fine');
   });
 

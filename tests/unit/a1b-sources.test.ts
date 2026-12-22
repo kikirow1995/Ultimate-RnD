@@ -61,6 +61,49 @@ describe('SourceRegistry', () => {
 });
 
 describe('extractFindings', () => {
+  const fetchedPage = (url: string, title: string | null, body = 'Page text.') => ({
+    type: 'web_fetch_tool_result',
+    tool_use_id: 'srv',
+    content: { type: 'web_fetch_result', url, content: { type: 'document', title, source: { type: 'text', media_type: 'text/plain', data: body } } },
+  });
+  const pageCite = (title: string | null, quote: string) => ({ type: 'char_location', document_index: 0, document_title: title, cited_text: quote, start_char_index: 0, end_char_index: 9 });
+
+  it('credits claims to the opened page they quote, and never guesses', () => {
+    const one = new SourceRegistry([]);
+    const single = extractFindings(
+      result([fetchedPage('https://a.example/report', null), text('## Findings report\n\n'), text('Output doubled.', [pageCite(null, 'output has doubled')])]),
+      one,
+      'a1',
+    );
+    expect(single.text).toBe('Output doubled [1].');
+
+    const quote = 'Installed capacity reached 24 gigawatt-hours in 2025.';
+    const pages = [fetchedPage('https://a.example/1', 'Annual report', `Intro. ${quote} More.`), fetchedPage('https://b.example/2', 'Annual report', 'Something else entirely.')];
+    const two = new SourceRegistry([]);
+    const byQuote = extractFindings(result([...pages, text('Capacity reached 24 GWh.', [pageCite('Annual report', quote)])]), two, 'a1');
+    expect(byQuote.text).toBe('Capacity reached 24 GWh [1].');
+    const unclear = extractFindings(result([...pages, text('Prices fell.', [pageCite('Another title', 'prices fell')])]), new SourceRegistry([]), 'a1');
+    expect(unclear.text).toBe('Prices fell.');
+  });
+
+  it('keeps text written before and after a tool call or reasoning in separate paragraphs', () => {
+    const findings = extractFindings(
+      result([
+        text('## Findings report\n\nFirst point.'),
+        { type: 'thinking', thinking: '', signature: 's' },
+        text('Second point,'),
+        text(' in two parts.'),
+        searchUse('more'),
+        text('Third point.'),
+      ]),
+      new SourceRegistry([]),
+      'a1',
+    );
+    expect(findings.text).toBe('First point.\n\nSecond point, in two parts.\n\nThird point.');
+    expect(findings.hasReport).toBe(true);
+    expect(extractFindings(result([text('Only notes.')]), new SourceRegistry([]), 'a1').hasReport).toBe(false);
+  });
+
   it('turns cited text blocks into [n] markers that point at the registry', () => {
     const reg = new SourceRegistry([]);
     const res = result([

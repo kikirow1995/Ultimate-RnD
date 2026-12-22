@@ -6,11 +6,11 @@
 import { callStructured } from '@/ai/call';
 import { db } from '@/db/db';
 import { createDoc } from '@/db/repo';
-import { EFFORT_ORDER } from '@/lib/models';
+import { capEffort } from '@/lib/models';
 import { hashHue } from '@/lib/utils';
-import type { Doc, Effort, ID, Job } from '@/types';
+import type { Doc, ID, Job } from '@/types';
 import { removeCitationsFromText, stripUnknownCitations } from '../citations';
-import { attemptTwice, type JobContext } from '../context';
+import { appendLog, attemptTwice, type JobContext } from '../context';
 import { isStop, toFriendly } from '../errors';
 import { placementLabel, readLibrary, resolvePlacement } from '../placement';
 import { FINALIZE_SYSTEM, finalizeUserContent } from '../prompts/finalize';
@@ -31,11 +31,6 @@ const MAX_UNCITED_SOURCES = 40;
 
 /** The document a research job creates always has this id. */
 export const docIdForJob = (jobId: ID): ID => `d_${jobId.replace(/^j_/, '')}`;
-
-/** `effort`, but no higher than `max`. */
-export function capEffort(effort: Effort, max: Effort): Effort {
-  return EFFORT_ORDER.indexOf(effort) > EFFORT_ORDER.indexOf(max) ? max : effort;
-}
 
 /** The first plain paragraph of a document, for when no summary could be written. */
 export function firstParagraph(markdown: string, max = 320): string {
@@ -64,7 +59,7 @@ async function writeMetadata(ctx: JobContext, content: string): Promise<Metadata
       jobId: ctx.id,
       model: request.models.utility,
       effort: capEffort(request.effort, 'medium'),
-      maxTokens: 12_000,
+      maxTokens: 16_000,
       system: FINALIZE_SYSTEM,
       messages: [
         {
@@ -90,7 +85,7 @@ async function writeMetadata(ctx: JobContext, content: string): Promise<Metadata
     return { meta: data };
   } catch (err) {
     if (isStop(err, ctx.signal)) throw err;
-    ctx.log('warn', `Couldn't write the summary and tags (${toFriendly(err).message}), so simpler ones were used.`);
+    ctx.log('warn', `Couldn’t write the summary and tags (${toFriendly(err).message}), so simpler ones were used.`);
     return {};
   }
 }
@@ -110,7 +105,7 @@ export function tidyMetadata(job: Job, meta: DocMetadata | undefined, content: s
 }
 
 /** Mark the job finished with its document (a follow-up run keeps its own title). */
-export async function completeJob(ctx: JobContext, doc: Pick<Doc, 'id' | 'title' | 'emoji' | 'folderId'>, message: string) {
+export function markDone(ctx: JobContext, doc: Pick<Doc, 'id' | 'title' | 'emoji'>, message: string): void {
   const { job } = ctx;
   job.docId = doc.id;
   if (doc.id !== job.request.append?.docId) {
@@ -121,9 +116,7 @@ export async function completeJob(ctx: JobContext, doc: Pick<Doc, 'id' | 'title'
   job.seen = false;
   job.finishedAt = Date.now();
   job.draft = undefined;
-  ctx.log('success', message);
-  ctx.detail('Done');
-  await ctx.save();
+  appendLog(job, 'success', message);
 }
 
 export async function finalizePhase(ctx: JobContext): Promise<void> {
@@ -132,7 +125,8 @@ export async function finalizePhase(ctx: JobContext): Promise<void> {
   const docId = docIdForJob(job.id);
   const saved = await db.docs.get(docId);
   if (saved) {
-    await completeJob(ctx, saved, `Saved "${saved.title}" to ${await placementLabel(saved.folderId)}`);
+    const where = await placementLabel(saved.folderId);
+    await ctx.commit(async () => saved, (doc) => markDone(ctx, doc, `Saved “${doc.title}” to ${where}`));
     return;
   }
   await ctx.save();
@@ -150,7 +144,8 @@ export async function finalizePhase(ctx: JobContext): Promise<void> {
   if (placement.warning) ctx.log('warn', placement.warning);
   ctx.checkpoint();
   const now = Date.now();
-  const doc = await createDoc({
+  const where = await placementLabel(placement.folderId);
+  const write = () => createDoc({
     id: docId,
     folderId: placement.folderId,
     ...tidy,
@@ -175,6 +170,8 @@ export async function finalizePhase(ctx: JobContext): Promise<void> {
       generatedAt: now,
     },
   });
-  const words = doc.wordCount ? ` (${doc.wordCount.toLocaleString()} words, ${sources.length} sources)` : '';
-  await completeJob(ctx, doc, `Saved "${doc.title}" to ${await placementLabel(doc.folderId)}${words}`);
+  await ctx.commit(write, (doc) => {
+    const words = doc.wordCount ? ` (${doc.wordCount.toLocaleString('en-GB')} words, ${sources.length.toLocaleString('en-GB')} ${sources.length === 1 ? 'source' : 'sources'})` : '';
+    markDone(ctx, doc, `Saved “${doc.title}” to ${where}${words}`);
+  });
 }

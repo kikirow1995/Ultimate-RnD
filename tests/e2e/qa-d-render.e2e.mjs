@@ -51,7 +51,7 @@ try {
       expect(blocks === 23, `expected 23 rich blocks, got ${blocks}`);
       expect((await errors.count()) === 1, `expected exactly one error card, got ${await errors.count()}`);
       const errText = await errors.first().innerText();
-      expect(/This chart couldn't be displayed/.test(errText), `error card title: ${errText}`);
+      expect(/This chart couldn’t be displayed/.test(errText), `error card title: ${errText}`);
       await errors.first().getByRole('button', { name: /show details/i }).click();
       const details = await errors.first().locator('.md-block-error-details').innerText();
       expect(/series|length|point|x/i.test(details), `error details should explain the problem: ${details.slice(0, 120)}`);

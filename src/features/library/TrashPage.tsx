@@ -45,7 +45,7 @@ async function restoreGroup(g: TrashGroup) {
     const open = single ? (g.folders[0] ? paths.library(g.folders[0].id) : paths.doc(g.docs[0].id)) : undefined;
     toast({ title: `Restored ${groupLabel(g)}`, tone: 'success', action: open ? { label: 'Open', onClick: () => go(open) } : undefined });
   } catch (err) {
-    fail("Couldn't restore", err);
+    fail('Couldn’t restore', err);
   }
 }
 
@@ -62,7 +62,7 @@ async function deleteGroup(g: TrashGroup) {
     if (g.docs.length) await deleteDocsForever(g.docs.map((d) => d.id));
     toast({ title: 'Deleted forever' });
   } catch (err) {
-    fail("Couldn't delete", err);
+    fail('Couldn’t delete', err);
   }
 }
 
@@ -87,7 +87,7 @@ export function TrashPage() {
       await emptyTrash();
       toast({ title: 'Trash emptied' });
     } catch (err) {
-      fail("Couldn't empty the Trash", err);
+      fail('Couldn’t empty the Trash', err);
     } finally {
       setEmptying(false);
     }
@@ -174,7 +174,7 @@ function GroupCard({ group: g, origin, delay }: { group: TrashGroup; origin: (fo
           many
             ? restoreDocs([it.doc.id]).then(
                 () => toast({ title: `Restored “${truncate(it.doc.title, 40)}”`, tone: 'success', action: { label: 'Open', onClick: () => go(paths.doc(it.doc.id)) } }),
-                (err) => fail("Couldn't restore", err),
+                (err) => fail('Couldn’t restore', err),
               )
             : restoreGroup(g)
         }
@@ -185,7 +185,7 @@ function GroupCard({ group: g, origin, delay }: { group: TrashGroup; origin: (fo
                 message: `“${truncate(it.doc.title, 48)}” will be gone for good. This can’t be undone.`,
                 confirmLabel: 'Delete forever',
                 danger: true,
-              }).then((ok) => (ok ? deleteDocsForever([it.doc.id]).then(() => toast({ title: 'Deleted forever' }), (err) => fail("Couldn't delete", err)) : undefined))
+              }).then((ok) => (ok ? deleteDocsForever([it.doc.id]).then(() => toast({ title: 'Deleted forever' }), (err) => fail('Couldn’t delete', err)) : undefined))
             : deleteGroup(g)
         }
       />

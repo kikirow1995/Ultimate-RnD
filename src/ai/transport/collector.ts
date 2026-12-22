@@ -7,7 +7,7 @@
  */
 import type { BetaMessage, BetaRawMessageStreamEvent } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import type { CallHandlers, CallResult } from '../call';
-import { citationsOf, joinText, replayable, searchResultsOf, SourceList, textSeparator, type Block } from './blocks';
+import { CitationReader, joinText, replayable, searchResultsOf, SourceList, textSeparator, type Block } from './blocks';
 import { toBlocks } from './stream';
 
 /** Call a consumer callback; a bug in UI code must not break a paid request. */
@@ -155,9 +155,10 @@ export class CallCollector {
     const refused = final.stop_reason === 'refusal';
     const searchResults = new SourceList();
     const citations = new SourceList();
+    const reader = new CitationReader();
     for (const block of this.content) {
       searchResultsOf(block).forEach((s) => searchResults.add(s));
-      if (!refused) citationsOf(block).forEach((s) => citations.add(s));
+      if (!refused) reader.read(block).forEach((s) => citations.add(s));
     }
     const category = refused ? final.stop_details?.category : undefined;
     return {

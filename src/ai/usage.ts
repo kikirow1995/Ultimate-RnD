@@ -68,7 +68,7 @@ async function checkBudget(at: number): Promise<void> {
       description: `${amounts} This is only an alert, nothing is blocked. You can change it in Settings.`,
       duration: 0,
     });
-  else toast({ tone: 'warning', title: "You've used 80% of your monthly budget", description: amounts, duration: 10_000 });
+  else toast({ tone: 'warning', title: 'You’ve used 80% of your monthly budget', description: amounts, duration: 10_000 });
 }
 
 /** Persist one request's usage (called by callClaude). Also triggers budget alerts. */

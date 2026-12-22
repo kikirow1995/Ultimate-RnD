@@ -2,7 +2,7 @@
  * AI edit of one section: the edit reports the new section on its own (Claude may rename its
  * heading, which changes its id), the result screen previews and counts just that section,
  * and a section picked earlier that has since been renamed or removed falls back to the whole
- * document (as the picker shows) instead of failing with "That section isn't in the document".
+ * document (as the picker shows) instead of failing with "That section isn’t in the document".
  * If the document changes while Claude works (a follow-up adds its section), Apply puts an
  * edited section back into the current text, and a whole-document edit says it would replace
  * the newer text.

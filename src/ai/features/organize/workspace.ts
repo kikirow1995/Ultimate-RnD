@@ -83,7 +83,7 @@ export function buildWorkspace(scope: ScopeRequest, allFolders: Folder[], allDoc
   const editable = new Set(deep ? inside : below.filter((f) => (byId.has(f.parentId) ? f.parentId : ROOT_ID) === rootRef).map((f) => f.id));
   const order = [rootRef, ...below.map((f) => f.id)];
   const movable = docsIn(order, (d) => (deep ? folderOf(d) === rootRef || inside.has(folderOf(d)) : folderOf(d) === rootRef));
-  const name = top ? `the folder "${top.name}"` : 'the whole library';
+  const name = top ? `the folder “${top.name}”` : 'the whole library';
   const label = deep ? (top ? `${name} and everything in it` : name) : `only what is directly in ${top ? name : 'the library'}`;
   return { kind: top ? 'folder' : 'library', rootRef, destinations: top ? [top, ...below] : below, editable, docs: movable, label };
 }

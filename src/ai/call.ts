@@ -14,10 +14,11 @@ import type { Effort, ID, UsageKind, UsageTotals } from '@/types';
 import { addUsage, emptyUsage } from '@/lib/models';
 import { liveModelInfo } from '@/lib/modelsLive';
 import { getSettings } from '@/stores/settings';
-import { describeError, getClient, isAbortError, OutputFormatError, RefusalError } from './client';
+import { describeError, getClient, isAbortError, OutputFormatError, RefusalError, UnfinishedTurnError } from './client';
 import { acquireSlot } from './limiter';
 import { parseStructured, toOutputSchema } from './schema';
 import { recordUsage } from './usage';
+import { isCutOff, resumable } from './transport/blocks';
 import { CallCollector, safeCall } from './transport/collector';
 import { meterMessage, totalOf, type MeteredMessage } from './transport/meter';
 import { buildRequest, toMessageParams } from './transport/params';
@@ -95,6 +96,13 @@ export interface CallOptions extends CallHandlers {
   signal?: AbortSignal;
   /** Stream reasoning summaries (default: settings.showThinking). */
   showThinking?: boolean;
+  /**
+   * Cache the prompt for follow-up requests (default true). Turn it off for a one-off
+   * request: writing the cache costs a quarter more than plain input.
+   */
+  cache?: boolean;
+  /** How often the web tools may carry on after a pause (default 5). Raise it for long searches. */
+  maxContinuations?: number;
 }
 
 export interface CallResult {
@@ -117,6 +125,9 @@ export interface CallResult {
 
 /** pause_turn continuations per call (server-side tool loops). */
 const MAX_CONTINUATIONS = 5;
+
+/** Structured output that stopped where it could no longer match the schema: nothing in it is usable. */
+const SCHEMA_FAILED: string = 'schema_enforcement_failed';
 
 /** Write usage records (one per model that ran) and return the totals. Never throws. */
 async function record(message: MeteredMessage, opts: CallOptions): Promise<UsageTotals> {
@@ -189,7 +200,8 @@ async function run(opts: CallOptions, format?: Record<string, unknown>): Promise
   let container: string | undefined;
   let final: BetaMessage | undefined;
 
-  for (let round = 0; round <= MAX_CONTINUATIONS; round++) {
+  const rounds = Math.max(0, Math.round(opts.maxContinuations ?? MAX_CONTINUATIONS));
+  for (let round = 0; round <= rounds; round++) {
     // pause_turn: send the turn so far back unchanged (as one assistant message) and the
     // server carries on. Keep the last container id: dynamic filtering runs code there.
     const body: BetaMessageStreamParams =
@@ -207,6 +219,8 @@ async function run(opts: CallOptions, format?: Record<string, unknown>): Promise
     if (message.container?.id) container = message.container.id;
     if (message.stop_reason !== 'pause_turn') break;
   }
+  // Still paused: handing back half-finished work as the answer would hide that.
+  if (final?.stop_reason === 'pause_turn') throw new UnfinishedTurnError();
   return { ...collector.result(final!), usage };
 }
 
@@ -221,6 +235,16 @@ function repairPrompt(issues: string[], truncated: boolean): string {
   return `Your reply did not match the required JSON schema:\n${issues.map((i) => `- ${i}`).join('\n')}\n\nReply again with the complete, corrected JSON only.`;
 }
 
+/** Claude's JSON from a reply, or from its last text block when an earlier part doesn't belong to it. */
+function readStructured<T>(result: CallResult, schema: z.ZodType<T>, jsonSchema: Record<string, unknown>) {
+  const whole = parseStructured(result.text, schema, jsonSchema);
+  if (whole.ok) return whole;
+  const texts = result.content.flatMap((b) => (b.type === 'text' && typeof b.text === 'string' && b.text.trim() ? [b.text] : []));
+  if (texts.length < 2) return whole;
+  const last = parseStructured(texts[texts.length - 1], schema, jsonSchema);
+  return last.ok ? last : whole;
+}
+
 /**
  * Structured output (output_config.format with a JSON schema derived from `schema`),
  * validated with zod. No web tools (structured outputs cannot be combined with citations).
@@ -231,23 +255,32 @@ export async function callStructured<T>(
   opts: Omit<CallOptions, 'web'> & { schema: z.ZodType<T>; schemaName?: string },
 ): Promise<{ data: T; result: CallResult }> {
   const { schema, schemaName, ...rest } = opts;
-  const base: CallOptions = { ...rest, web: undefined };
+  // Mostly one-off prompts, so the cache is opt-in here.
+  const base: CallOptions = { ...rest, cache: rest.cache ?? false, web: undefined };
   const jsonSchema = toOutputSchema(schema, schemaName);
 
-  const first = await run(base, jsonSchema);
+  let first = await run(base, jsonSchema);
+  if (first.stopReason === SCHEMA_FAILED) {
+    // Such a reply can't be read or sent back, but the same request often works the second time.
+    safeCall(opts.onRestart);
+    const again = await run(base, jsonSchema);
+    first = { ...again, usage: addUsage(first.usage, again.usage) };
+    if (first.stopReason === SCHEMA_FAILED) throw new OutputFormatError(['the reply stopped before it matched the schema'], false);
+  }
   if (first.refused) throw new RefusalError(first.refusalCategory, first.model);
-  const parsed = parseStructured(first.text, schema, jsonSchema);
+  const parsed = readStructured(first, schema, jsonSchema);
   if (parsed.ok) return { data: parsed.data, result: first };
 
   safeCall(opts.onRestart);
-  const truncated = first.stopReason === 'max_tokens';
-  const messages: Turn[] = first.content.length
-    ? [...base.messages, { role: 'assistant', content: first.content }, { role: 'user', content: repairPrompt(parsed.issues, truncated) }]
+  const turn = resumable(first.content);
+  const messages: Turn[] = turn.length
+    ? [...base.messages, { role: 'assistant', content: turn }, { role: 'user', content: repairPrompt(parsed.issues, isCutOff(first.stopReason)) }]
     : base.messages;
   const second = await run({ ...base, messages }, jsonSchema);
   const result = { ...second, usage: addUsage(first.usage, second.usage) };
   if (second.refused) throw new RefusalError(second.refusalCategory, second.model);
-  const repaired = parseStructured(second.text, schema, jsonSchema);
-  if (!repaired.ok) throw new OutputFormatError(repaired.issues, second.stopReason === 'max_tokens');
+  if (second.stopReason === SCHEMA_FAILED) throw new OutputFormatError(['the reply stopped before it matched the schema'], false);
+  const repaired = readStructured(second, schema, jsonSchema);
+  if (!repaired.ok) throw new OutputFormatError(repaired.issues, isCutOff(second.stopReason));
   return { data: repaired.data, result };
 }

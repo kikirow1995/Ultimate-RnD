@@ -46,9 +46,9 @@ export function checkPdf(base64: string, contextWindow: number): number | undefi
     if (!BASE64_RE.test(base64)) throw new Error('not base64');
     binary = atob(base64);
   } catch {
-    throw new Error("This file couldn't be read. Try saving or exporting the PDF again.");
+    throw new Error('This file couldn’t be read. Try saving or exporting the PDF again.');
   }
-  if (!binary.slice(0, 1024).includes('%PDF-')) throw new Error("This file isn't a PDF that can be read. Try saving or exporting it as a PDF again.");
+  if (!binary.slice(0, 1024).includes('%PDF-')) throw new Error('This file isn’t a PDF that can be read. Try saving or exporting it as a PDF again.');
   const pages = countPdfPages(binary);
   const limit = pageLimit(contextWindow);
   if (pages && pages > limit)

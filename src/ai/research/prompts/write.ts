@@ -49,6 +49,10 @@ export function writerSystem(template: ResearchTemplate): string {
   return `${WRITER_PERSONA}\n\n${RESEARCH_MARKDOWN_GUIDE}\n\n# Template for this document: ${template.name}\n${templateText(template)}\nAdapt the template to the topic; the user's instructions always win.`;
 }
 
+/** Sent when a draft reached the length limit. */
+export const CONTINUE_WRITING =
+  "Your reply was cut off by the length limit. Continue the document exactly where it stopped, even mid-sentence or inside a block. Don't repeat anything and add no preamble.";
+
 export interface AgentFindings {
   brief: AgentBrief;
   findings: string;

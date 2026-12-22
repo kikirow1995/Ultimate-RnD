@@ -68,7 +68,7 @@ export function VersionsSheet({ doc, open, onClose }: { doc: Doc; open: boolean;
       close();
       toast({ title: 'Version restored', description: `From ${timeAgoInline(v.createdAt, { on: false })}`, tone: 'success' });
     } catch {
-      toast({ title: "Couldn't restore this version", description: 'Please try again.', tone: 'danger' });
+      toast({ title: 'Couldn’t restore this version', description: 'Please try again.', tone: 'danger' });
     } finally {
       setBusy(false);
     }

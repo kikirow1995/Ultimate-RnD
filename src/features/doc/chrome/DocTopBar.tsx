@@ -18,7 +18,7 @@ export async function flipFavourite(doc: Pick<Doc, 'id' | 'favorite'>): Promise<
     await toggleFavorite(doc.id);
     toast({ title: doc.favorite ? 'Removed from Favourites' : 'Added to Favourites', tone: 'success' });
   } catch {
-    toast({ title: "Couldn't update Favourites", tone: 'danger' });
+    toast({ title: 'Couldn’t update Favourites', tone: 'danger' });
   }
 }
 

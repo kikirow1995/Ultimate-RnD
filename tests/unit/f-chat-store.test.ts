@@ -123,12 +123,12 @@ describe('askQuestion', () => {
   });
 
   it('turns a failure that never reached the thread into a problem with a retry', async () => {
-    askDocument.mockRejectedValue(new Error("This document isn't available any more."));
+    askDocument.mockRejectedValue(new Error("This document isn’t available any more."));
     await askQuestion(DOC, 'Still there?', true);
     expect(state().pending).toBeNull();
     expect(state().problem).toMatchObject({
-      title: "Couldn't get an answer",
-      message: "This document isn't available any more.",
+      title: "Couldn’t get an answer",
+      message: "This document isn’t available any more.",
       retryable: true,
       question: 'Still there?',
       webSearch: true,

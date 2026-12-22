@@ -422,7 +422,7 @@ export function normalizePlan(
   if (unknown) warnings.push(`Skipped ${plural(unknown, 'change')} that referred to documents or folders that no longer exist.`);
   if (view.cycles) warnings.push(`Skipped ${plural(view.cycles, 'folder move')} that would have put a folder inside itself.`);
   if (kept) warnings.push(`Left ${plural(kept, 'folder')} as ${kept === 1 ? 'it was' : 'they were'} so no two folders in one place share a name.`);
-  if (notEmpty) warnings.push(`Kept ${plural(notEmpty, 'folder')} that ${notEmpty === 1 ? "isn't" : "aren't"} empty.`);
+  if (notEmpty) warnings.push(`Kept ${plural(notEmpty, 'folder')} that ${notEmpty === 1 ? 'isn’t' : 'aren’t'} empty.`);
   return { plan: out, warnings };
 }
 

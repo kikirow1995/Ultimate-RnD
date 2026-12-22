@@ -117,9 +117,9 @@ describe('calculator: per-output errors', () => {
         { id: 'z', label: 'Z', formula: 'z + 1' },
       ]),
     );
-    expect(compiled[0].error).toMatch(/"y" is calculated further down/);
+    expect(compiled[0].error).toMatch(/“y” is calculated further down/);
     expect(compiled[1].error).toBeUndefined();
-    expect(compiled[2].error).toMatch(/uses its own result "z"/);
+    expect(compiled[2].error).toMatch(/uses its own result “z”/);
   });
 
   it('marks results that depend on a failed result', () => {
@@ -132,8 +132,8 @@ describe('calculator: per-output errors', () => {
       ),
       { a: 1 },
     );
-    expect(r[0]).toMatchObject({ ok: false, error: expect.stringContaining('Unknown name "nope"') });
-    expect(r[1]).toEqual({ ok: false, error: 'Needs "x", which could not be calculated' });
+    expect(r[0]).toMatchObject({ ok: false, error: expect.stringContaining('Unknown name “nope”') });
+    expect(r[1]).toEqual({ ok: false, error: 'Needs “x”, which could not be calculated' });
   });
 
   it('lets non-finite values flow instead of failing', () => {

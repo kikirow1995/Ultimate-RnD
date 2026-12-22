@@ -46,7 +46,7 @@ export function AskEmpty({ doc, onPick }: { doc: Doc; onPick: (question: string)
       </span>
       <h3 className="mt-4 text-[18px] font-semibold tracking-[-0.01em] text-fg">What would you like to know?</h3>
       <p className="mt-1 text-[14px] leading-relaxed text-fg-muted">
-        Claude answers from the document and its sources, and says when it&apos;s unsure. Turn on web search for anything newer.
+        Claude answers from the document and its sources, and says when it’s unsure. Turn on web search for anything newer.
       </p>
       <p className="mt-6 text-[12px] font-semibold tracking-[0.08em] text-fg-subtle uppercase">Try asking</p>
       <ul className="mt-2 flex flex-col gap-1.5">

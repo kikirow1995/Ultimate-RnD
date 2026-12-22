@@ -30,7 +30,7 @@ export function MissionControlPage({ jobId }: { jobId: string }) {
       <div className="mx-auto flex min-h-[70dvh] max-w-[560px] items-center px-6 pt-safe">
         <EmptyState
           icon={SearchX}
-          title="This research run isn't here"
+          title="This research run isn’t here"
           description="It may have been removed. Your documents are not affected."
           action={
             <Button variant="primary" onClick={() => go(paths.activity, { replace: true })}>

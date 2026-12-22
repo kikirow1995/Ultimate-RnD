@@ -7,7 +7,7 @@
 import { callStructured } from '@/ai/call';
 import { db } from '@/db/db';
 import { mergeSources, snapshotVersion, updateDoc } from '@/db/repo';
-import { addUsage, emptyUsage } from '@/lib/models';
+import { addUsage, capEffort, emptyUsage } from '@/lib/models';
 import { truncate } from '@/lib/utils';
 import type { Doc } from '@/types';
 import { removeCitations, rewriteCitations, stripUnknownCitations } from '../citations';
@@ -17,7 +17,7 @@ import { findAppendTarget } from '../existing';
 import { FINALIZE_SYSTEM, summaryUpdateUserContent } from '../prompts/finalize';
 import { normalizeList, normalizeTags, oneLine, summaryUpdateSchema, type SummaryUpdate } from '../schemas';
 import { renumberForDocument } from '../sources';
-import { capEffort, completeJob, finalizePhase } from './finalize';
+import { finalizePhase, markDone } from './finalize';
 
 const MAX_NEW_TAGS = 2;
 
@@ -41,7 +41,7 @@ async function refreshSummary(ctx: JobContext, doc: Doc, newContent: string): Pr
         docId: doc.id,
         model: request.models.utility,
         effort: capEffort(request.effort, 'medium'),
-        maxTokens: 8000,
+        maxTokens: 16_000,
         system: FINALIZE_SYSTEM,
         messages: [
           {
@@ -83,7 +83,7 @@ export async function deepenFinalizePhase(ctx: JobContext): Promise<void> {
     return;
   }
   if (target.meta?.followUpJobIds?.includes(job.id)) {
-    await completeJob(ctx, target, `Added the new sections to "${target.title}"`);
+    await ctx.commit(async () => target, (doc) => markDone(ctx, doc, `Added the new sections to “${doc.title}”`));
     return;
   }
   await ctx.save();
@@ -94,7 +94,7 @@ export async function deepenFinalizePhase(ctx: JobContext): Promise<void> {
   ctx.checkpoint();
   ctx.detail('Adding the new sections');
 
-  const outcome = await db.transaction('rw', [db.docs, db.versions], async () => {
+  const append = async (): Promise<{ doc: Doc; sections: number; newSources: number } | null> => {
     const doc = await db.docs.get(target.id);
     if (!doc || doc.deletedAt) return null;
     if (doc.meta?.followUpJobIds?.includes(job.id)) return { doc, sections: 0, newSources: 0 };
@@ -121,19 +121,19 @@ export async function deepenFinalizePhase(ctx: JobContext): Promise<void> {
     };
     await updateDoc(doc.id, patch);
     return { doc: { ...doc, ...patch }, sections: countSections(appended), newSources: sources.length - doc.sources.length };
+  };
+  const outcome = await ctx.commit(append, ({ doc, sections, newSources }) => {
+    const added = [
+      sections ? `${sections} new ${sections === 1 ? 'section' : 'sections'}` : 'the new sections',
+      newSources ? `${newSources} new ${newSources === 1 ? 'source' : 'sources'}` : '',
+    ]
+      .filter(Boolean)
+      .join(' and ');
+    markDone(ctx, doc, `Added ${added} to “${doc.title}”`);
   });
 
   if (!outcome) {
     ctx.log('warn', 'The document this research was extending has been deleted, so the new sections were saved as a separate document.');
     await finalizePhase(ctx);
-    return;
   }
-  const { doc, sections, newSources } = outcome;
-  const added = [
-    sections ? `${sections} new ${sections === 1 ? 'section' : 'sections'}` : 'the new sections',
-    newSources ? `${newSources} new ${newSources === 1 ? 'source' : 'sources'}` : '',
-  ]
-    .filter(Boolean)
-    .join(' and ');
-  await completeJob(ctx, doc, `Added ${added} to "${doc.title}"`);
 }
