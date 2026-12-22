@@ -192,6 +192,8 @@ export class Checks {
       console.log(`  ✓ ${label}`);
     } catch (err) {
       this.results.push({ label, ok: false, ms: Date.now() - started, error: err });
+      // A failed step fails the suite, however the suite ends.
+      process.exitCode = 1;
       console.log(`  ✗ ${label}\n    ${String(err?.stack ?? err).split('\n').slice(0, 6).join('\n    ')}`);
     }
   }

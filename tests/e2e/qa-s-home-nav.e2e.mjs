@@ -128,7 +128,7 @@ try {
       await shotsDown(app, `home-${device}-${theme}-many`, device === 'phone' ? 4 : 2);
       if (device === 'phone' && theme === 'dark') {
         // "Not now" hides the suggestion and remembers it.
-        await page.getByRole('button', { name: 'Not now' }).click();
+        await page.getByRole('region', { name: 'Tidy up your library' }).getByRole('button', { name: 'Not now' }).click();
         await page.getByRole('heading', { name: 'Tidy up your library' }).waitFor({ state: 'detached' });
         await page.reload();
         await homeReady(page);
@@ -202,7 +202,7 @@ try {
       ['/search', /^Search · /],
       ['/settings', /^Claude account · Settings|^Settings · /],
       ['/settings/research', /^Research defaults · Settings · /],
-      ['/trash', /^Trash · /],
+      ['/trash', /^Bin · /],
       ['/favorites', /^Favourites · /],
       ['/tags/energy', /^#energy · /],
       ['/', /^Ultimate R&D$/],

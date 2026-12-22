@@ -246,7 +246,7 @@ async function removeDoc(page, id) {
     await app.shotTo('editor-desktop-new-note');
     await page.keyboard.press('Escape');
     await editor(page).waitFor({ state: 'hidden' });
-    await page.getByText('Empty note discarded').waitFor();
+    await page.getByText('Note discarded').waitFor();
     expect(!(await dbDoc(page, noteId)), 'the empty note was deleted');
     expect(!page.url().includes('/doc/'), `left the note (${page.url()})`);
   });
