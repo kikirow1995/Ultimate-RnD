@@ -200,8 +200,8 @@ try {
     await setSwitch(page, /^Keep the screen awake/, false);
     await setSwitch(page, /^Resume interrupted research/, false);
     await setSwitch(page, /^Notify when research finishes/, true);
-    await page.locator('[role="status"]', { hasText: 'Notifications are on' }).waitFor();
-    await page.getByRole('button', { name: 'Send test' }).click();
+    // Nothing may pop up over the button that turning it on makes appear.
+    await page.getByRole('button', { name: 'Send test' }).click({ timeout: 5000 });
     await page.waitForFunction(() => window.__notified.length === 1);
     expect((await page.evaluate(() => window.__notified[0].title)) === 'Notifications are working', 'test notification sent');
     await app.shotTo('settings-desktop-light-research');

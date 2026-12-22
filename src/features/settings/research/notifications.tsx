@@ -68,9 +68,8 @@ export function useNotificationControl() {
     setAsking(false);
     setPerm(result);
     set({ notifyOnComplete: result === 'granted' });
-    if (result === 'granted') {
-      toast({ tone: 'success', title: 'Notifications are on', description: 'We’ll let you know when research finishes.' });
-    } else if (result === 'denied') {
+    // That it worked shows in place. (A toast would cover the "Send test" button that has just appeared.)
+    if (result === 'denied') {
       toast({ tone: 'warning', title: 'Notifications are blocked', description: 'You can allow them later in your browser’s site settings.' });
     }
   };
