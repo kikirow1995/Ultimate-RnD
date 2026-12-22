@@ -85,6 +85,10 @@ separate from a claude.ai chat subscription, and you pay for API usage there as 
 **Tip:** set a monthly spend limit for the key's workspace in the Console. You can also set a
 spending alert in the app under **Settings → Usage & spending**.
 
+**If your organisation has zero data retention,** choose Claude Opus 5.5 in **Settings → Research defaults**.
+The default, Claude Opus 5.6, needs Anthropic's standard 30-day data retention, as do the Fable
+models.
+
 ---
 
 ## Research

@@ -29,6 +29,26 @@ function docx(paragraphs) {
     }),
   );
 }
+/** A workbook with one sheet: 15 dated invoices, their amounts as pounds, and a formula's saved result. */
+function xlsx() {
+  const xml = (s) => strToU8(`<?xml version="1.0" encoding="UTF-8"?>${s}`);
+  const main = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const text = (ref, t) => `<c r="${ref}" t="inlineStr"><is><t>${t}</t></is></c>`;
+  const rows = Array.from({ length: 15 }, (_, i) => {
+    const r = i + 2;
+    const net = 100 * (15 - i);
+    return `<row r="${r}">${text(`A${r}`, `Customer ${String.fromCharCode(65 + i)}`)}<c r="B${r}" s="1"><v>${46030 + i}</v></c><c r="C${r}" s="2"><v>${net}</v></c><c r="D${r}" s="2"><f>C${r}*1.2</f><v>${net * 1.2}</v></c></row>`;
+  });
+  return Buffer.from(
+    zipSync({
+      '[Content_Types].xml': xml('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'),
+      'xl/workbook.xml': xml(`<workbook ${main}><sheets><sheet name="Invoices" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+      'xl/_rels/workbook.xml.rels': xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'),
+      'xl/styles.xml': xml(`<styleSheet ${main}><numFmts count="1"><numFmt numFmtId="164" formatCode="[$£-809]#,##0.00"/></numFmts><cellXfs count="3"><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/></cellXfs></styleSheet>`),
+      'xl/worksheets/sheet1.xml': xml(`<worksheet ${main}><sheetData><row r="1">${text('A1', 'Customer')}${text('B1', 'Sent')}${text('C1', 'Net')}${text('D1', 'Gross')}</row>${rows.join('')}</sheetData></worksheet>`),
+    }),
+  );
+}
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
 
 const FILES = [
@@ -93,6 +113,38 @@ for (const [device, theme] of [
     await sleep(600);
     await app.shotTo(`import-opened-${tag}`);
     expect(await page.getByText('Raised beds and a').first().isVisible(), 'imported body not rendered');
+  });
+
+  await checks.step(`${tag}: a spreadsheet becomes a table that sorts and filters`, async () => {
+    await app.go('/library/imp');
+    await page.getByRole('heading', { name: /Imports/, level: 1 }).waitFor();
+    await page.getByRole('button', { name: 'New', exact: true }).first().click();
+    await page.getByRole('menuitem', { name: 'Import files' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import files' });
+    await dialog.locator('input[type="file"]').setInputFiles([{ name: 'Invoices 2026.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: xlsx() }]);
+    await dialog.getByRole('button', { name: 'Import 1 file' }).click();
+    await page.getByRole('dialog', { name: 'Import finished' }).getByRole('button', { name: /Invoices 2026/ }).first().click();
+    const table = page.locator('article table');
+    await table.waitFor({ timeout: 10_000 });
+    const cells = (row) => table.locator('tbody tr').nth(row).locator('td, th').allInnerTexts();
+    const first = (await cells(0)).join(' | ');
+    expect(first === 'Customer A | 8 Jan 2026 | £1,500.00 | £1,800.00' || first === 'Customer A | 8 Jan 2026 | £1,500 | £1,800', `first row: ${first}`);
+    // Amounts sort from the largest first; a second press turns them round.
+    const top = [];
+    for (const dir of ['descending', 'ascending']) {
+      await table.getByRole('button', { name: /Net/ }).click();
+      await table.locator(`th[aria-sort="${dir}"]`).waitFor({ timeout: 3000 });
+      top.push((await cells(0))[0]);
+    }
+    expect(top.join() === 'Customer A,Customer O', `sorted by Net: ${top}`);
+    await page.getByPlaceholder('Filter rows').fill('customer c');
+    await sleep(300);
+    expect((await table.locator('tbody tr').count()) === 1, 'the filter did not narrow the table');
+    expect(!(await page.locator('header, article').getByText(/\b\d+ words\b/).count()), 'a word count is shown for a spreadsheet');
+    await page.getByPlaceholder('Filter rows').fill('');
+    await sleep(200);
+    await app.shotTo(`import-spreadsheet-${tag}`);
+    await app.db((db) => db.docs.filter((d) => d.title === 'Invoices 2026').delete());
   });
 
   if (device === 'desktop')

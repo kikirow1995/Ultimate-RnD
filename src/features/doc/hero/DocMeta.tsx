@@ -70,9 +70,8 @@ export function DocMeta({ doc, onSources }: { doc: Doc; onSources: () => void })
           {typeof cost === 'number' && cost > 0 && <span className="text-fg-faint">· {formatUsd(cost)}</span>}
         </Item>
       )}
-      {!writer && doc.wordCount ? (
-        <Item icon={BookOpenText}>{doc.wordCount.toLocaleString('en-GB')} words</Item>
-      ) : null}
+      {/* Not for a handful of words: a spreadsheet has little else than its tables, which aren't counted. */}
+      {!writer && (doc.wordCount ?? 0) >= 50 && <Item icon={BookOpenText}>{doc.wordCount!.toLocaleString('en-GB')} words</Item>}
     </ul>
   );
 }
