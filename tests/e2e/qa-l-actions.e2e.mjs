@@ -167,6 +167,8 @@ async function menuOn(page, locator, item) {
     await folderCard(page, 'fa').dragTo(folderCard(page, 'fb'));
     await waitToast(page, /Moved “Projects” to Clients/);
     expect((await get(app, 'folders', 'fa')).parentId === 'fb', 'folder → folder card');
+    // Projects leaves the sidebar's top level, and the rows below it move up: aim once they have.
+    await page.locator('[data-tree-link="fa"]').waitFor({ state: 'detached' });
     await docCard(page, 'd1').dragTo(page.locator('[data-tree-link="fb"]'));
     await waitToast(page, /Moved “Solar panel costs” to Clients/);
     expect((await get(app, 'docs', 'd1')).folderId === 'fb', 'doc → sidebar tree');
@@ -180,6 +182,25 @@ async function menuOn(page, locator, item) {
     await sleep(500);
     expect((await get(app, 'folders', 'fb')).parentId === 'root', 'Clients moved into its own subfolder');
     expect((await get(app, 'folders', 'fb1')).parentId === 'fb', 'folder moved into itself');
+    // The folders stay where they are when a drag begins, and "Move to the top level" appears above them.
+    const row = page.locator('[data-tree-link="fc"]');
+    const before = (await row.boundingBox()).y;
+    const from = await page.locator('[data-tree-link="fb1"]').boundingBox();
+    await page.mouse.move(from.x + 40, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + from.height / 2 + 4, { steps: 3 });
+    const top = page.getByText('Move to the top level');
+    await top.waitFor({ timeout: 3000 });
+    await sleep(350);
+    expect(Math.abs((await row.boundingBox()).y - before) < 1, `the sidebar's folders moved during a drag: ${before} → ${(await row.boundingBox()).y}`);
+    const to = await top.boundingBox();
+    await page.mouse.move(to.x + 60, to.y + to.height / 2, { steps: 4 });
+    await sleep(200);
+    await app.shotTo('actions-drag-top-level-desktop-dark');
+    await page.mouse.up();
+    await waitToast(page, /Moved “Acme” to/);
+    expect((await get(app, 'folders', 'fb1')).parentId === 'root', 'dropped on the top level');
+    await top.waitFor({ state: 'detached', timeout: 3000 });
   });
 
   await checks.step('desktop: new note lands in the open folder', async () => {

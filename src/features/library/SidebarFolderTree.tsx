@@ -100,15 +100,10 @@ export function SidebarFolderTree({ collapsed }: { collapsed?: boolean }) {
   }
 
   return (
-    <Tree
-      rows={rows}
-      totals={totals}
-      activeId={active.id}
-      viaDoc={active.viaDoc}
-      ctx={ctx}
-      toggle={toggle}
-      showTopLevelTarget={dragging}
-    />
+    <>
+      {dragging && <TopLevelTarget ctx={ctx} />}
+      <Tree rows={rows} totals={totals} activeId={active.id} viaDoc={active.viaDoc} ctx={ctx} toggle={toggle} />
+    </>
   );
 }
 
@@ -119,7 +114,6 @@ function Tree({
   viaDoc,
   ctx,
   toggle,
-  showTopLevelTarget,
 }: {
   rows: TreeRow[];
   totals: Map<ID, number> | null;
@@ -127,7 +121,6 @@ function Tree({
   viaDoc: boolean;
   ctx: DropContext | null;
   toggle: (id: ID, open?: boolean) => void;
-  showTopLevelTarget: boolean;
 }) {
   const reduce = useReducedMotionConfig();
   const [focusId, setFocusId] = useState<ID | null>(null);
@@ -162,18 +155,6 @@ function Tree({
   return (
     <div ref={container} role="tree" aria-label="Folders" onKeyDown={onKeyDown} className="flex flex-col">
       <AnimatePresence initial={false}>
-        {showTopLevelTarget && (
-          <motion.div
-            key="__top"
-            initial={reduce ? false : { height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={reduce ? undefined : { height: 0, opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            className="overflow-hidden"
-          >
-            <TopLevelTarget ctx={ctx} />
-          </motion.div>
-        )}
         {rows.map((r) => (
           <motion.div
             key={r.folder.id}
@@ -291,20 +272,26 @@ const TreeItem = memo(function TreeItem({
   );
 });
 
+/**
+ * While something is dragged, covers the sidebar's "Folders" heading (its nearest positioned ancestor
+ * is the section with that heading). In the list itself it would push the folders away from under
+ * the pointer just as someone aims for one.
+ */
 function TopLevelTarget({ ctx }: { ctx: DropContext | null }) {
   const drop = useDropTarget(ROOT_ID, ctx);
   const accepting = drop.state === 'ok';
   return (
-    <div
-      {...drop.props}
-      className={cn(
-        'mb-1 flex h-9 items-center gap-2 rounded-[10px] border border-dashed px-2.5 text-[13px] transition-colors',
-        accepting ? 'border-accent bg-accent-soft text-fg' : 'border-line-strong text-fg-subtle',
-        drop.state === 'same' && 'opacity-50',
-      )}
-    >
-      <CornerLeftUp size={15} aria-hidden />
-      Move to the top level
+    <div {...drop.props} className="absolute inset-x-3 top-[-3px] z-10 h-[34px] rounded-[10px] bg-bg-elev">
+      <div
+        className={cn(
+          'flex h-full items-center gap-2 rounded-[10px] border border-dashed px-2.5 text-[13px] transition-colors',
+          accepting ? 'border-accent bg-accent-soft text-fg' : 'border-line-strong text-fg-subtle',
+          drop.state === 'same' && 'opacity-50',
+        )}
+      >
+        <CornerLeftUp size={15} aria-hidden />
+        Move to the top level
+      </div>
     </div>
   );
 }

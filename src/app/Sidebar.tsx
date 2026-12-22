@@ -147,7 +147,7 @@ export function Sidebar() {
         <NavItem href={paths.trash} icon={Trash2} label="Bin" navKey="trash" collapsed={collapsed} />
       </nav>
 
-      <div className="mt-4 flex min-h-0 flex-1 flex-col">
+      <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
         {!collapsed && (
           <div className="mb-1 flex h-7 shrink-0 items-center justify-between pr-3 pl-[22px]">
             <span className="text-[11px] font-semibold tracking-[0.08em] text-fg-subtle uppercase">Folders</span>
