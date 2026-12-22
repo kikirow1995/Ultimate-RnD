@@ -52,7 +52,7 @@ describe('datatable model', () => {
     expect(byLabel('Change')).toEqual(['\u22121.7%', '6.3%', '\u22123.4%', '0.0%']);
     // Currency prefix + tight unit; numeric strings parse; null shows a dash.
     expect(byLabel('Investment')).toEqual(['$41.2bn', '$12.5bn', '–', '$0.4bn']);
-    expect(byLabel('First plant')).toEqual(['May 1958', 'Aug 26, 1907', 'Q3 1901', 'sometime']);
+    expect(byLabel('First plant')).toEqual(['May 1958', '26 Aug 1907', 'Q3 1901', 'sometime']);
     expect(m.columns.map((c) => c.numeric)).toEqual([false, true, true, true, true, false]);
   });
 
@@ -138,7 +138,7 @@ describe('datatable model', () => {
     expect(toNumber('1.2.3')).toBeNull();
     expect(parseDate('2024')?.label).toBe('2024');
     expect(parseDate('2024-03')?.label).toBe('Mar 2024');
-    expect(parseDate('2024-03-15')?.label).toBe('Mar 15, 2024');
+    expect(parseDate('2024-03-15')?.label).toBe('15 Mar 2024');
     expect(parseDate('2024 Q2')?.label).toBe('Q2 2024');
     expect(parseDate(2009)?.label).toBe('2009');
     expect(parseDate('soon')).toBeNull();

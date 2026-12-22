@@ -3,6 +3,8 @@
  * escaping, emphasis wrapping, code spans and GFM tables. Pure functions only.
  */
 
+import { keepingEscapes, smallDigits, withoutTags } from '@/doc/markdown/tags';
+
 const BARE_URL = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]}]/g;
 
 /** Escape characters Markdown would treat as formatting. Bare URLs are left intact so they still autolink. */
@@ -17,8 +19,8 @@ export function escapeText(text: string): string {
 }
 
 function escapeChars(s: string): string {
-  // `$` and `~` too: imported prose is never TeX or strikethrough; `&name;` would become an entity.
-  return s.replace(/([\\`*_[\]$~])/g, '\\$1').replace(/&(?=#?[a-z0-9]+;)/gi, '\\&');
+  // `$` and `~` too: imported prose is never TeX or strikethrough; `&name;` would become an entity and `<name>` a tag.
+  return s.replace(/([\\`*_[\]$~])/g, '\\$1').replace(/&(?=#?[a-z0-9]+;)|<(?=[a-z/!?])/gi, '\\$&');
 }
 
 /**
@@ -42,6 +44,13 @@ export function wrapInline(inner: string, marker: string): string {
   const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(inner);
   if (!m || !m[2]) return inner;
   return `${m[1]}${marker}${m[2]}${marker}${m[3]}`;
+}
+
+/** Raised or lowered text (already converted): 10⁶ and CO₂ where the characters exist, 1st as it is, a tag for the rest. */
+export function smallText(inner: string, tag: 'sup' | 'sub'): string {
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(inner);
+  if (!m || !m[2] || /^(?:st|nd|rd|th|\\\[.*)$/i.test(m[2])) return inner;
+  return `${m[1]}${smallDigits(m[2], tag) ?? `<${tag}>${m[2]}</${tag}>`}${m[3]}`;
 }
 
 /** A code span that survives backticks inside the code. */
@@ -115,12 +124,13 @@ export function joinBlocks(blocks: string[]): string {
 
 /** Plain text of a heading or title: inline Markdown removed, whitespace collapsed. */
 export function plainTitle(markdown: string): string {
-  return markdown
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/(\*\*|__|~~|`)(.*?)\1/g, '$2')
-    .replace(/(^|\W)[*_](\S(?:.*?\S)?)[*_](?=\W|$)/g, '$1$2')
-    .replace(/\\([\\`*_[\]#>+\-.!|$~&])/g, '$1')
+  return keepingEscapes(markdown, (text) =>
+    withoutTags(text)
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/(\*\*|__|~~|`)(.*?)\1/g, '$2')
+      .replace(/(^|\W)[*_](\S(?:.*?\S)?)[*_](?=\W|$)/g, '$1$2'),
+  )
     .replace(/\s+/g, ' ')
     .trim();
 }

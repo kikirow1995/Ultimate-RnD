@@ -76,7 +76,11 @@ const isYear = (v: number) => Number.isInteger(v) && v >= 1000 && v <= 2999;
 /* ───────── Dates ───────── */
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const DAY_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+/** "15 Mar 2024" */
+const dayLabel = (time: number) => {
+  const d = new Date(time);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
 
 export interface ParsedDate {
   /** Sort key (ms since epoch, UTC). */
@@ -86,14 +90,14 @@ export interface ParsedDate {
 
 /**
  * Read a date cell: years ("2009"), months ("2024-03" → "Mar 2024"), days ("2024-03-15" →
- * "Mar 15, 2024"), quarters ("Q3 2024") and anything Date.parse understands (kept as
+ * "15 Mar 2024"), quarters ("Q3 2024") and anything Date.parse understands (kept as
  * written). Returns null for text that is not a date.
  */
 export function parseDate(v: Cell | undefined): ParsedDate | null {
   if (v === null || v === undefined) return null;
   if (typeof v === 'number') {
     if (isYear(v)) return { time: Date.UTC(v, 0, 1), label: String(v) };
-    if (Math.abs(v) > 1e11) return { time: v, label: DAY_FORMAT.format(v) };
+    if (Math.abs(v) > 1e11) return { time: v, label: dayLabel(v) };
     return null;
   }
   const s = v.trim();
@@ -104,11 +108,11 @@ export function parseDate(v: Cell | undefined): ParsedDate | null {
   m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
   if (m) {
     const time = Date.UTC(+m[1], +m[2] - 1, +m[3]);
-    return Number.isFinite(time) ? { time, label: DAY_FORMAT.format(time) } : null;
+    return Number.isFinite(time) ? { time, label: dayLabel(time) } : null;
   }
   if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
     const time = Date.parse(s);
-    return Number.isFinite(time) ? { time, label: DAY_FORMAT.format(time) } : null;
+    return Number.isFinite(time) ? { time, label: dayLabel(time) } : null;
   }
   m = /^Q([1-4])\s*(\d{4})$/i.exec(s) ?? /^(\d{4})\s*Q([1-4])$/i.exec(s);
   if (m) {
@@ -138,7 +142,7 @@ export function searchText(s: string): string {
   return s
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[*_`~]/g, '')
+    .replace(/[*_`~\\]/g, '')
     .toLowerCase();
 }
 
@@ -209,7 +213,7 @@ const plain = (s: string) =>
   s
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[\d+(?:\s*[,–-]\s*\d+)*\]/g, '')
-    .replace(/[*_`~]/g, '')
+    .replace(/[*_`~\\]/g, '')
     .trim();
 
 type Key = { kind: 0; n: number } | { kind: 1; s: string } | null;
@@ -263,7 +267,14 @@ export function describeSort(sort: SortState, columns: TableColumn[]): string {
 
 /* ───────── CSV & bars ───────── */
 
-const csvCell = (v: Cell) => (typeof v === 'number' ? csvNumber(v) : csvText(v));
+/** The words of a cell: its links, emphasis and escapes mean nothing to a spreadsheet. */
+const words = (s: string) =>
+  s
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__|~~|`)(.+?)\1/g, '$2')
+    .replace(/\\([\\`*_[\]$~&<>#|])/g, '$1');
+
+const csvCell = (v: Cell) => (typeof v === 'number' ? csvNumber(v) : csvText(v && words(v)));
 
 /** CSV with raw numbers (no prefixes or units) in the given row order. */
 export function tableToCsv(model: TableModel, rows: TableRow[] = model.rows): string {

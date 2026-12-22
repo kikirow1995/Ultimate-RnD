@@ -7,10 +7,13 @@ import { useEffect, useState } from 'react';
 import { describeDiagramError, renderDiagram, renderFitted, type DiagramError, type RenderedDiagram } from './mermaidRender';
 import { readDiagramTokens } from './mermaidTheme';
 
+/** A drawing and the look (theme and accent) it was drawn in. */
+type Drawn = RenderedDiagram & { look: string };
+
 export type DiagramState =
   | { status: 'loading'; diagram?: undefined; error?: undefined }
-  | { status: 'ready'; diagram: RenderedDiagram; error?: undefined }
-  | { status: 'error'; error: DiagramError; diagram?: RenderedDiagram };
+  | { status: 'ready'; diagram: Drawn; error?: undefined }
+  | { status: 'error'; error: DiagramError; diagram?: Drawn };
 
 let counter = 0;
 
@@ -41,7 +44,7 @@ export function useDiagram(
         const id = nextId(idPrefix);
         const tokens = readDiagramTokens();
         const diagram = availableWidth ? await renderFitted(code, { id, tokens, width: availableWidth }) : await renderDiagram(code, { id, tokens });
-        if (!cancelled) setState({ status: 'ready', diagram });
+        if (!cancelled) setState({ status: 'ready', diagram: { ...diagram, look: appearance } });
       } catch (e) {
         if (cancelled) return;
         const error: DiagramError = isLoadFailure(e)

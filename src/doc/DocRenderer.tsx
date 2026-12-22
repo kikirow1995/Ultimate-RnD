@@ -19,10 +19,10 @@ import {
   remarkCitations,
   remarkDisplayMath,
   remarkHeadingIds,
-  remarkHtmlBreaks,
   remarkImagesInLinks,
   TEXT_CITATION_RE,
 } from './markdown/plugins';
+import { remarkRawHtml } from './markdown/rawHtml';
 import { RichBlock } from './markdown/RichBlock';
 import './prose.css';
 
@@ -196,12 +196,12 @@ const MarkdownChunk = memo(function MarkdownChunk({
   const remarkPlugins = useMemo<PluggableList>(
     () => [
       [remarkGfm, { singleTilde: false }],
+      remarkRawHtml,
       ...(math ? [remarkMath, remarkDisplayMath] : []),
       remarkCallouts,
       [remarkCitations, { valid: parseNumberKey(citeKey) }],
       [remarkHeadingIds, { ids: parseHeadingKey(headings), prefix: idPrefix, firstLine: line }],
       remarkImagesInLinks,
-      remarkHtmlBreaks,
     ],
     [math, citeKey, headings, idPrefix, line],
   );

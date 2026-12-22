@@ -8,7 +8,7 @@
  *   node tests/e2e/qa-d-chat.e2e.mjs
  */
 import { Checks, expect, launch } from './harness.mjs';
-import { apiErrors, detectRole, hasTool, lastUserText, messageResponse, researchScenario } from '../mocks/anthropic.ts';
+import { apiErrors, hasTool, lastUserText, messageResponse, researchScenario } from '../mocks/anthropic.ts';
 import { deferred, devServer, docIdByTitle, openDoc, openSeeded, sleep } from './qa-d-lib.mjs';
 
 const checks = new Checks('qa-d-chat');
@@ -74,7 +74,8 @@ try {
     const first = page.getByRole('button', { name: SUGGESTED[0] });
     await first.waitFor({ timeout: 10_000 });
     for (const q of SUGGESTED) expect(await page.getByRole('button', { name: q }).isVisible(), `suggestion "${q}"`);
-    const suggestCalls = () => app.api.requests.filter((r) => r.path === '/v1/messages' && detectRole(r) === 'structured').length;
+    // (Sample research jobs resume in the background and make structured requests of their own.)
+    const suggestCalls = () => app.api.requests.filter((r) => r.path === '/v1/messages' && r.body?.output_config?.format?.schema?.properties?.questions).length;
     expect(suggestCalls() === 1, `one suggestion request (got ${suggestCalls()})`);
     const focused = await page.waitForFunction(() => document.activeElement?.id === 'doc-ask-input', null, { timeout: 3000 }).then(() => true, () => false);
     expect(focused, 'the question box has focus');

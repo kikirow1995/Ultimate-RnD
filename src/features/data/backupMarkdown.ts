@@ -2,7 +2,9 @@
  * The portable half of a backup: every live document as a Markdown file, laid out in the
  * same folders as the library (Library/Work/Clients/<title>.md). Pure functions.
  */
+import { safeMarkdown } from '@/doc/safeMarkdown';
 import { ROOT_ID, type Doc, type Folder, type ID } from '@/types';
+import { safeLink } from './convert/gfm';
 
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
 
@@ -71,7 +73,7 @@ export function docToMarkdown(doc: Doc): string {
     '---',
   ].filter(Boolean);
 
-  const parts: string[] = [front.join('\n'), `# ${doc.title}`];
+  const parts: string[] = [`# ${doc.title}`];
   if (doc.subtitle) parts.push(`*${doc.subtitle}*`);
   if (doc.summary) parts.push(`> ${doc.summary.replace(/\n+/g, ' ')}`);
   if (doc.takeaways?.length) parts.push(`## Key takeaways\n\n${doc.takeaways.map((t) => `- ${t}`).join('\n')}`);
@@ -79,12 +81,16 @@ export function docToMarkdown(doc: Doc): string {
   if (doc.sources.length) {
     const list = [...doc.sources]
       .sort((a, b) => a.n - b.n)
-      .map((s) => `${s.n}. [${(s.title || s.url).replace(/[[\]]/g, '')}](${s.url})${s.site ? ` — ${s.site}` : ''}`)
+      .map((s) => {
+        const title = (s.title || s.url).replace(/[[\]]/g, '');
+        const href = safeLink(s.url);
+        return `${s.n}. ${href ? `[${title}](${href})` : title}${s.site ? ` — ${s.site}` : ''}`;
+      })
       .join('\n');
     parts.push(`## Sources\n\n${list}`);
   }
   if (doc.notes?.trim()) parts.push(`## My notes\n\n${doc.notes.trim()}`);
-  return `${parts.join('\n\n')}\n`;
+  return `${front.join('\n')}\n\n${safeMarkdown(parts.join('\n\n'))}\n`;
 }
 
 export interface MarkdownEntry {

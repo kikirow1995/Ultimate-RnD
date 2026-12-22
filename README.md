@@ -181,7 +181,8 @@ Documents are written in Research Markdown: normal Markdown plus live blocks.
   - You review the plan, untick anything you don't want, and apply it.
   - **Undo** puts everything back exactly as it was.
 - **Search** across titles, content, tags and folders. Search also runs commands.
-- **Import** Markdown, text, HTML, Word (.docx) and PDF files. Claude can:
+- **Import** Word (.docx), Excel (.xlsx), CSV, PDF, Markdown, text and HTML files. Spreadsheets
+  become data tables you can sort and filter. Claude can:
   - turn PDFs into editable documents;
   - title, tag and summarise what you import;
   - suggest where it belongs, for you to review before anything moves.

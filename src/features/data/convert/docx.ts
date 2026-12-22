@@ -6,7 +6,8 @@
  * breaks, external hyperlinks and tables (→ GFM). Images, comments and footnotes are skipped.
  */
 import { unzipSync } from 'fflate';
-import { escapeLineStarts, escapeText, gfmTable, joinBlocks, markdownLink, plainTitle, safeLink, wrapInline } from './gfm';
+import { escapeLineStarts, escapeText, joinBlocks, markdownLink, plainTitle, safeLink, smallText, wrapInline } from './gfm';
+import { tableMarkdown } from './table';
 
 export interface DocxConversion {
   title?: string;
@@ -135,6 +136,7 @@ interface Seg {
   bold: boolean;
   italic: boolean;
   strike: boolean;
+  small?: 'sup' | 'sub';
   href?: string;
 }
 
@@ -144,9 +146,11 @@ interface Env {
   rels: Map<string, string>;
 }
 
+const SMALL: Record<string, 'sup' | 'sub' | undefined> = { superscript: 'sup', subscript: 'sub' };
+
 function runSegments(r: Element, href: string | undefined, out: Seg[]): void {
   const rPr = child(r, 'rPr');
-  const fmt = { bold: flag(child(rPr, 'b')), italic: flag(child(rPr, 'i')), strike: flag(child(rPr, 'strike')) || flag(child(rPr, 'dstrike')) };
+  const fmt = { bold: flag(child(rPr, 'b')), italic: flag(child(rPr, 'i')), strike: flag(child(rPr, 'strike')) || flag(child(rPr, 'dstrike')), small: SMALL[attr(child(rPr, 'vertAlign'), 'val') ?? ''] };
   let text = '';
   for (const c of [...r.children]) {
     switch (local(c.localName)) {
@@ -187,7 +191,7 @@ function renderSegments(segs: Seg[]): string {
   const merged: Seg[] = [];
   for (const s of segs) {
     const prev = merged[merged.length - 1];
-    if (prev && prev.bold === s.bold && prev.italic === s.italic && prev.strike === s.strike && prev.href === s.href) prev.text += s.text;
+    if (prev && prev.bold === s.bold && prev.italic === s.italic && prev.strike === s.strike && prev.small === s.small && prev.href === s.href) prev.text += s.text;
     else merged.push({ ...s });
   }
   const lines: string[] = [''];
@@ -195,6 +199,7 @@ function renderSegments(segs: Seg[]): string {
     s.text.split('\n').forEach((part, i) => {
       if (i > 0) lines.push('');
       let md = escapeText(part);
+      if (s.small) md = smallText(md, s.small);
       if (s.strike) md = wrapInline(md, '~~');
       if (s.italic) md = wrapInline(md, '*');
       if (s.bold) md = wrapInline(md, '**');
@@ -270,7 +275,7 @@ function table(tbl: Element, env: Env): string {
     }
     return row;
   });
-  return gfmTable(rows.filter((r) => r.some((c) => c.trim())));
+  return tableMarkdown(rows.filter((r) => r.some((c) => c.trim())));
 }
 
 /** Body children in reading order (content controls unwrapped). */

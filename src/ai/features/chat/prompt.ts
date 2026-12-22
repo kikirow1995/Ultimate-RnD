@@ -8,6 +8,7 @@ import { sourceListText, tagged, todayLine } from '@/ai/research/prompts/shared'
 import { RESEARCH_MARKDOWN_GUIDE } from '@/doc/guide';
 import { extractToc } from '@/doc/toc';
 import type { Doc } from '@/types';
+import { tablesAsCsv } from '../shared/tables';
 import { excerpt } from '../shared/text';
 
 export const CHAT_RULES = `You are the research assistant inside Ultimate R&D. The person is reading the document below and asks you about it.
@@ -30,7 +31,7 @@ export function chatSystem(doc: Doc, now: Date): string {
   return [
     CHAT_RULES,
     tagged('research_markdown_guide', RESEARCH_MARKDOWN_GUIDE),
-    tagged('document', `${head.join('\n')}\n\nFull text:\n${doc.content.trim() || '(empty)'}`),
+    tagged('document', `${head.join('\n')}\n\nFull text:\n${tablesAsCsv(doc.content).trim() || '(empty)'}`),
     tagged('sources', sources),
     todayLine(now),
   ].join('\n\n');

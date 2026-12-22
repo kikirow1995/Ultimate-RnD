@@ -5,7 +5,8 @@
  * ordered, task lists), blockquotes, code, tables and rules. Drops scripts, styles,
  * navigation, forms, media and page chrome. Uses the browser's DOMParser.
  */
-import { codeBlock, codeSpan, escapeLineStarts, escapeText, gfmTable, joinBlocks, markdownLink, plainTitle, safeLink, wrapInline, type Align } from './gfm';
+import { codeBlock, codeSpan, escapeLineStarts, escapeText, joinBlocks, markdownLink, plainTitle, safeLink, smallText, wrapInline, type Align } from './gfm';
+import { tableMarkdown } from './table';
 
 export interface HtmlConversion {
   title?: string;
@@ -54,6 +55,9 @@ function inline(node: Node, ctx: Ctx): string {
     case 's':
     case 'strike':
       return ctx.strike ? kids() : wrapInline([...el.childNodes].map((c) => inline(c, { ...ctx, strike: true })).join(''), '~~');
+    case 'sup':
+    case 'sub':
+      return smallText(kids(), tag(el) as 'sup' | 'sub');
     case 'code':
     case 'kbd':
     case 'samp':
@@ -136,7 +140,7 @@ function tableBlock(el: Element, ctx: Ctx): string {
     }
     if (row.some((c) => c.trim())) rows.push(row);
   }
-  return gfmTable(rows, align);
+  return tableMarkdown(rows, align);
 }
 
 function block(el: Element, ctx: Ctx): string[] {

@@ -12,6 +12,7 @@ import { describeChart } from '../charts/describe';
 import { chartToCsv } from '../charts/table';
 import { downloadChartCsv, downloadChartPng, downloadChartSvg } from '../charts/download';
 import type { EChartsInstance } from '../charts/echarts';
+import { isPaper } from './parts/paper';
 import { copyWithToast, prefersReducedMotion } from '../markdown/dom';
 import '../charts/charts.css';
 
@@ -26,7 +27,7 @@ export function ChartBlock({ spec, raw, sources, onCitationClick, streaming, com
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsInstance | null>(null);
   // Animate the first draw only when the document is not streaming and motion is welcome.
-  const [animate] = useState(() => !streaming && !prefersReducedMotion());
+  const [animate] = useState(() => !streaming && !isPaper() && !prefersReducedMotion());
 
   useLayoutEffect(() => {
     const el = box.current;

@@ -1,9 +1,11 @@
-import { Component, Suspense, memo, useMemo, useState, type ErrorInfo, type ReactNode } from 'react';
+import { Component, Suspense, memo, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { ChevronDown, CircleAlert, Copy } from 'lucide-react';
 import type { Source } from '@/types';
 import { cn } from '@/lib/utils';
-import { parseBlock, type BlockLang } from '../spec';
+import { parseBlock, type BlockLang, type ChartSpec, type DatatableSpec } from '../spec';
 import { BLOCK_COMPONENTS } from '../blocks/registry';
+import { useDrawn } from '../blocks/parts/draw';
+import { chartRoom, diagramRoom, tableRoom } from '../blocks/parts/estimate';
 import type { CitationClick } from './context';
 import { copyWithToast } from './dom';
 
@@ -53,6 +55,13 @@ const HEIGHTS: Record<BlockLang, number> = {
 
 export const blockHeight = (lang: BlockLang, compact?: boolean) => Math.round(HEIGHTS[lang] * (compact ? 0.72 : 1));
 
+/** The slow ones: they are drawn as the reader comes near, and keep the room they will need until then. */
+const HEAVY: Partial<Record<BlockLang, (spec: unknown, compact?: boolean) => number>> = {
+  chart: (spec, compact) => chartRoom(spec as ChartSpec, compact),
+  datatable: (spec, compact) => tableRoom(spec as DatatableSpec, compact),
+  mermaid: (spec, compact) => diagramRoom(spec as string, compact),
+};
+
 interface RichBlockProps {
   lang: BlockLang;
   body: string;
@@ -70,16 +79,26 @@ export const RichBlock = memo(function RichBlock({ lang, body, terminated, sourc
   if (!parsed) return <BlockPlaceholder lang={lang} compact={compact} />;
   if (!parsed.ok) return <BlockError lang={lang} error={parsed.error} raw={body} />;
   const Block = BLOCK_COMPONENTS[lang];
+  const room = HEAVY[lang]?.(parsed.spec, compact);
+  const block = (
+    <BlockBoundary lang={lang} raw={body}>
+      <Suspense fallback={<BlockSkeleton lang={lang} height={room ?? blockHeight(lang, compact)} />}>
+        <Block spec={parsed.spec} raw={body} sources={sources} onCitationClick={onCitationClick} streaming={streaming} compact={compact} />
+      </Suspense>
+    </BlockBoundary>
+  );
   return (
     <div className="urnd-block" data-lang={lang}>
-      <BlockBoundary lang={lang} raw={body}>
-        <Suspense fallback={<BlockSkeleton lang={lang} compact={compact} />}>
-          <Block spec={parsed.spec} raw={body} sources={sources} onCitationClick={onCitationClick} streaming={streaming} compact={compact} />
-        </Suspense>
-      </BlockBoundary>
+      {room === undefined ? block : <WhenNear waiting={<BlockSkeleton lang={lang} height={room} still />}>{block}</WhenNear>}
     </div>
   );
 });
+
+/** Shows `waiting` until the reader comes near (or the page has a quiet moment), then its children for good. */
+function WhenNear({ waiting, children }: { waiting: ReactNode; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  return useDrawn(ref) ? children : <div ref={ref}>{waiting}</div>;
+}
 
 /** Shimmering stand-in for a block that is still being written. */
 export function BlockPlaceholder({ lang, compact }: { lang: BlockLang; compact?: boolean }) {
@@ -93,8 +112,17 @@ export function BlockPlaceholder({ lang, compact }: { lang: BlockLang; compact?:
   );
 }
 
-function BlockSkeleton({ lang, compact }: { lang: BlockLang; compact?: boolean }) {
-  return <div className="md-block-skeleton" style={{ height: blockHeight(lang, compact) }} aria-busy="true" aria-label={`Loading ${BLOCK_NOUNS[lang]}`} />;
+/** Keeps a block's place. `still`: out of sight for now, so nothing moves. */
+function BlockSkeleton({ lang, height, still }: { lang: BlockLang; height: number; still?: boolean }) {
+  return (
+    <div
+      className="md-block-skeleton"
+      data-still={still ? '' : undefined}
+      style={{ height: Math.round(height) }}
+      aria-busy="true"
+      aria-label={`Loading ${BLOCK_NOUNS[lang]}`}
+    />
+  );
 }
 
 /** Shown when a block's data is invalid or its component fails; the rest of the document still renders. */

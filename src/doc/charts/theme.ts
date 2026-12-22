@@ -54,7 +54,8 @@ let key = '';
 const listeners = new Set<() => void>();
 let observer: MutationObserver | null = null;
 
-function refresh() {
+/** Read the theme again now, for when the page can't wait to be told that it changed (printing). */
+export function refreshChartTheme() {
   const next = readChartTheme();
   const nextKey = JSON.stringify(next);
   if (nextKey === key) return;
@@ -66,10 +67,10 @@ function refresh() {
 function subscribe(cb: () => void) {
   listeners.add(cb);
   if (!observer && typeof MutationObserver !== 'undefined') {
-    observer = new MutationObserver(() => refresh());
+    observer = new MutationObserver(() => refreshChartTheme());
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent', 'class', 'style'] });
     // The theme may have changed while nothing was listening.
-    queueMicrotask(refresh);
+    queueMicrotask(refreshChartTheme);
   }
   return () => {
     listeners.delete(cb);

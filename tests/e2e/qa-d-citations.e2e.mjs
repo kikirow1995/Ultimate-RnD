@@ -31,7 +31,9 @@ try {
       // Let the lazily loaded maths and highlighting re-render the paragraph first.
       await page.locator('.urnd-prose .katex').first().waitFor({ timeout: 15_000 });
       await citedPara(page).scrollIntoViewIfNeeded();
-      await sleep(1200);
+      // A chart drawn just now could move a pill away from under the mouse.
+      await page.waitForFunction(() => !document.querySelector('.urnd-prose [data-still]'), null, { timeout: 15_000 });
+      await sleep(600);
       const labels = (await citedPara(page).locator('.cite-pill').allInnerTexts()).map((t) => t.replace(/[\s[\]]/g, ''));
       expect(JSON.stringify(labels) === JSON.stringify(['1', '2', '3', '4–6']), `pills: ${JSON.stringify(labels)}`);
       await pill(page, '1').hover();

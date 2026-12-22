@@ -64,8 +64,8 @@ export function remarkCallouts() {
 
 /**
  * `[3]`, `[2, 5]`, `[4-6]` in text (not in links, code or maths) → `<sup data-cite="2,5">`,
- * keeping only numbers that exist in the document's sources. Groups with no known number
- * stay as plain text.
+ * for the numbers that exist in the document's sources. The others stay as plain text, so a
+ * wrong reference can be seen and mended.
  */
 export function remarkCitations(options: { valid: ReadonlySet<number> }) {
   const { valid } = options;
@@ -93,7 +93,8 @@ function splitCitations(value: string, valid: ReadonlySet<number>): PhrasingCont
   const out: PhrasingContent[] = [];
   let last = 0;
   for (const m of value.matchAll(TEXT_CITATION_RE)) {
-    const nums = [...new Set(expandCitationGroup(m[1]))].filter((n) => valid.has(n));
+    const all = [...new Set(expandCitationGroup(m[1]))];
+    const nums = all.filter((n) => valid.has(n));
     if (!nums.length) continue;
     const at = m.index ?? 0;
     // The pill hugs the word before it (no space), so it never wraps onto a line alone.
@@ -101,6 +102,7 @@ function splitCitations(value: string, valid: ReadonlySet<number>): PhrasingCont
     if (before) out.push({ type: 'text', value: before });
     const cite: Text = { type: 'text', value: m[0], data: { hName: 'sup', hProperties: { dataCite: nums.join(',') } } };
     out.push(cite);
+    if (nums.length < all.length) out.push({ type: 'text', value: ` [${all.filter((n) => !valid.has(n)).join(', ')}]` });
     last = at + m[0].length;
   }
   if (!out.length) return null;
@@ -144,18 +146,6 @@ export function remarkDisplayMath() {
         children: [{ type: 'text', value: only.value }],
       };
       parent.children[index] = { type: 'math', value: only.value, data: { hName: 'pre', hChildren: [code] } };
-    });
-  };
-}
-
-/* ───────────────────────── Raw HTML line breaks ───────────────────────── */
-
-/** Raw HTML is never rendered, but `<br>` (common in table cells) becomes a real line break. */
-export function remarkHtmlBreaks() {
-  return (tree: Root) => {
-    visit(tree, 'html', (node, index, parent) => {
-      if (!parent || index === undefined || !/^<br\s*\/?>$/i.test(node.value.trim())) return;
-      parent.children[index] = { type: 'break' } as (typeof parent.children)[number];
     });
   };
 }

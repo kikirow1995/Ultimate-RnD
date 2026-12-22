@@ -2,6 +2,7 @@
 import { sourceListText, tagged } from '@/ai/research/prompts/shared';
 import { RESEARCH_MARKDOWN_GUIDE } from '@/doc/guide';
 import type { Doc } from '@/types';
+import { LONG_TABLE_RULE, tablesAsCsv } from '../shared/tables';
 
 /** Separates the revised text from the one-sentence summary of the change. */
 export const SUMMARY_MARKER = '<<<SUMMARY>>>';
@@ -26,10 +27,13 @@ function sourcesBlock(doc: Doc): string {
   return tagged('sources', doc.sources.length ? sourceListText(doc.sources) : 'This document has no numbered sources, so add no citation numbers.');
 }
 
-/** The request for editing the whole document. */
-export function wholeDocContent(doc: Doc, instruction: string): string {
+const longTableNote = (text: string) => (text.includes('<long-table ') ? [LONG_TABLE_RULE] : []);
+
+/** The request for editing the whole document. `text`: its body, with long tables set aside. */
+export function wholeDocContent(doc: Doc, text: string, instruction: string): string {
   return [
-    tagged('document', doc.content.trim() || '(The document is empty.)', { title: doc.title }),
+    tagged('document', text.trim() || '(The document is empty.)', { title: doc.title }),
+    ...longTableNote(text),
     sourcesBlock(doc),
     tagged('request', instruction),
     `Send back the complete revised document, then the ${SUMMARY_MARKER} line.`,
@@ -39,9 +43,10 @@ export function wholeDocContent(doc: Doc, instruction: string): string {
 /** The request for editing one section; the whole document goes along for context. */
 export function sectionContent(doc: Doc, section: { title: string; text: string }, instruction: string): string {
   return [
-    tagged('document', doc.content.trim(), { title: doc.title }),
+    tagged('document', tablesAsCsv(doc.content).trim(), { title: doc.title }),
     sourcesBlock(doc),
     tagged('section_to_edit', section.text, { heading: section.title }),
+    ...longTableNote(section.text),
     tagged('request', instruction),
     `Edit only the section in <section_to_edit>, including its sub-sections. Send back that section alone, starting with its heading line (keep the heading unless the request asks to change it), then the ${SUMMARY_MARKER} line. Don't send back the rest of the document.`,
   ].join('\n\n');

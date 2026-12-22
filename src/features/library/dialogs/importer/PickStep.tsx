@@ -69,7 +69,7 @@ export function PickStep(p: PickStepProps) {
             <CloudUpload size={26} strokeWidth={1.9} aria-hidden />
           </div>
           <p className="mt-4 text-[16px] font-semibold text-fg">{p.dragging ? 'Drop to add them' : canDrag ? 'Drop files here' : 'Bring in your documents'}</p>
-          <p className="mt-1 max-w-[340px] text-[13px] leading-relaxed text-fg-subtle">Markdown, text, Word, web pages, PDFs, app exports (.json) or a .zip of them.</p>
+          <p className="mt-1 max-w-[340px] text-[13px] leading-relaxed text-fg-subtle">Word, Excel, CSV, PDF, Markdown, text, web pages, app exports (.json) or a .zip of them.</p>
           <Button variant="primary" icon={Plus} onClick={pick} className="mt-5" data-autofocus>
             Choose files
           </Button>

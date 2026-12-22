@@ -113,7 +113,7 @@ describe('exportBackup', () => {
     expect(md).toContain('emoji: "☀️"');
     expect(md).toContain('\n# Solar market\n\n> Short summary\n');
     expect(md).toContain('## Key takeaways\n\n- Cheap\n- Fast');
-    expect(md).toContain('## Sources\n\n1. [Example](https://example.com)');
+    expect(md).toContain('## Sources\n\n1. [Example](https://example.com/)');
     expect(md).toContain('## My notes\n\nMy note');
 
     const lib = JSON.parse(strFromU8(files['library.json']));

@@ -83,10 +83,12 @@
     transition: text-decoration-color 0.15s ease, color 0.15s ease;
     border-radius: 3px;
   }
-  .urnd-prose a.md:hover,
-  .urnd-imd a:hover,
-  .urnd-imd-inline a:not(.src-open, .src-row, .md-img-chip):hover {
-    text-decoration-color: currentColor;
+  @media (hover: hover) {
+    .urnd-prose a.md:hover,
+    .urnd-imd a:hover,
+    .urnd-imd-inline a:not(.src-open, .src-row, .md-img-chip):hover {
+      text-decoration-color: currentColor;
+    }
   }
   .md-ext {
     white-space: nowrap;
@@ -179,13 +181,19 @@
     width: 1em;
     height: 1em;
   }
-  :is(h1, h2, h3, h4, h5, h6):hover > .md-anchor,
   .md-anchor:focus-visible {
     opacity: 1;
   }
-  .md-anchor:hover {
-    color: var(--accent-ink);
-    background: var(--accent-soft);
+  @media (hover: hover) {
+    :is(h1, h2, h3, h4, h5, h6):hover > .md-anchor {
+      opacity: 1;
+    }
+  }
+  @media (hover: hover) {
+    .md-anchor:hover {
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+    }
   }
   @media (hover: none) {
     .md-anchor {
@@ -331,13 +339,17 @@
     color: var(--accent-ink);
     text-decoration: none;
   }
-  .md-fnref:hover {
-    background: var(--accent-soft);
+  @media (hover: hover) {
+    .md-fnref:hover {
+      background: var(--accent-soft);
+    }
   }
 
   /* ───────── Entrance & highlight ───────── */
+  /* A fade and nothing else: after a transform on the text, Chrome skips its scroll anchoring once, and
+     the page would jump when a block above turns out taller than expected (blocks/parts/place.ts). */
   .urnd-chunk[data-enter] > * {
-    animation: urnd-fade-up 0.55s var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) both;
+    animation: urnd-fade-in 0.55s ease-out backwards;
     animation-delay: var(--enter-delay, 0ms);
   }
   [data-flash] {
@@ -418,16 +430,6 @@
   }
 }
 
-@keyframes urnd-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 @keyframes urnd-flash {
   0%,
   35% {

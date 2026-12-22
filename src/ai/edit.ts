@@ -11,6 +11,7 @@ import { findSection, keepSectionHeading, sectionText, spliceSection } from './f
 import { repairInvalidBlocks } from './features/shared/blocks';
 import { hasSourcesSection, stripSourcesSection, takeTitleHeading, tidyMarkdown, unwrapMarkdownFence } from './features/shared/cleanup';
 import { cappedEffort, writerModel } from './features/shared/config';
+import { setTablesAside } from './features/shared/tables';
 
 /** Quick edit presets shown as chips. */
 export const EDIT_PRESETS: { id: string; label: string; instruction: string }[] = [
@@ -107,6 +108,7 @@ export async function editDocument(opts: {
   const section = opts.sectionId ? findSection(doc.content, opts.sectionId) : undefined;
   if (opts.sectionId && !section) throw new Error("That section isn’t in the document any more. Pick another section, or edit the whole document.");
   const original = section ? sectionText(doc.content, section) : doc.content;
+  const aside = setTablesAside(original);
 
   const stream = bodyStream((delta) => opts.onText?.(delta));
   const result = await callClaude({
@@ -115,7 +117,7 @@ export async function editDocument(opts: {
     model: writerModel(),
     system: EDITOR_SYSTEM,
     messages: [
-      { role: 'user', content: section ? sectionContent(doc, { title: section.title, text: original }, instruction) : wholeDocContent(doc, instruction) },
+      { role: 'user', content: section ? sectionContent(doc, { title: section.title, text: aside.text }, instruction) : wholeDocContent(doc, aside.text, instruction) },
     ],
     maxTokens: MAX_TOKENS,
     effort: cappedEffort('high'),
@@ -133,7 +135,7 @@ export async function editDocument(opts: {
     throw new Error('The edit was too long to finish in one go, so nothing was changed. Try editing one section at a time, or ask for a smaller change.');
 
   const reply = splitReply(result.text);
-  let body = tidyMarkdown(unwrapMarkdownFence(reply.body));
+  let body = aside.restore(tidyMarkdown(unwrapMarkdownFence(reply.body)));
   if (section) body = keepSectionHeading(body, section);
   else if (!/^#[ \t]/.test(doc.content.trimStart())) body = takeTitleHeading(body).body;
   if (!hasSourcesSection(original)) body = stripSourcesSection(body);

@@ -3,6 +3,7 @@ import type { ChartTheme } from './option';
 import type { ValueFormat } from './format';
 import { textWidth } from './format';
 import { alpha, mix } from './colors';
+import { FONT_SIZE } from './size';
 
 export type Option = Record<string, unknown>;
 
@@ -25,8 +26,6 @@ export const escapeHtml = (s: unknown): string =>
 
 /** Muted version of a series colour, used when another series or category is highlighted. */
 export const muted = (color: string, theme: ChartTheme) => mix(color, theme.surface, theme.mode === 'dark' ? 0.62 : 0.66);
-
-export const FONT_SIZE = 11.5;
 
 export function baseOption(ctx: BuildContext): Option {
   const { theme } = ctx;

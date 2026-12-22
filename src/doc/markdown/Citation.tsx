@@ -156,8 +156,9 @@ function CitePill({ numbers, group }: { numbers: number[]; group: number[] }) {
         className="cite-pill"
         data-open={mode ? '' : undefined}
         aria-label={aria}
-        aria-haspopup="dialog"
-        aria-expanded={mode === 'pinned' || sheet}
+        // (A page that opens its own list of sources has the pill say nothing about that.)
+        aria-haspopup={onCitationClick ? undefined : 'dialog'}
+        aria-expanded={onCitationClick ? undefined : mode === 'pinned' || sheet}
         aria-controls={mode === 'pinned' ? cardId : undefined}
         onPointerEnter={onPillEnter}
         onPointerLeave={onPillLeave}

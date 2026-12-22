@@ -158,10 +158,18 @@ const FALLBACK_DARK: DiagramTokens = {
   fontFamily: 'Inter, system-ui, sans-serif',
 };
 
-/** Read the current tokens from the document (dark/light, accent, fonts). */
+let known: { look: string; tokens: DiagramTokens } | null = null;
+
+/** The current tokens (dark/light, accent, fonts), read again only when the look of the app changes. */
 export function readDiagramTokens(): DiagramTokens {
   if (typeof document === 'undefined' || typeof getComputedStyle === 'undefined') return FALLBACK_DARK;
   const root = document.documentElement;
+  const look = ['data-theme', 'data-accent', 'class', 'style'].map((a) => root.getAttribute(a)).join('|');
+  if (known?.look !== look) known = { look, tokens: resolveTokens(root) };
+  return known.tokens;
+}
+
+function resolveTokens(root: HTMLElement): DiagramTokens {
   const style = getComputedStyle(root);
   const probe = document.createElement('span');
   probe.style.display = 'none';

@@ -1,25 +1,29 @@
 /** Small text helpers shared by the AI features. */
 import { removeCitationsFromText } from '@/ai/research/citations';
+import { keepingEscapes, withoutTags } from '@/doc/markdown/tags';
 import { scanFencedBlocks } from '@/doc/spec';
 import { truncate } from '@/lib/utils';
+import { tableGist } from './tables';
 
-/** Research Markdown as plain prose: no rich blocks, code, markup or citation markers. */
+/** Research Markdown as plain prose: no rich blocks (data tables in a line), code, markup or citation markers. */
 export function plainText(markdown: string): string {
   let text = markdown.replace(/\r\n?/g, '\n');
-  for (const block of [...scanFencedBlocks(text)].reverse()) text = `${text.slice(0, block.start)}\n${text.slice(block.end)}`;
+  for (const block of [...scanFencedBlocks(text)].reverse()) {
+    text = `${text.slice(0, block.start)}\n${block.lang === 'datatable' ? tableGist(block.body) : ''}\n${text.slice(block.end)}`;
+  }
+  return keepingEscapes(text, stripMarkdown).replace(/\s+/g, ' ').trim();
+}
+
+function stripMarkdown(text: string): string {
   return removeCitationsFromText(
-    text
-      .replace(/\$\$[\s\S]*?\$\$/g, ' ')
-      .replace(/<[^>]+>/g, ' ')
+    withoutTags(text.replace(/\$\$[\s\S]*?\$\$/g, ' '))
       .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
       .replace(/^[ \t]*>?[ \t]*\[![A-Za-z]+\][+-]?/gm, '')
       .replace(/^[ \t]{0,3}(?:#{1,6}|>+|[-*+]|\d+[.)])[ \t]+/gm, '')
       .replace(/^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)*\|?[ \t]*$/gm, '')
       .replace(/[*_~`|#]+/g, ' '),
-  )
-    .replace(/\s+/g, ' ')
-    .trim();
+  );
 }
 
 /** The first `max` characters of a document's plain text. */

@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { BlockFrame } from './BlockFrame';
 import type { BlockProps } from './types';
 import { DiagramViewer } from './parts/DiagramViewer';
+import { DIAGRAM_FRAME, diagramRoom } from './parts/estimate';
 import { useAppearanceKey, useElementWidth } from './parts/hooks';
 import type { DiagramError } from './parts/mermaidRender';
 import { diagramName } from './parts/mermaidTheme';
@@ -12,7 +13,7 @@ import { useDiagram } from './parts/useDiagram';
 /** Re-layout only when the column width changes by a noticeable amount. */
 const WIDTH_STEP = 48;
 
-export function MermaidBlock({ spec, raw, streaming, sources, onCitationClick }: BlockProps<'mermaid'>) {
+export function MermaidBlock({ spec, raw, streaming, compact, sources, onCitationClick }: BlockProps<'mermaid'>) {
   const code = spec.trim();
   const ref = useRef<HTMLDivElement>(null);
   const width = useElementWidth(ref);
@@ -31,7 +32,11 @@ export function MermaidBlock({ spec, raw, streaming, sources, onCitationClick }:
         ) : state.diagram ? (
           <div>
             <div
-              className="flex cursor-zoom-in justify-center [&_svg]:h-auto [&_svg]:max-h-[75vh] [&_svg]:max-w-full"
+              className="urnd-diagram flex cursor-zoom-in justify-center [&_svg]:h-auto [&_svg]:max-h-[75vh] [&_svg]:max-w-full"
+              data-dark={state.diagram.look.startsWith('dark') || undefined}
+              aria-busy={state.diagram.look !== appearance || undefined}
+              // A click always opens the full-screen view; links in the diagram work there.
+              onClickCapture={(e) => (e.target as Element).closest('a') && e.preventDefault()}
               onClick={() => setOpen(true)}
               dangerouslySetInnerHTML={{ __html: state.diagram.svg }}
             />
@@ -49,7 +54,7 @@ export function MermaidBlock({ spec, raw, streaming, sources, onCitationClick }:
             </div>
           </div>
         ) : (
-          <div className="skeleton h-48 w-full rounded-xl" role="status" aria-label="Drawing diagram" />
+          <div className="skeleton w-full rounded-xl" style={{ height: Math.round(diagramRoom(code, compact) - DIAGRAM_FRAME + 44) }} role="status" aria-busy="true" aria-label="Drawing diagram" />
         )}
       </div>
       <DiagramViewer

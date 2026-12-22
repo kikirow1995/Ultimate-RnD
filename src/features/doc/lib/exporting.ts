@@ -6,6 +6,7 @@
 import type { Doc } from '@/types';
 import { toast, useUI } from '@/stores/ui';
 import { downloadBlob } from '@/lib/utils';
+import { toPaper, toScreen } from '@/doc/blocks/parts/paper';
 import { copyWithToast } from './dom';
 
 type ExportModule = typeof import('@/doc/export');
@@ -133,24 +134,20 @@ export async function shareDoc(doc: Doc): Promise<void> {
 
 const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
-/**
- * Print / Save as PDF. Charts are drawn with the light theme for paper, then the reader's
- * theme comes back when the print dialog closes.
- */
+/** Wait (within reason) until every block is drawn, in the colours for paper. */
+async function drawn(): Promise<void> {
+  for (let i = 0; i < 60 && document.querySelector('.urnd-prose [aria-busy="true"]'); i++) await wait(100);
+}
+
+/** Print / Save as PDF: always light, with every chart, diagram and table row (see `paper.ts`). */
 export async function printDoc(): Promise<void> {
-  const html = document.documentElement;
-  const theme = html.dataset.theme;
-  if (theme !== 'light') html.dataset.theme = 'light';
-  // Let the menu or sheet that asked finish closing, and charts and diagrams redraw in their light colours.
-  await wait(theme !== 'light' ? 450 : 250);
-  const restore = () => {
-    window.removeEventListener('afterprint', restore);
-    if (theme && html.dataset.theme === 'light') html.dataset.theme = theme;
-  };
-  window.addEventListener('afterprint', restore);
+  toPaper();
+  // Let the menu or sheet that asked finish closing, too.
+  await wait(250);
+  await drawn();
   window.print();
-  // Browsers without afterprint (or with a non-blocking print()) restore on the next interaction.
+  // `afterprint` brings the reader's theme back; browsers where it doesn't come get it a little later.
   window.setTimeout(() => {
-    if (document.hasFocus()) restore();
+    if (document.hasFocus()) toScreen();
   }, 1500);
 }

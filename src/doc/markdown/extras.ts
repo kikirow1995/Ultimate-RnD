@@ -36,7 +36,7 @@ export function loadKatex(): Promise<void> {
   katexLoading ??= Promise.all([import('rehype-katex'), import('katex/dist/katex.min.css')])
     .then(([m]) => {
       publish({
-        katex: shared(m.default({ strict: 'ignore', errorColor: 'currentColor', trust: false, maxExpand: 500 })),
+        katex: shared(m.default({ strict: 'ignore', errorColor: 'currentColor', trust: false, maxExpand: 500, maxSize: 20 })),
       });
     })
     .catch((err: unknown) => {

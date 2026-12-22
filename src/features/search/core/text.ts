@@ -3,6 +3,7 @@
  * syntax, citations, maths and rich-block JSON are removed; the titles of charts and other
  * blocks are kept because people remember them ("the heat pump cost chart").
  */
+import { keepingEscapes, withoutTags } from '@/doc/markdown/tags';
 import { CITATION_RE, scanFencedBlocks, isBlockLang } from '@/doc/spec';
 
 /** Body text kept per document (≈2,000 words): bounds memory for large libraries. */
@@ -32,25 +33,24 @@ function blockWords(lang: string, body: string): string {
 }
 
 /** Remove inline Markdown from one line of text. */
-function inline(line: string): string {
+const inline = (line: string) => keepingEscapes(line, stripInline).replace(/\s+/g, ' ').trim();
+
+function stripInline(line: string): string {
   return (
-    line
+    withoutTags(line)
       // Images and links keep their text; autolinks and bare URLs go.
       .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/\[([^\]]+)\]\((?:[^()]|\([^)]*\))*\)/g, '$1')
       .replace(/\[([^\]]+)\]\[[^\]]*\]/g, '$1')
       .replace(/<https?:[^>]+>/g, '')
       .replace(/https?:\/\/\S+/g, '')
-      // Footnote references, citations and HTML tags.
+      // Footnote references and citations.
       .replace(/\[\^[^\]]+\]/g, '')
       .replace(CITATION, '')
-      .replace(/<\/?[a-z][^>]*>/gi, '')
       // Inline code keeps its content; emphasis markers go (but not snake_case).
       .replace(/`+([^`]*)`+/g, '$1')
       .replace(/(\*\*|__|~~)(?=\S)([\s\S]*?\S)\1/g, '$2')
       .replace(/(^|[\s(])[*_](?=\S)([^*_]*?\S)[*_](?=[\s).,;:!?]|$)/g, '$1$2')
-      .replace(/\s+/g, ' ')
-      .trim()
   );
 }
 

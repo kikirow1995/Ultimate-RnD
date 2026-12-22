@@ -1,6 +1,6 @@
 /** What kind of file the importer is looking at, and how to read its text. */
 
-export type ImportKind = 'markdown' | 'text' | 'html' | 'json' | 'docx' | 'pdf' | 'zip';
+export type ImportKind = 'markdown' | 'text' | 'html' | 'json' | 'docx' | 'csv' | 'xlsx' | 'pdf' | 'zip';
 
 export type KindResult = { kind: ImportKind } | { kind: 'unsupported'; reason: string };
 
@@ -17,6 +17,11 @@ const BY_EXT: Record<string, ImportKind> = {
   xhtml: 'html',
   json: 'json',
   docx: 'docx',
+  csv: 'csv',
+  tsv: 'csv',
+  tab: 'csv',
+  xlsx: 'xlsx',
+  xlsm: 'xlsx',
   pdf: 'pdf',
   zip: 'zip',
 };
@@ -29,6 +34,9 @@ const BY_MIME: Record<string, ImportKind> = {
   'application/xhtml+xml': 'html',
   'application/json': 'json',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'text/csv': 'csv',
+  'text/tab-separated-values': 'csv',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/pdf': 'pdf',
   'application/zip': 'zip',
   'application/x-zip-compressed': 'zip',
@@ -41,6 +49,8 @@ export const IMPORT_LIMITS: Record<ImportKind, number> = {
   text: 15 * MB,
   html: 15 * MB,
   docx: 60 * MB,
+  csv: 30 * MB,
+  xlsx: 60 * MB,
   pdf: 23 * MB, // base64 grows it by a third; the API takes requests up to 32 MB
   json: 512 * MB,
   zip: 512 * MB,
@@ -50,7 +60,7 @@ export const IMPORT_LIMITS: Record<ImportKind, number> = {
 const UNSUPPORTED: [RegExp, string][] = [
   [/^(doc|dot)$/, 'Older Word files (.doc) aren’t supported. Save it as .docx and import that.'],
   [/^(rtf|odt|pages|wpd)$/, 'Save or export this file as Word (.docx) or plain text, then import it.'],
-  [/^(xlsx?|csv|tsv|numbers|ods)$/, 'Spreadsheets can’t be imported yet. Export the sheet as HTML or text instead.'],
+  [/^(xls|xlsb|numbers|ods)$/, 'Save or export this spreadsheet as Excel (.xlsx) or CSV, then import it.'],
   [/^(pptx?|key|odp)$/, 'Presentations can’t be imported yet. Export it as PDF instead.'],
   [/^(png|jpe?g|gif|webp|heic|heif|bmp|tiff?|svg)$/, 'Images can’t be imported yet.'],
   [/^(mp3|m4a|wav|aac|ogg|mp4|mov|webm|mkv)$/, 'Audio and video can’t be imported.'],
@@ -70,7 +80,7 @@ export function detectKind(file: { name: string; type?: string }): KindResult {
   const byMime = BY_MIME[mime];
   if (byMime) return { kind: byMime };
   for (const [re, reason] of UNSUPPORTED) if (re.test(ext)) return { kind: 'unsupported', reason };
-  return { kind: 'unsupported', reason: 'This type of file can’t be imported. Try Markdown, text, HTML, Word or PDF.' };
+  return { kind: 'unsupported', reason: 'This type of file can’t be imported. Try Markdown, text, HTML, Word, Excel, CSV or PDF.' };
 }
 
 /**

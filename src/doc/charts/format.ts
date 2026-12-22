@@ -119,13 +119,16 @@ export function formatShare(part: number, total: number): string {
 /** Plain number for CSV (no grouping, dot decimals). */
 export const csvNumber = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? '' : String(v));
 
+const PLAIN_NUMBER = /^[-+]?(\d+(\.\d*)?|\.\d+)(e[-+]?\d+)?$/i;
+
 /**
  * Text for CSV: quoted when it holds commas, quotes or line breaks, and defused with a
- * leading apostrophe when a spreadsheet would read it as a formula ("=", "+", "@", "-x").
+ * leading apostrophe when a spreadsheet would read it as a formula: anything but a plain
+ * number that starts with "=", "+", "-" or "@" ("-2+3+cmd|…" is one, too).
  */
 export function csvText(value: string | null | undefined): string {
   let s = value ?? '';
-  if (/^[=+@\t\r]/.test(s) || /^-[^\d.\s]/.test(s)) s = `'${s}`;
+  if (/^[=+\-@\t\r]/.test(s) && !PLAIN_NUMBER.test(s.trim())) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

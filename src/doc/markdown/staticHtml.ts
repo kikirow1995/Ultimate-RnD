@@ -24,9 +24,9 @@ import {
   remarkCitations,
   remarkDisplayMath,
   remarkHeadingIds,
-  remarkHtmlBreaks,
   remarkImagesInLinks,
 } from './plugins';
+import { remarkRawHtml } from './rawHtml';
 
 export const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
@@ -173,12 +173,12 @@ const PLAIN_LANGS = [...BLOCK_LANGS, 'math', 'text', 'txt', 'plain', 'plaintext'
 function pipeline(opts: { valid: ReadonlySet<number>; ids?: ReadonlyMap<number, string>; render?: BlockRenderer; slots: string[] }) {
   const remark: PluggableList = [
     [remarkGfm, { singleTilde: false }],
+    remarkRawHtml,
     remarkMath,
     remarkDisplayMath,
     remarkCallouts,
     [remarkCitations, { valid: opts.valid }],
     remarkImagesInLinks,
-    remarkHtmlBreaks,
   ];
   if (opts.ids) remark.push([remarkHeadingIds, { ids: opts.ids, prefix: 'h-', firstLine: 1 }]);
   if (opts.render) remark.push([remarkBlockSlots, opts.render, opts.slots]);
@@ -191,7 +191,7 @@ function pipeline(opts: { valid: ReadonlySet<number>; ids?: ReadonlyMap<number, 
       footnoteLabelProperties: {},
       footnoteBackLabel: (i: number) => `Back to reference ${i + 1}`,
     })
-    .use(rehypeKatex, { output: 'mathml', strict: 'ignore', trust: false, errorColor: 'currentColor', maxExpand: 500 })
+    .use(rehypeKatex, { output: 'mathml', strict: 'ignore', trust: false, errorColor: 'currentColor', maxExpand: 500, maxSize: 20 })
     .use(rehypeHighlight, { detect: false, plainText: PLAIN_LANGS })
     .use(rehypeStatic)
     .use(rehypeStringify);

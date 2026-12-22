@@ -81,10 +81,15 @@
     color: var(--fg-subtle);
     transition: background-color 0.15s ease, color 0.15s ease;
   }
-  .urnd-frame-menu:hover,
   .urnd-frame-menu[aria-expanded='true'] {
     color: var(--fg);
     background: var(--surface-2);
+  }
+  @media (hover: hover) {
+    .urnd-frame-menu:hover {
+      color: var(--fg);
+      background: var(--surface-2);
+    }
   }
   .urnd-frame-body {
     min-width: 0;
@@ -131,6 +136,10 @@
       padding: 13px 14px 15px;
       border-radius: 18px;
     }
+    /* A short title shares its row with the buttons; a long one takes the whole row. */
+    .urnd-frame-titles {
+      flex-basis: auto;
+    }
     .urnd-frame-title {
       font-size: 17.5px;
     }
@@ -144,6 +153,9 @@
   .is-compact .urnd-frame {
     padding: 12px 13px 14px;
     border-radius: 16px;
+  }
+  .is-compact .urnd-frame-titles {
+    flex-basis: auto;
   }
   .is-compact .urnd-frame-title {
     font-size: 16px;

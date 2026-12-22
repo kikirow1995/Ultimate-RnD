@@ -9,7 +9,8 @@ import { CitationContext, useSourceIndex, parseNumberKey, type CitationClick } f
 import { containsMath, escapeDollars } from './markdown/dollars';
 import { useMarkdownExtras } from './markdown/extras';
 import { INLINE_COMPONENTS } from './markdown/components';
-import { remarkCitations, remarkHtmlBreaks, remarkImagesInLinks } from './markdown/plugins';
+import { remarkCitations, remarkImagesInLinks } from './markdown/plugins';
+import { remarkRawHtml } from './markdown/rawHtml';
 import './prose.css';
 
 /** Characters that can start Markdown syntax; text without them renders as-is. */
@@ -78,10 +79,10 @@ const InlineMarkdownBody = memo(function InlineMarkdownBody({
   const remarkPlugins = useMemo<PluggableList>(
     () => [
       [remarkGfm, { singleTilde: false }],
+      remarkRawHtml,
       ...(prepared.math ? [remarkMath] : []),
       [remarkCitations, { valid: parseNumberKey(validKey) }],
       remarkImagesInLinks,
-      remarkHtmlBreaks,
     ],
     [prepared.math, validKey],
   );

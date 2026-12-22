@@ -11,6 +11,8 @@ export const KIND_LABELS: Record<FileKind, string> = {
   html: 'Web page',
   json: 'JSON',
   docx: 'Word',
+  csv: 'Table',
+  xlsx: 'Excel',
   pdf: 'PDF',
   zip: 'Zip archive',
   unsupported: 'Not supported',

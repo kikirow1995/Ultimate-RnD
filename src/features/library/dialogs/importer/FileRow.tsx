@@ -1,6 +1,6 @@
 /** One picked file in the importer, with a type icon, size or problem, and status. */
 import type { LucideIcon } from 'lucide-react';
-import { Braces, Check, FileArchive, FileText, FileType, FileX, Globe, Hash, X } from 'lucide-react';
+import { Braces, Check, FileArchive, FileSpreadsheet, FileText, FileType, FileX, Globe, Hash, X } from 'lucide-react';
 import { folderColorVar } from '@/components/Brand';
 import { Spinner } from '@/components/ui';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,8 @@ const KIND_LOOK: Record<FileKind, { icon: LucideIcon; color: FolderColor }> = {
   html: { icon: Globe, color: 'blue' },
   json: { icon: Braces, color: 'amber' },
   docx: { icon: FileType, color: 'indigo' },
+  csv: { icon: FileSpreadsheet, color: 'green' },
+  xlsx: { icon: FileSpreadsheet, color: 'green' },
   pdf: { icon: FileText, color: 'red' },
   zip: { icon: FileArchive, color: 'teal' },
   unsupported: { icon: FileX, color: 'slate' },

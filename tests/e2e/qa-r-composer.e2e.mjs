@@ -271,7 +271,7 @@ await checks.step('phone: one agent, web off, Haiku 4.5, new folder under a pare
     expect(noFallbacks(r), `${callKind(r)}: Haiku 4.5 must not get fallbacks`);
   }
   expect(!research[0].body.tools, `web search off but research call has tools ${JSON.stringify(research[0].body.tools)}`);
-  expect(userText(callsOf(api, 'plan')[0]).includes('Web search is OFF for this run'), 'planner not told web search is off');
+  expect(userText(callsOf(api, 'plan')[0]).includes('Web search is off for this run'), 'planner not told web search is off');
   expect(callsOf(api, 'factcheck').length === 0, 'fact-check ran although it was off');
   const doc = await app.db((id) => window.__urnd.db.docs.get(id), job.docId);
   const path = await folderPath(app, doc.folderId);

@@ -2,7 +2,6 @@
 import type { CartesianChartSpec } from '../spec';
 import { alpha } from './colors';
 import {
-  FONT_SIZE,
   axisLabelStyle,
   axisNameStyle,
   baseOption,
@@ -20,29 +19,7 @@ import {
   type TipRow,
 } from './common';
 import { axisFormatter, compactFrom, formatCompact, formatFull, textWidth } from './format';
-
-const TIME_LIKE = /^(?:(?:19|20)\d{2}(?:[-/ ]?(?:Q[1-4]|H[12]|\d{1,2}))?|Q[1-4](?:\s*(?:19|20)?\d{2})?|H[12]|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|FY\s?\d{2,4})\b/i;
-
-export const isTimeLike = (labels: string[]) => labels.length > 0 && labels.every((l) => TIME_LIKE.test(l.trim()));
-
-/**
- * Should a vertical bar chart turn sideways so its category labels stay readable? With the
- * chart width known, a narrow chart also turns when a label would be cut short under its bar.
- */
-export function shouldFlip(spec: CartesianChartSpec, narrow: boolean, width?: number): boolean {
-  if (spec.type === 'horizontalBar') return true;
-  if (spec.type !== 'bar' && spec.type !== 'stackedBar') return false;
-  if (isTimeLike(spec.x) || spec.x.length > 24) return false;
-  const lengths = spec.x.map((l) => l.length);
-  const longest = Math.max(...lengths);
-  const avg = lengths.reduce((a, b) => a + b, 0) / lengths.length;
-  if (longest > 18 || avg > 11) return true;
-  if (!narrow) return false;
-  if (spec.x.length > 6 && avg > 4) return true;
-  if (width === undefined) return false;
-  const slot = (width - 60) / spec.x.length;
-  return spec.x.some((l) => textWidth(l, FONT_SIZE) > slot * 0.92);
-}
+import { isTimeLike, shouldFlip } from './size';
 
 const SERIES_CAP = 8;
 

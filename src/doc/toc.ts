@@ -2,6 +2,7 @@
  * Heading ids and the table of contents. The renderer gives every heading the id that
  * `headingIds` computes, so the TOC, deep links and scroll-spy always agree.
  */
+import { keepingEscapes, withoutTags } from './markdown/tags';
 import { scanFencedBlocks } from './spec';
 
 export interface TocItem {
@@ -12,10 +13,12 @@ export interface TocItem {
 
 /** Strip Markdown syntax and citations from heading text. */
 export function plainHeading(text: string): string {
-  return text
-    .replace(/\[(\d{1,3}(?:\s*[,–-]\s*\d{1,3})*)\](?![([:])/g, '')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[*_`~]/g, '')
+  return keepingEscapes(text, (t) =>
+    withoutTags(t)
+      .replace(/\[(\d{1,3}(?:\s*[,–-]\s*\d{1,3})*)\](?![([:])/g, '')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/[*_`~]/g, ''),
+  )
     .replace(/\s+/g, ' ')
     .trim();
 }

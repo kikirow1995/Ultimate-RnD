@@ -3,6 +3,7 @@
  * the theme, fonts or security settings (they are "secure" keys), and the SVG is checked once
  * more before it reaches the page.
  */
+import { safeHref } from '@/lib/utils';
 import type { DiagramTokens } from './mermaidTheme';
 import { buildThemeVariables } from './mermaidTheme';
 
@@ -81,7 +82,9 @@ export async function renderDiagram(
   return { svg: sanitizeSvg(out.svg), width: out.width, height: out.height, diagramType: out.diagramType };
 }
 
-/** Mermaid turns left-to-right drawings top-to-bottom only for budgets under 640px. */
+/** Mermaid turns left-to-right drawings that don't fit top-to-bottom, but only for budgets under 640px. */
+const MERMAID_TURNS_BELOW = 640;
+/** In narrower columns it may do so at once; in wider ones both versions are compared first. */
 const TURN_BELOW = 600;
 
 /**
@@ -89,16 +92,22 @@ const TURN_BELOW = 600;
  * to fit is also tried top-to-bottom, and the version with the larger text wins.
  */
 export async function renderFitted(code: string, { id, tokens, width }: { id: string; tokens: DiagramTokens; width: number }): Promise<RenderedDiagram> {
-  const first = await renderDiagram(code, { id, tokens, availableWidth: width });
+  const first = await renderDiagram(code, { id, tokens, availableWidth: width <= TURN_BELOW ? width : Math.max(width, MERMAID_TURNS_BELOW) });
   if (width <= TURN_BELOW || first.width <= width * 1.3) return first;
   const turned = await renderDiagram(code, { id: `${id}t`, tokens, availableWidth: TURN_BELOW });
   const scale = (d: RenderedDiagram) => Math.min(1, width / d.width, 760 / d.height);
   return turned.width < first.width && scale(turned) > scale(first) * 1.2 ? turned : first;
 }
 
+const PICTURE = /^data:image\/(png|jpe?g|gif|webp);/;
+
+/** `href`, or the older `xlink:href`. */
+const hrefOf = (el: Element) => (el.getAttribute('href') ?? el.getAttribute('xlink:href') ?? '').trim();
+
 /**
- * Defence in depth on top of Mermaid's strict mode: drop scripts, event handlers and
- * script/data URLs from the SVG before it is inserted into the page.
+ * Defence in depth on top of Mermaid's strict mode, before the SVG is inserted into the page: no
+ * scripts, event handlers or script/data URLs; links open a new tab and only go to web pages (never
+ * around the app); and pictures are never fetched from elsewhere.
  */
 export function sanitizeSvg(svg: string): string {
   if (typeof DOMParser === 'undefined' || typeof XMLSerializer === 'undefined') return svg;
@@ -111,9 +120,24 @@ export function sanitizeSvg(svg: string): string {
       const name = attr.name.toLowerCase();
       const value = attr.value.replace(/[\s\u0000-\u001f]+/g, '').toLowerCase();
       const link = name === 'href' || name.endsWith(':href') || name === 'src';
-      const unsafeLink = /^(javascript|vbscript):/.test(value) || (value.startsWith('data:') && !/^data:image\/(png|jpe?g|gif|webp);/.test(value));
+      const unsafeLink = /^(javascript|vbscript):/.test(value) || (value.startsWith('data:') && !PICTURE.test(value));
       if (name.startsWith('on') || (link && unsafeLink)) el.removeAttribute(attr.name);
     }
+  }
+  for (const a of Array.from(root.querySelectorAll('a'))) {
+    const href = safeHref(hrefOf(a));
+    if (!href) {
+      a.replaceWith(...Array.from(a.childNodes));
+      continue;
+    }
+    a.removeAttribute('xlink:href');
+    a.setAttribute('href', href);
+    a.setAttribute('target', '_blank');
+    a.setAttribute('rel', 'noopener noreferrer');
+  }
+  for (const el of Array.from(root.querySelectorAll('image, feImage, img, use'))) {
+    const src = el.localName === 'img' ? (el.getAttribute('src') ?? '') : hrefOf(el);
+    if (el.localName === 'use' ? !src.startsWith('#') : !PICTURE.test(src.toLowerCase())) el.remove();
   }
   return new XMLSerializer().serializeToString(root);
 }

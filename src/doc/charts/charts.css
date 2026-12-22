@@ -1,4 +1,16 @@
 /* Interactive charts: legend, chart/table toggle, canvas, table view. */
+
+/* Contrast themes outline whatever is switched on. In a legend that is nearly everything, so the hidden series are marked instead. */
+@media (forced-colors: active) {
+  .chart-legend-item[aria-pressed='true']:not(:focus-visible) {
+    outline: none;
+  }
+  .chart-legend-item[aria-pressed='false'] {
+    color: GrayText;
+    text-decoration: line-through;
+  }
+}
+
 @layer components {
   .chart-body {
     min-width: 0;
@@ -17,11 +29,8 @@
   .chart-canvas-loading {
     position: absolute;
     inset: 0;
+    overflow: hidden;
     border-radius: 14px;
-    background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--fg) 5%, transparent), transparent);
-    background-size: 480px 100%;
-    background-repeat: no-repeat;
-    animation: urnd-skeleton 1.6s linear infinite;
   }
   .chart-failed {
     margin: 0;
@@ -54,9 +63,11 @@
     text-align: left;
     transition: color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
   }
-  .chart-legend-item:hover {
-    color: var(--fg);
-    background: color-mix(in oklab, var(--fg) 5%, transparent);
+  @media (hover: hover) {
+    .chart-legend-item:hover {
+      color: var(--fg);
+      background: color-mix(in oklab, var(--fg) 5%, transparent);
+    }
   }
   .chart-legend-item[aria-pressed='false'] {
     color: var(--fg-faint);
@@ -98,8 +109,10 @@
     color: var(--fg-subtle);
     transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
   }
-  .chart-view-toggle button:hover {
-    color: var(--fg);
+  @media (hover: hover) {
+    .chart-view-toggle button:hover {
+      color: var(--fg);
+    }
   }
   .chart-view-toggle button[aria-pressed='true'] {
     color: var(--fg);

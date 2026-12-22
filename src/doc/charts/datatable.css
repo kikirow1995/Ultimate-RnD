@@ -55,9 +55,11 @@
     border-radius: 8px;
     color: var(--fg-subtle);
   }
-  .dt-filter-clear:hover {
-    color: var(--fg);
-    background: var(--surface-3);
+  @media (hover: hover) {
+    .dt-filter-clear:hover {
+      color: var(--fg);
+      background: var(--surface-3);
+    }
   }
   .dt-filter-clear svg {
     display: block;
@@ -143,12 +145,16 @@
   .dt-table thead th.is-num .dt-sort {
     flex-direction: row-reverse;
   }
-  .dt-sort:hover,
   .dt-table thead th.is-sorted {
     color: var(--fg);
   }
+  @media (hover: hover) {
+    .dt-sort:hover {
+      color: var(--fg);
+    }
+  }
   .dt-sort:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus-ring);
     outline-offset: -3px;
     border-radius: 8px;
   }
@@ -164,9 +170,13 @@
     color: var(--fg-subtle);
     transition: opacity 0.15s ease;
   }
-  .dt-sort:hover .dt-sort-icon,
   .dt-sort:focus-visible .dt-sort-icon {
     opacity: 0.85;
+  }
+  @media (hover: hover) {
+    .dt-sort:hover .dt-sort-icon {
+      opacity: 0.85;
+    }
   }
   .dt-table thead th.is-sorted .dt-sort-icon {
     opacity: 1;
@@ -191,8 +201,10 @@
   .dt-table tbody th .dt-text {
     max-width: 15rem;
   }
-  .dt-table tbody tr:hover > * {
-    background: color-mix(in oklab, var(--fg) 3.5%, var(--surface));
+  @media (hover: hover) {
+    .dt-table tbody tr:hover > * {
+      background: color-mix(in oklab, var(--fg) 3.5%, var(--surface));
+    }
   }
   .dt-table .is-num,
   .dt-table .is-date {
@@ -209,6 +221,23 @@
     padding: 28px 18px;
     text-align: center;
     color: var(--fg-muted);
+  }
+
+  .dt-table .dt-more {
+    padding: 0;
+  }
+  .dt-more button {
+    position: sticky;
+    left: 0;
+    padding: 12px 18px;
+    font: inherit;
+    font-weight: 550;
+    color: var(--accent-ink);
+  }
+  .dt-more button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -3px;
+    border-radius: 10px;
   }
 
   /* Sticky first column */
@@ -317,12 +346,14 @@
     color: var(--accent-ink);
     border-radius: 4px;
   }
-  .dt-reset:hover {
-    text-decoration: underline;
-    text-underline-offset: 2px;
+  @media (hover: hover) {
+    .dt-reset:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
   .dt-reset:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
 

@@ -147,6 +147,7 @@ thead th{font-size:12.5px;font-weight:650;color:var(--fg-muted);border-bottom:1p
 tbody tr:last-child > *{border-bottom:0}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .katex-display{display:block;margin:1.4em 0;overflow-x:auto;text-align:center}
+math{clip-path:inset(-3em)}
 math[display="block"]{font-size:1.1em}
 sup.cite{margin-left:.12em;font:650 .6em/1 var(--sans);vertical-align:.55em;white-space:nowrap}
 sup.cite a{display:inline-block;min-width:1.55em;padding:.2em .42em;border-radius:999px;background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line);color:var(--fg-muted);text-align:center;text-decoration:none}

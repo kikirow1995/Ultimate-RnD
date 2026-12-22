@@ -1,12 +1,13 @@
-import { memo, useDeferredValue, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ArrowDown, ArrowUp, ChevronsUpDown, ClipboardList, Download, Search, X } from 'lucide-react';
 import type { MenuItem } from '@/components/ui';
-import { cn, downloadBlob, slugify } from '@/lib/utils';
+import { cn, downloadBlob, LOCALE, slugify } from '@/lib/utils';
 import type { BlockProps } from './types';
 import { BlockFrame } from './BlockFrame';
 import { InlineMarkdown } from '../InlineMarkdown';
 import { ScrollArea } from '../markdown/ScrollArea';
 import { copyWithToast } from '../markdown/dom';
+import { usePaper } from './parts/paper';
 import {
   barGeometry,
   buildTable,
@@ -25,10 +26,16 @@ import '../charts/datatable.css';
 
 /** Tables longer than this get a filter box. */
 const FILTER_FROM = 9;
+/** Rows drawn at first, and how many more each time the reader gets near the last one. */
+const FIRST_ROWS = 100;
+const MORE_ROWS = 200;
+
+const num = (n: number) => n.toLocaleString(LOCALE);
 
 /**
  * A sortable, filterable data table: typed number formatting, inline bars, sticky header
- * and first column, CSV copy and download.
+ * and first column, CSV copy and download. Sorting, filtering and CSV cover every row;
+ * long tables draw theirs in batches.
  */
 export function DatatableBlock({ spec, raw, sources, onCitationClick, compact }: BlockProps<'datatable'>) {
   const model = useMemo(() => buildTable(spec), [spec]);
@@ -49,8 +56,19 @@ export function DatatableBlock({ spec, raw, sources, onCitationClick, compact }:
   );
   const changed = (sort?.col ?? -1) !== (initial?.col ?? -1) || (sort?.dir ?? '') !== (initial?.dir ?? '');
 
+  // Another order or filter starts at the top again.
+  const paper = usePaper();
+  const [limit, setLimit] = useState(FIRST_ROWS);
+  const [listed, setListed] = useState(visible);
+  if (listed !== visible) {
+    setListed(visible);
+    setLimit(FIRST_ROWS);
+  }
+  const rows = paper || visible.length <= limit ? visible : visible.slice(0, limit);
+  const left = visible.length - rows.length;
+
   const total = model.rows.length;
-  const count = visible.length === total ? `${total} ${total === 1 ? 'row' : 'rows'}` : `${visible.length} of ${total} rows`;
+  const count = visible.length === total ? `${num(total)} ${total === 1 ? 'row' : 'rows'}` : `${num(visible.length)} of ${num(total)} rows`;
   const sortText = sort ? `Sorted by ${describeSort(sort, columns)}` : '';
 
   const toggle = (col: number) =>
@@ -113,7 +131,7 @@ export function DatatableBlock({ spec, raw, sources, onCitationClick, compact }:
         </div>
       )}
       <ScrollArea className={cn('dt-scroll', stickyFirst && 'has-sticky')} label={`Table: ${name}`}>
-        <table className="dt-table">
+        <table className="dt-table" aria-rowcount={left ? visible.length + 1 : undefined}>
           <caption className="sr-only">
             {name}
             {sortText ? `. ${sortText}.` : ''}
@@ -140,7 +158,7 @@ export function DatatableBlock({ spec, raw, sources, onCitationClick, compact }:
             </tr>
           </thead>
           <tbody>
-            {visible.map((row) => (
+            {rows.map((row) => (
               <Row
                 key={row.index}
                 row={row}
@@ -151,6 +169,7 @@ export function DatatableBlock({ spec, raw, sources, onCitationClick, compact }:
                 onCitationClick={onCitationClick}
               />
             ))}
+            {left > 0 && <MoreRows left={left} columns={columns.length} onMore={() => setLimit(rows.length + MORE_ROWS)} />}
             {!visible.length && (
               <tr>
                 <td className="dt-empty" colSpan={columns.length}>
@@ -176,6 +195,35 @@ export function DatatableBlock({ spec, raw, sources, onCitationClick, compact }:
         )}
       </div>
     </BlockFrame>
+  );
+}
+
+/** The last row of a table that has more: they follow as the reader comes near, or with the button. */
+function MoreRows({ left, columns, onMore }: { left: number; columns: number; onMore: () => void }) {
+  const ref = useRef<HTMLTableRowElement>(null);
+  const more = useRef(onMore);
+  useEffect(() => {
+    more.current = onMore;
+  });
+  // Observed anew after each batch, since the row may still be in reach then.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && more.current(), {
+      root: el.closest('.urnd-scroll-inner'),
+      rootMargin: '400px 0px',
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [left]);
+  return (
+    <tr ref={ref}>
+      <td className="dt-more" colSpan={columns}>
+        <button type="button" onClick={onMore}>
+          Show more rows ({num(left)} left)
+        </button>
+      </td>
+    </tr>
   );
 }
 

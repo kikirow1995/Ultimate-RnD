@@ -15,7 +15,13 @@
   .urnd-prose.is-compact .urnd-block {
     font-size: 14px;
   }
+  /* While it is still to be drawn, the browser keeps the text after it in place, not the block (parts/place.ts). */
+  .urnd-block:is([data-settling], :has(> * > [data-still])) {
+    overflow-anchor: none;
+  }
   .md-block-pending {
+    position: relative;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -26,11 +32,16 @@
     font-weight: 550;
     color: var(--fg-subtle);
     background-color: color-mix(in oklab, var(--surface) 70%, transparent);
-    background-image: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--accent) 9%, transparent) 50%, transparent 70%);
-    background-size: 220% 100%;
-    background-repeat: no-repeat;
     box-shadow: inset 0 0 0 1px var(--line);
-    animation: urnd-sweep 1.8s ease-in-out infinite;
+  }
+  /* The moving layers slide (cheap to draw) instead of repainting a background. */
+  .md-block-pending::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--accent) 9%, transparent) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: shimmer 1.8s ease-in-out infinite;
   }
   .md-block-pending-dot {
     width: 8px;
@@ -40,13 +51,20 @@
     animation: urnd-pulse 1.4s ease-in-out infinite;
   }
   .md-block-skeleton {
+    position: relative;
+    overflow: hidden;
     border-radius: 20px;
     background-color: var(--surface);
-    background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--fg) 5%, transparent), transparent);
-    background-size: 480px 100%;
-    background-repeat: no-repeat;
     box-shadow: inset 0 0 0 1px var(--line);
-    animation: urnd-skeleton 1.6s linear infinite;
+  }
+  .md-block-skeleton:not([data-still])::after,
+  .chart-canvas-loading::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--fg) 5%, transparent), transparent);
+    transform: translateX(-100%);
+    animation: var(--animate-shimmer);
   }
   .md-block-error {
     padding: 14px 16px;
@@ -100,9 +118,11 @@
     background: color-mix(in oklab, var(--fg) 6%, transparent);
     transition: background-color 0.15s ease, color 0.15s ease;
   }
-  .md-chip-btn:hover {
-    color: var(--fg);
-    background: color-mix(in oklab, var(--fg) 10%, transparent);
+  @media (hover: hover) {
+    .md-chip-btn:hover {
+      color: var(--fg);
+      background: color-mix(in oklab, var(--fg) 10%, transparent);
+    }
   }
   .md-block-error-details {
     margin-top: 12px;
@@ -147,22 +167,17 @@
   }
 }
 
-@keyframes urnd-sweep {
-  from {
-    background-position: 130% 0;
-  }
-  to {
-    background-position: -30% 0;
-  }
-}
-@keyframes urnd-skeleton {
-  from {
-    background-position: -480px 0;
-  }
-  to {
-    background-position: 480px 0;
+/* The browser's own Print can't wait for diagrams to be redrawn for paper: a dark one keeps its dark background. */
+@media print {
+  .urnd-diagram[data-dark] {
+    padding: 12px;
+    border-radius: 12px;
+    background: #14161b;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
+
 @keyframes urnd-pulse {
   50% {
     opacity: 0.35;

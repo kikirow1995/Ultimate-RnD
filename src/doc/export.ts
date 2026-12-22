@@ -5,6 +5,7 @@
  */
 import type { Doc, Source } from '@/types';
 import { safeHref } from '@/lib/utils';
+import { safeMarkdown } from './safeMarkdown';
 import { withoutTitleHeading } from './title';
 import { extractToc } from './toc';
 import { headingIdsByLine } from './markdown/analyze';
@@ -49,7 +50,7 @@ export function exportMarkdown(doc: Doc): string {
     });
     parts.push(`## Sources\n\n${lines.join('\n\n')}`);
   }
-  return `${parts.join('\n\n')}\n`;
+  return safeMarkdown(`${parts.join('\n\n')}\n`);
 }
 
 /* ───────── HTML ───────── */

@@ -5,10 +5,12 @@
  * for two or more series, values that lead in tooltips.
  */
 import type { ChartSpec } from '../spec';
-import { buildCartesian, shouldFlip } from './cartesian';
+import { buildCartesian } from './cartesian';
 import type { BuildContext } from './common';
+import { loadEcharts } from './load';
 import { buildFunnel, buildPie, buildTreemap, foldSlices } from './parts';
 import { buildGauge, buildHeatmap, buildRadar, buildScatter } from './others';
+import { NARROW_WIDTH, plotHeight } from './size';
 
 export { readChartTheme, useChartTheme } from './theme';
 
@@ -35,8 +37,6 @@ export interface ChartBuildOptions {
   /** The legend is rendered in HTML beside the chart (interactive view). */
   htmlLegend?: boolean;
 }
-
-export const NARROW_WIDTH = 520;
 
 /**
  * Build the ECharts option for a spec. Pure function (no DOM) so it also powers SVG
@@ -80,48 +80,9 @@ export function buildChartOption(spec: ChartSpec, theme: ChartTheme, opts?: Char
   }
 }
 
-/** Height that suits the chart type, its data and the available width. */
+/** Height for a chart in its place: a legend inside the picture (`static`) needs a row of its own. */
 export function chartHeight(spec: ChartSpec, width: number, opts: { compact?: boolean; static?: boolean } = {}): number {
-  const narrow = width < NARROW_WIDTH;
-  let h: number;
-  switch (spec.type) {
-    case 'bar':
-    case 'stackedBar':
-    case 'horizontalBar':
-      if (shouldFlip(spec, narrow, width)) {
-        const perRow = spec.type === 'stackedBar' || spec.series.length === 1 ? 36 : 14 * spec.series.length + 18;
-        h = Math.min(720, Math.max(170, spec.x.length * perRow + 40));
-      } else h = narrow ? 260 : 320;
-      break;
-    case 'line':
-    case 'area':
-    case 'stackedArea':
-      h = narrow ? 250 : 310;
-      break;
-    case 'pie':
-    case 'donut':
-      h = narrow ? 260 : 300;
-      break;
-    case 'funnel':
-      h = Math.min(480, Math.max(190, spec.data.length * 52 + 12));
-      break;
-    case 'treemap':
-      h = narrow ? 300 : 340;
-      break;
-    case 'scatter':
-      h = narrow ? 290 : 340;
-      break;
-    case 'radar':
-      h = narrow ? 300 : 360;
-      break;
-    case 'gauge':
-      h = narrow ? 210 : 240;
-      break;
-    case 'heatmap':
-      h = Math.min(640, Math.max(200, spec.y.length * (narrow ? 38 : 44) + 90));
-      break;
-  }
-  if (opts.static && legendNames(spec).length > 1) h += 30;
+  const h = plotHeight(spec, width) + (opts.static && legendNames(spec).length > 1 ? 30 : 0);
   return Math.round(opts.compact ? h * 0.85 : h);
 }
 
@@ -159,7 +120,7 @@ export function chartLegend(spec: ChartSpec, theme: ChartTheme, width: number): 
 
 /** Render a chart to an SVG string (ECharts SSR). Used by HTML export and downloads. */
 export async function renderChartSvg(spec: ChartSpec, theme: ChartTheme, width = 720, height = chartHeight(spec, width, { static: true })): Promise<string> {
-  const { echarts } = await import('./echarts');
+  const echarts = await loadEcharts();
   const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width, height });
   try {
     chart.setOption(buildChartOption(spec, theme, { static: true, width, animate: false }) as Parameters<typeof chart.setOption>[0]);

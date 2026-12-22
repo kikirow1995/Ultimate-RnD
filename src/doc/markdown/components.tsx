@@ -3,12 +3,13 @@
  * read per-document options from context, so a context change re-renders only them,
  * never the Markdown parse.
  */
-import { isValidElement, useContext, useMemo, type ComponentProps, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useContext, useMemo, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import type { Components, ExtraProps } from 'react-markdown';
 import type { Element } from 'hast';
 import { ArrowUpRight, Image as ImageIcon, Link2 } from 'lucide-react';
-import { cn, domainOf, safeHref } from '@/lib/utils';
+import { cn, domainOf, LOCALE, safeHref } from '@/lib/utils';
 import { isBlockLang } from '../spec';
+import { usePaper } from '../blocks/parts/paper';
 import { ChunkContext, DocContext } from './context';
 import { CitationGroup } from './Citation';
 import { Callout } from './Callout';
@@ -186,11 +187,30 @@ function countRows(table: Element | undefined): number {
   return rows;
 }
 
+/** Longer tables start with this many rows, so one pasted from a spreadsheet can't stall the page. */
+const FIRST_ROWS = 200;
+
+/** The table's children with only the first `n` rows of its body. */
+const firstRows = (children: ReactNode, n: number) =>
+  Children.map(children, (c) => {
+    if (!isValidElement(c) || c.type !== 'tbody') return c;
+    const body = c as ReactElement<{ children?: ReactNode }>;
+    return cloneElement(body, undefined, Children.toArray(body.props.children).slice(0, n));
+  });
+
 function MdTable({ node, className, children }: Props<'table'>) {
   const rows = countRows(node);
+  const paper = usePaper();
+  const [all, setAll] = useState(false);
+  const cut = rows > FIRST_ROWS && !all && !paper;
   return (
     <ScrollArea className={cn('md-table-wrap', rows > 14 && 'is-tall')} label="Table">
-      <table className={className}>{children}</table>
+      <table className={className}>{cut ? firstRows(children, FIRST_ROWS) : children}</table>
+      {cut && (
+        <button type="button" className="md-table-more" onClick={() => setAll(true)}>
+          Show all {rows.toLocaleString(LOCALE)} rows
+        </button>
+      )}
     </ScrollArea>
   );
 }

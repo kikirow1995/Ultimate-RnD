@@ -1,7 +1,7 @@
 /**
  * Bring documents people already have into the library.
  *
- * Markdown, plain text, HTML and Word are converted on the device. PDFs are converted by
+ * Markdown, plain text, HTML, Word, Excel and CSV are converted on the device. PDFs are converted by
  * Claude when `useAI` is on. JSON exported by this app (one document, or a whole backup) is
  * restored as documents. A .zip of such files is imported with its folders recreated; a
  * backup .zip is merged.
@@ -17,10 +17,12 @@ import { decodeText, detectKind, formatBytes, IMPORT_LIMITS, readBytes, toBase64
 import { parseMarkdownFile, textToMarkdown, titleFromFileName } from './convert/markdown';
 import { htmlToMarkdown } from './convert/html';
 import { DocxError, docxToMarkdown } from './convert/docx';
+import { csvToMarkdown } from './convert/table';
+import { XlsxError, xlsxToMarkdown } from './convert/xlsx';
 
 /** accept= attribute for file inputs. */
 export const IMPORT_ACCEPT =
-  '.md,.markdown,.txt,.html,.htm,.json,.pdf,.docx,.zip,text/markdown,text/plain,text/html,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/zip';
+  '.md,.markdown,.txt,.html,.htm,.json,.pdf,.docx,.xlsx,.csv,.tsv,.zip,text/markdown,text/plain,text/html,text/csv,text/tab-separated-values,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip';
 
 export interface ImportResult {
   created: Doc[];
@@ -38,7 +40,7 @@ const MAX_UNPACKED_JSON_BYTES = 50 * 1024 * 1024;
 /** Folders in a zip nested deeper than this are joined into the last one. */
 const MAX_ZIP_FOLDER_DEPTH = 64;
 
-const EMOJI: Partial<Record<ImportKind, string>> = { markdown: '📝', text: '📄', html: '🌐', docx: '📘', pdf: '📕' };
+const EMOJI: Partial<Record<ImportKind, string>> = { markdown: '📝', text: '📄', html: '🌐', docx: '📘', csv: '📊', xlsx: '📊', pdf: '📕' };
 
 /** A reason to skip a file, shown to the person as is. */
 class Skip extends Error {}
@@ -79,21 +81,24 @@ interface Outcome {
 
 /* ───────────── Converters ───────────── */
 
-function draftFromText(kind: 'markdown' | 'text' | 'html' | 'docx', bytes: Uint8Array, name: string): DocDraft {
-  const parsed =
-    kind === 'markdown'
-      ? parseMarkdownFile(decodeText(bytes))
-      : kind === 'text'
-        ? textToMarkdown(decodeText(bytes))
-        : kind === 'html'
-          ? htmlToMarkdown(decodeText(bytes, { html: true }))
-          : docxToMarkdown(bytes);
+/** Files converted on the device. */
+const CONVERT = {
+  markdown: (b) => parseMarkdownFile(decodeText(b)),
+  text: (b) => textToMarkdown(decodeText(b)),
+  html: (b) => htmlToMarkdown(decodeText(b, { html: true })),
+  docx: docxToMarkdown,
+  csv: (b) => csvToMarkdown(decodeText(b)),
+  xlsx: xlsxToMarkdown,
+} satisfies Partial<Record<ImportKind, (bytes: Uint8Array) => Partial<DocDraft> & { content: string }>>;
+
+function draftFromFile(kind: keyof typeof CONVERT, bytes: Uint8Array, name: string): DocDraft {
+  const parsed: Partial<DocDraft> & { content: string } = CONVERT[kind](bytes);
   if (!parsed.content.trim() && !parsed.title) throw new Skip('This file is empty.');
   return {
     ...parsed,
     from: name,
     title: parsed.title?.trim() || titleFromFileName(name),
-    emoji: (parsed as { emoji?: string }).emoji || EMOJI[kind],
+    emoji: parsed.emoji || EMOJI[kind],
   };
 }
 
@@ -266,8 +271,8 @@ async function importZip(bytes: Uint8Array, zipName: string, opts: Opts): Promis
         drafts.push({ ...draft, path: parts });
       } else if (kind === 'pdf') {
         drafts.push({ ...(await draftFromPdf(data, name, opts)), from: label, path: parts });
-      } else if (kind === 'markdown' || kind === 'text' || kind === 'html' || kind === 'docx') {
-        drafts.push({ ...draftFromText(kind, data, name), from: label, path: parts });
+      } else if (kind in CONVERT) {
+        drafts.push({ ...draftFromFile(kind as keyof typeof CONVERT, data, name), from: label, path: parts });
       }
     } catch (err) {
       skipped.push({ name: label, reason: reasonFor(err) });
@@ -296,12 +301,12 @@ async function importOne(file: File, opts: Opts): Promise<Outcome> {
     case 'pdf':
       return save([{ ...(await draftFromPdf(bytes, file.name, opts)), createdAt: file.lastModified }], opts.folderId);
     default:
-      return save([{ ...draftFromText(kind, bytes, file.name), createdAt: file.lastModified }], opts.folderId);
+      return save([{ ...draftFromFile(kind, bytes, file.name), createdAt: file.lastModified }], opts.folderId);
   }
 }
 
 function reasonFor(err: unknown): string {
-  if (err instanceof Skip || err instanceof DocxError) return err.message;
+  if (err instanceof Skip || err instanceof DocxError || err instanceof XlsxError) return err.message;
   if (err instanceof Error && err.name === 'BackupError') return err.message;
   const storage = storageProblem(err);
   if (storage) return `${STORAGE_COPY[storage].title}. ${STORAGE_COPY[storage].message}`;
@@ -309,7 +314,7 @@ function reasonFor(err: unknown): string {
 }
 
 /**
- * Turn files into documents in `folderId`. Markdown/text/HTML/Word are converted locally;
+ * Turn files into documents in `folderId`. Everything but PDFs is converted locally;
  * PDFs are converted by Claude when `useAI` (otherwise skipped with a reason). JSON files
  * exported by this app (single doc or backup) are restored as documents.
  *
