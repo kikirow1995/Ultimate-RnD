@@ -12,7 +12,7 @@ import type { Doc, ID, Job } from '@/types';
 import { removeCitationsFromText, stripUnknownCitations } from '../citations';
 import { appendLog, attemptTwice, type JobContext } from '../context';
 import { isStop, toFriendly } from '../errors';
-import { placementLabel, readLibrary, resolvePlacement } from '../placement';
+import { placementLabel, readLibrary, resolveFolderRef, resolvePlacement } from '../placement';
 import { FINALIZE_SYSTEM, finalizeUserContent } from '../prompts/finalize';
 import {
   cleanTitle,
@@ -76,7 +76,7 @@ async function writeMetadata(ctx: JobContext, content: string): Promise<Metadata
       );
       ctx.addUsage(result.usage);
       const { placement, ...meta } = data;
-      return { meta, placement };
+      return { meta, placement: resolveFolderRef(placement, library.refs) };
     }
     const { data, result } = await attemptTwice(ctx, 'Writing the summary', () =>
       callStructured({ ...base, schema: metadataSchema, schemaName: 'document_metadata' }),

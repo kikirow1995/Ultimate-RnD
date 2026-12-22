@@ -5,7 +5,7 @@ import { RESEARCH_MARKDOWN_GUIDE } from '@/doc/guide';
 import type { BlockIssue } from '@/doc/spec';
 import type { Source } from '@/types';
 import type { AgentFindings } from './write';
-import { sourceListText, tagged } from './shared';
+import { MATERIAL_RULE, sourceListText, tagged } from './shared';
 
 export const REPAIR_SYSTEM = `You repair broken interactive blocks in Research Markdown documents. You receive one block's type, its current body, the validation error and the specification for that block type. Return the corrected body: one valid JSON value for JSON blocks, or Mermaid source for mermaid blocks, that satisfies the specification.
 
@@ -13,7 +13,8 @@ Rules
 - Keep the author's intent and every value that is already valid. Fix only what the error and the specification require: syntax, missing or misnamed fields, mismatched list lengths, wrong types, an unfinished block.
 - Never invent data. Use null for a missing value in a series; drop an item or a series that cannot be completed from what is there. If the block cannot be made valid without inventing data, return an empty string.
 - Keep citation markers such as [3] inside strings exactly as they are.
-- Return only the body, without code fences or commentary.`;
+- Return only the body, without code fences or commentary.
+- ${MATERIAL_RULE}`;
 
 /** The guide's general block rules plus the section for one block type. */
 export function guideSectionFor(lang: string): string {
@@ -51,7 +52,8 @@ Edits
 - Make the smallest edit that makes the text accurate: correct a number, soften a claim, add a caveat, fix a citation, or delete an unsupported sentence (empty replacement).
 - Keep Markdown and JSON syntax intact; inside a block, change only the values.
 - Do not rewrite for style, do not add facts that are not in the findings, and leave supported text alone.
-- If everything checks out, return no edits.`;
+- If everything checks out, return no edits.
+- ${MATERIAL_RULE}`;
 
 export interface FactCheckInput {
   draft: string;

@@ -5,6 +5,7 @@
  */
 import { callStructured } from '@/ai/call';
 import { describeError, isAbortError } from '@/ai/client';
+import { readLibrary } from '@/ai/research/placement';
 import { cleanTitle, normalizeEmoji, normalizeList, normalizeTags, oneLine } from '@/ai/research/schemas';
 import { db } from '@/db/db';
 import { updateDoc } from '@/db/repo';
@@ -55,7 +56,7 @@ export interface EnrichOutcome {
 }
 
 /** Errors that would hit every batch the same way: stop instead of trying the rest. */
-const STOP_KINDS = new Set(['no_key', 'auth', 'permission', 'billing', 'not_found', 'aborted']);
+const STOP_KINDS = new Set(['no_key', 'auth', 'permission', 'billing', 'not_found', 'storage', 'aborted']);
 
 const wantsTakeaways = (doc: Doc, text: string) => (doc.wordCount ?? text.split(/\s+/).length) >= TAKEAWAY_WORDS;
 
@@ -93,7 +94,7 @@ export function enrichPatch(doc: Doc, entry: EnrichEntry, opts: { overwrite: boo
   return patch;
 }
 
-async function enrichBatch(docs: Doc[], opts: EnrichOptions, changes: DocMetaChange[]): Promise<number> {
+async function enrichBatch(docs: Doc[], tags: readonly string[], opts: EnrichOptions, changes: DocMetaChange[]): Promise<number> {
   const inputs: (EnrichInput & { doc: Doc })[] = docs.map((doc, i) => {
     const text = plainText(doc.content);
     return {
@@ -112,7 +113,7 @@ async function enrichBatch(docs: Doc[], opts: EnrichOptions, changes: DocMetaCha
     effort: 'low',
     maxTokens: 8000,
     system: ENRICH_SYSTEM,
-    messages: [{ role: 'user', content: enrichUserContent(inputs) }],
+    messages: [{ role: 'user', content: enrichUserContent(inputs, tags) }],
     schema: enrichSchema,
     schemaName: 'document_metadata',
     signal: opts.signal,
@@ -149,9 +150,10 @@ export async function runEnrichment(docIds: ID[], opts: EnrichOptions = {}): Pro
   const batches: Doc[][] = [];
   for (let i = 0; i < todo.length; i += BATCH_SIZE) batches.push(todo.slice(i, i + BATCH_SIZE));
   const outcome: EnrichOutcome = { updated: 0, failed: 0, changes: [] };
+  const { tags } = await readLibrary(false);
   await mapPool(batches, PARALLEL_BATCHES, async (batch) => {
     try {
-      outcome.updated += await enrichBatch(batch, opts, outcome.changes);
+      outcome.updated += await enrichBatch(batch, tags, opts, outcome.changes);
     } catch (err) {
       if (isAbortError(err) || opts.signal?.aborted || STOP_KINDS.has(describeError(err).kind)) throw err;
       outcome.failed += batch.length;

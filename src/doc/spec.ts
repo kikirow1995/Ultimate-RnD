@@ -14,6 +14,7 @@
  * (src/doc/guide.ts). See docs/RESEARCH_MARKDOWN.md for the human-readable version.
  */
 import { z } from 'zod';
+import { compileFormula } from './formula';
 
 export const BLOCK_LANGS = [
   'chart',
@@ -333,8 +334,9 @@ export type CalculatorSpec = z.output<typeof calculatorSpec>;
 
 /** The formula language understood by calculator blocks (implemented in src/doc/formula.ts). */
 export const FORMULA_HELP =
-  'Numbers, ids of inputs/earlier outputs, + - * / ^ %, parentheses, comparisons (< <= > >= == !=), ' +
-  'and functions: min, max, round(x, digits?), floor, ceil, abs, sqrt, pow, log10, ln, exp, if(condition, then, else).';
+  'numbers, the ids of inputs and of earlier outputs, + - * /, ^ (power), % (remainder, not percent: write rate / 100), ' +
+  'parentheses, comparisons (< <= > >= == !=), and only these functions: min, max, round(x, digits?), floor, ceil, abs, sqrt, ' +
+  'pow, log10, ln, exp, if(condition, then, else). There are no named constants (no pi) and no "? :".';
 
 /* ───────────────────────── flashcards & quiz ───────────────────────── */
 
@@ -452,8 +454,19 @@ export function parseJsonLoose(raw: string): unknown {
   }
 }
 
+type Issue = z.core.$ZodIssue;
+
+/** A union only says "Invalid input"; the branch with the fewest problems says what is wrong and where. */
+function flattenIssue(issue: Issue, base: PropertyKey[] = []): Issue[] {
+  const path = [...base, ...issue.path];
+  if (issue.code !== 'invalid_union' || !issue.errors.length) return [{ ...issue, path } as Issue];
+  const closest = issue.errors.reduce((a, b) => (b.length < a.length ? b : a));
+  return closest.flatMap((i) => flattenIssue(i, path));
+}
+
 function zodMessage(err: z.ZodError): string {
   return err.issues
+    .flatMap((i) => flattenIssue(i))
     .slice(0, 6)
     .map((i) => `${i.path.length ? i.path.join('.') + ': ' : ''}${i.message}`)
     .join('; ');
@@ -474,6 +487,50 @@ export function parseBlock<K extends BlockLang>(lang: K, raw: string): ParseResu
   const schema = SCHEMAS[lang as Exclude<BlockLang, 'mermaid'>] as z.ZodType<BlockSpecs[K]>;
   const res = schema.safeParse(value);
   return res.success ? { ok: true, spec: res.data } : { ok: false, error: zodMessage(res.error) };
+}
+
+/** Most series a chart can show before its lines or bars can't be told apart. */
+export const MAX_SERIES = 6;
+
+/**
+ * Problems a reader would run into although the block parses: a formula that doesn't compile,
+ * table cells under a column that doesn't exist, more series than the palette can keep apart.
+ */
+function lintBlock(lang: BlockLang, spec: unknown): string[] {
+  const problems: string[] = [];
+  if (lang === 'calculator') {
+    const c = spec as CalculatorSpec;
+    const scope = c.inputs.map((i) => i.id);
+    c.outputs.forEach((o, i) => {
+      try {
+        compileFormula(o.formula, scope);
+      } catch (e) {
+        problems.push(`outputs.${i}.formula: ${(e as Error).message}`);
+      }
+      if (o.id) scope.push(o.id);
+    });
+  } else if (lang === 'datatable') {
+    const t = spec as DatatableSpec;
+    const keys = new Set(t.columns.map((c) => c.key));
+    const unknown = new Set(t.rows.flatMap((r) => Object.keys(r).filter((k) => !keys.has(k))));
+    if (unknown.size) problems.push(`rows: ${[...unknown].slice(0, 5).map((k) => `“${k}”`).join(', ')} ${unknown.size === 1 ? 'is' : 'are'} not among the column keys (${[...keys].join(', ')})`);
+  } else if (lang === 'chart') {
+    const series = (spec as { series?: unknown[] }).series;
+    if (series && series.length > MAX_SERIES) problems.push(`series: ${series.length} series can’t be told apart; keep the ${MAX_SERIES} most important or split the chart in two`);
+  }
+  return problems.slice(0, 6);
+}
+
+/**
+ * parseBlock plus the checks above, for blocks Claude has just written: these can still be
+ * mended. The renderer uses parseBlock alone, so a saved block never turns into an error card
+ * over something it can still show.
+ */
+export function checkBlock<K extends BlockLang>(lang: K, raw: string): ParseResult<BlockSpecs[K]> {
+  const parsed = parseBlock(lang, raw);
+  if (!parsed.ok) return parsed;
+  const problems = lintBlock(lang, parsed.spec);
+  return problems.length ? { ok: false, error: problems.join('; ') } : parsed;
 }
 
 /* ───────────────────────── Scanning a document ───────────────────────── */
@@ -547,7 +604,7 @@ export function validateBlocks(markdown: string): BlockIssue[] {
   const issues: BlockIssue[] = [];
   scanFencedBlocks(markdown).forEach((b, index) => {
     if (!isBlockLang(b.lang) || b.lang === 'mermaid') return;
-    const res = parseBlock(b.lang, b.body);
+    const res = checkBlock(b.lang, b.body);
     if (!res.ok || b.unterminated)
       issues.push({
         index,

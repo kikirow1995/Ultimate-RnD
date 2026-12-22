@@ -2,7 +2,8 @@
  * Citation markers ([3], [2, 5], [4-6]) in Research Markdown: list them in reading order,
  * renumber them and drop unknown ones. Markers are handled in prose and inside the JSON
  * strings of rich blocks, but never in numeric JSON arrays ("data":[12,15,18] looks like a
- * citation group), Mermaid diagrams, code blocks, inline code or display maths.
+ * citation group), code blocks, inline code or display maths. Mermaid diagrams can't link to a
+ * source, so markers inside their labels are taken out.
  */
 import { expandCitationGroup, isBlockLang, scanFencedBlocks } from '@/doc/spec';
 
@@ -13,6 +14,9 @@ const MARKER_RE = new RegExp(String.raw`([ \t]?)\[(${GROUP})\](?![([:])`, 'g');
 const ADJACENT_RE = new RegExp(String.raw`\[(${GROUP})\]\s*\[(${GROUP})\](?![([:])`, 'g');
 const STRING_LITERAL_RE = /"(?:[^"\\\n]|\\.)*"/g;
 const PROSE_SKIP_RE = /\$\$[\s\S]*?\$\$|`[^`\n]+`/g;
+
+/** " [3]" at the end of a diagram label: before a closing quote, bracket or line end, and never a node's own shape such as A[3]. */
+const DIAGRAM_MARKER_RE = new RegExp(String.raw`[ \t]+\[${GROUP}\](?=[ \t]*(?:["\])}|]|$))`, 'gm');
 
 type TextMapper = (text: string) => string;
 
@@ -59,7 +63,8 @@ function transformCitable(markdown: string, map: TextMapper): string {
   for (const block of scanFencedBlocks(markdown)) {
     out += mapProse(markdown.slice(cursor, block.start), map);
     const raw = markdown.slice(block.start, block.end);
-    out += isJsonBlock(block.lang) ? raw.replace(STRING_LITERAL_RE, (literal) => map(literal)) : raw;
+    if (isJsonBlock(block.lang)) out += raw.replace(STRING_LITERAL_RE, (literal) => map(literal));
+    else out += block.lang === 'mermaid' ? raw.replace(DIAGRAM_MARKER_RE, '') : raw;
     cursor = block.end;
   }
   return out + mapProse(markdown.slice(cursor), map);

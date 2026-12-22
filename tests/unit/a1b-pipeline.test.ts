@@ -208,7 +208,8 @@ describe('a full research run', () => {
     const meta = structured.mock.calls.map(([o]) => o).find((o) => o.schemaName === 'document_metadata')!;
     expect(meta.model).toBe('claude-haiku-5-5');
     expect(meta.effort).toBe('medium');
-    expect(userText(meta)).toContain(`${energyId} | Energy | 1 doc: "Old battery notes"`);
+    expect(userText(meta)).toContain('F2 | Energy | 1 doc: "Old battery notes"');
+    expect(userText(meta)).not.toContain(energyId);
   });
 
   it('repairs invalid blocks and removes the ones it cannot fix', async () => {
@@ -479,6 +480,19 @@ describe('filing', () => {
     expect(mid.emoji).toBeUndefined();
     expect([top, mid, leaf].every((f) => f.createdBy === 'ai')).toBe(true);
     expect(folders.some((f) => f.name === 'Too deep')).toBe(false);
+  });
+
+  it('understands the short folder refs from the library list, and says when one is unknown', async () => {
+    const metadata = script.metadata;
+    const choose = (folderId: string) => {
+      script.metadata = (opts) => ({ ...(metadata(opts) as object), placement: { action: 'existing', folderId, newPath: [], newEmojis: [], reason: '' } });
+    };
+    choose('F2');
+    expect((await run()).doc!.folderId).toBe(energyId);
+    choose('F99');
+    const lost = await run();
+    expect((await db.folders.get(lost.doc!.folderId))?.name).toBe('Research');
+    expect(lost.job.log.some((l) => l.message.includes('Couldn’t choose a folder'))).toBe(true);
   });
 
   it('files into the chosen folder, or the top level when it was deleted', async () => {

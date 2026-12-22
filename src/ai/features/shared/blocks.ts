@@ -8,7 +8,7 @@ import { stripWrappingFence } from '@/ai/research/document';
 import { REPAIR_SYSTEM, repairUserContent } from '@/ai/research/prompts/review';
 import { repairSchema } from '@/ai/research/schemas';
 import { validateMermaidBlocks } from '@/doc/blocks/mermaidValidate';
-import { parseBlock, removeBlock, replaceBlockBody, validateBlocks, type BlockIssue, type BlockLang } from '@/doc/spec';
+import { checkBlock, removeBlock, replaceBlockBody, validateBlocks, type BlockIssue, type BlockLang } from '@/doc/spec';
 import type { ID, UsageKind } from '@/types';
 import { utilityModel } from './config';
 
@@ -30,7 +30,7 @@ async function mermaidIssues(markdown: string): Promise<BlockIssue[]> {
 }
 
 async function isValidBody(lang: BlockLang, body: string): Promise<boolean> {
-  if (lang !== 'mermaid') return parseBlock(lang, body).ok;
+  if (lang !== 'mermaid') return checkBlock(lang, body).ok;
   return (await mermaidIssues(`\`\`\`mermaid\n${body}\n\`\`\`\n`)).length === 0;
 }
 

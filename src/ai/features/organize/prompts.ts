@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { tagged, todayLine } from '@/ai/research/prompts/shared';
+import type { FolderColor } from '@/types';
 import { FOLDER_COLOR_NAMES } from './normalize';
 
 const PRINCIPLES = `How to organise
@@ -61,7 +62,7 @@ const newFolderShape = {
   key: z.string().describe('Your key for the new folder, e.g. "N1".'),
   name: z.string().describe('Short, specific folder name.'),
   emoji: z.string().describe('One emoji.'),
-  color: z.string().describe(`One of: ${FOLDER_COLOR_NAMES.join(', ')}.`),
+  color: z.enum(FOLDER_COLOR_NAMES as readonly [FolderColor, ...FolderColor[]]),
   parent: z.string().describe('Where it goes: an existing folder id (e.g. "F2"), another new folder\'s key, or "root".'),
 };
 const renameShape = {

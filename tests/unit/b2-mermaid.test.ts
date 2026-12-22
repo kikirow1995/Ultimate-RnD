@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { validateMermaidBlocks } from '@/doc/blocks/mermaidValidate';
 import { describeDiagramError, renderDiagram, sanitizeSvg } from '@/doc/blocks/parts/mermaidRender';
+import { RESEARCH_MARKDOWN_GUIDE } from '@/doc/guide';
 import { buildThemeVariables, diagramName, mix, opaque, parseColor, type DiagramTokens } from '@/doc/blocks/parts/mermaidTheme';
 
 const fence = (lang: string, body: string) => '```' + lang + '\n' + body + '\n```\n';
 
 describe('validateMermaidBlocks', () => {
+  it('accepts every diagram the format guide shows, including its advice on labels', async () => {
+    expect(await validateMermaidBlocks(RESEARCH_MARKDOWN_GUIDE)).toEqual([]);
+    const advice = /double quotes inside the shape: (.+?)\. Don't/.exec(RESEARCH_MARKDOWN_GUIDE)?.[1];
+    expect(advice).toContain('"');
+    expect(await validateMermaidBlocks(fence('mermaid', `flowchart LR\n  ${advice}`))).toEqual([]);
+  });
+
   it('returns nothing for a document without diagrams or with valid ones', async () => {
     expect(await validateMermaidBlocks('# Title\n\nJust text.')).toEqual([]);
     const doc = `Intro\n\n${fence('mermaid', 'flowchart LR\n  A[Sun] --> B[Panel]')}\n${fence('mermaid', 'sequenceDiagram\n  A->>B: Hi')}`;

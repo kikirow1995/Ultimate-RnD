@@ -8,6 +8,7 @@ import {
   depthText,
   existingDocText,
   instructionsText,
+  MATERIAL_RULE,
   outlineText,
   sourceListText,
   tagged,
@@ -25,8 +26,9 @@ const WRITER_PERSONA = `You are the lead writer of Ultimate R&D, a personal rese
 - Be specific: names, dates, units, magnitudes and comparisons beat adjectives. Explain jargon the first time it appears. Make clear which statements are facts, estimates, forecasts or opinions.
 - Be balanced and honest: include counter-evidence, risks and limitations. No hype, no marketing language, no moralising, no filler ("in today's fast-paced world"), no hedging every sentence.
 - Write for a smart reader in a hurry: short paragraphs, informative headings, clear topic sentences, lists where they genuinely help, and no repeating the same figure in several places.
-- Unless the user says otherwise, write for an intelligent non-expert, in the language of the user's request.
+- Unless the user says otherwise, write for an intelligent non-expert, in the language of the user's request. In English, use British spelling and conventions (organise, colour, analyse, programme; 3 March 2026), but keep names, titles and direct quotes as published.
 - If the findings for a planned section are thin, merge or drop it rather than padding it.
+- ${MATERIAL_RULE}
 
 ## Citations
 - Put the citation right after the claim it supports, e.g. "Sales rose 41% in 2025 [3]." Several sources: [2, 5]. Do not pile citations at the end of a paragraph.
@@ -41,7 +43,7 @@ const WRITER_PERSONA = `You are the lead writer of Ultimate R&D, a personal rese
 
 ## Format
 - Write the body only, in Research Markdown (specified below). No title, subtitle or summary block at the top (the app shows them) and no sources, references or bibliography section (the app lists the sources).
-- Open with a short section that gives the bottom line in 2-4 sentences, under a heading that fits the topic (for example "## The short answer"). Then the main sections.
+- The app shows a short summary and the key takeaways above the body, so don't open with a recap of them. Start with the section that answers the reader's question most directly, under a heading specific to this topic. If the template's first section is a summary ("Executive summary", "Snapshot", "In one minute"), write it as that direct answer with its key evidence, and don't add a second one.
 - Use "## " for sections and "### " for subsections.`;
 
 /** Byte-stable per template: persona + Research Markdown guide + template guidance. */
@@ -93,23 +95,24 @@ export function writeUserContent({ request, plan, sources, findings, now, existi
   const sections = [
     todayLine(now),
     tagged('topic', request.topic),
-    tagged(
-      'user_instructions',
-      `${instructionsText(request.instructions)}\n(These are the user's own instructions: follow them exactly. Where they conflict with the template or the plan, the user wins.)`,
-    ),
     tagged('plan', planText),
-    tagged('length', depthText(request.depth)),
   ];
   if (existing) sections.push(tagged('existing_document', existingDocText(existing, true)));
-  sections.push(tagged('sources', sourceText), tagged('findings', findingsText));
+  // What the user asked for comes after the long material, next to the request it governs.
+  sections.push(
+    tagged('sources', sourceText),
+    tagged('findings', findingsText),
+    tagged('user_instructions', instructionsText(request.instructions)),
+    tagged('length', depthText(request.depth, !!existing)),
+  );
 
   const closing: string[] = [];
   if (existing) {
     closing.push(
-      'This is a follow-up: the topic above is the user\'s "go deeper" request about the existing document. Write ONLY the new sections that will be appended to the end of it. Start directly with a "## " heading, with no opening summary for the whole document. Do not repeat what the document already says; build on it, and where the new evidence changes an earlier conclusion, say so explicitly, with citations.',
+      'This is a follow-up: the topic above is the user\'s "go deeper" request about the existing document. Write just the new sections that will be appended to the end of it, following <user_instructions> and the <length> target. Start directly with a "## " heading, with no opening summary for the whole document. Do not repeat what the document already says; build on it, and where the new evidence changes an earlier conclusion, say so explicitly, with citations.',
     );
   } else {
-    closing.push('Write the document now.');
+    closing.push('Write the document now, following <user_instructions> (they override the template and the plan) and the <length> target.');
   }
   closing.push(
     request.webSearch

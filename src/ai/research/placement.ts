@@ -1,7 +1,8 @@
 /**
  * Where a finished document is filed: the folder the user picked, a new folder they named,
- * or (auto) the folder Claude chose from an outline of the library. Every id coming back
- * from the model is checked against the live library before it is used.
+ * or (auto) the folder Claude chose from an outline of the library. The outline names folders
+ * by short refs (F1, F2…), which are easier to copy without a slip than their ids; whatever
+ * comes back is checked against the live library before it is used.
  */
 import { db } from '@/db/db';
 import { ensureFolderPath, folderPathLabel, getAllFolders } from '@/db/repo';
@@ -17,8 +18,10 @@ const MAX_NEW_LEVELS = 3;
 const FALLBACK_FOLDER = { name: 'Research', emoji: '🔬' };
 
 export interface LibraryInfo {
-  /** One line per folder (id | path | contents), or undefined when not requested. */
+  /** One line per folder (ref | path | contents), or undefined when not requested. */
   outline?: string;
+  /** Folder ref ("F3") → id, for the folders in the outline. */
+  refs: ReadonlyMap<string, ID>;
   /** The tags already in use, most used first. */
   tags: string[];
 }
@@ -45,21 +48,30 @@ export async function readLibrary(withOutline: boolean): Promise<LibraryInfo> {
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, MAX_TAGS_LISTED)
     .map(([tag]) => tag);
-  return { tags, outline: withOutline ? outlineOf(titles, await getAllFolders()) : undefined };
+  const refs = new Map<string, ID>();
+  return { tags, refs, outline: withOutline ? outlineOf(titles, await getAllFolders(), refs) : undefined };
 }
 
-function outlineOf(titles: Map<ID, string[]>, folders: Folder[]): string {
+function outlineOf(titles: Map<ID, string[]>, folders: Folder[], refs: Map<string, ID>): string {
   if (!folders.length) return 'The library has no folders yet.';
   const rows = folders
     .map((f) => ({ id: f.id, path: folderPathLabel(f.id, folders) }))
     .sort((a, b) => a.path.localeCompare(b.path));
-  const lines = rows.slice(0, MAX_FOLDERS_LISTED).map(({ id, path }) => {
+  const lines = rows.slice(0, MAX_FOLDERS_LISTED).map(({ id, path }, i) => {
+    const ref = `F${i + 1}`;
+    refs.set(ref, id);
     const docs = titles.get(id) ?? [];
     const sample = docs.slice(0, TITLES_PER_FOLDER).map((t) => `"${truncate(t, 60)}"`);
-    return `${id} | ${path} | ${docs.length} ${docs.length === 1 ? 'doc' : 'docs'}${sample.length ? `: ${sample.join('; ')}` : ''}`;
+    return `${ref} | ${path} | ${docs.length} ${docs.length === 1 ? 'doc' : 'docs'}${sample.length ? `: ${sample.join('; ')}` : ''}`;
   });
   if (rows.length > MAX_FOLDERS_LISTED) lines.push(`(${rows.length - MAX_FOLDERS_LISTED} more folders not shown)`);
-  return ['id | path | contents', ...lines].join('\n');
+  return ['ref | path | contents', ...lines].join('\n');
+}
+
+/** The answer with its folder ref turned into an id (an unknown one is left for the check below to reject). */
+export function resolveFolderRef(choice: PlacementChoice, refs: ReadonlyMap<string, ID>): PlacementChoice {
+  const ref = choice.folderId.trim();
+  return { ...choice, folderId: refs.get(ref.toUpperCase()) ?? ref };
 }
 
 async function isLiveFolder(id: ID | undefined): Promise<boolean> {
@@ -92,7 +104,7 @@ export async function resolvePlacement(request: ResearchRequest, choice?: Placem
   const dest = request.destination;
   if (dest.mode === 'folder') {
     if (dest.folderId === ROOT_ID || (await isLiveFolder(dest.folderId))) return { folderId: dest.folderId };
-    return { folderId: ROOT_ID, warning: 'The folder you chose no longer exists, so the document was saved at the top of your library.' };
+    return { folderId: ROOT_ID, warning: 'The folder you chose no longer exists, so the document was saved at the top level of your Library.' };
   }
   if (dest.mode === 'new-folder') {
     const parentOk = dest.parentId === ROOT_ID || (await isLiveFolder(dest.parentId));
@@ -100,7 +112,7 @@ export async function resolvePlacement(request: ResearchRequest, choice?: Placem
     const folderId = await ensurePath([name], { parentId: parentOk ? dest.parentId : ROOT_ID, createdBy: 'user' });
     return parentOk
       ? { folderId }
-      : { folderId, warning: `The folder you picked for “${name}” no longer exists, so it was created at the top of your library.` };
+      : { folderId, warning: `The folder you picked for “${name}” no longer exists, so it was created at the top level of your Library.` };
   }
   return autoPlacement(choice);
 }

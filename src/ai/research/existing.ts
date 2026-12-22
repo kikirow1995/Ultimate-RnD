@@ -24,7 +24,7 @@ export function describeExisting(doc: Doc): ExistingDoc {
   };
 }
 
-/** The live (not trashed) document a follow-up run extends, or null. */
+/** The live (not binned) document a follow-up run extends, or null. */
 export async function findAppendTarget(docId: ID | undefined): Promise<Doc | null> {
   if (!docId) return null;
   const doc = await db.docs.get(docId);
@@ -38,7 +38,7 @@ export async function requireAppendTarget(docId: ID | undefined): Promise<Doc> {
   throw new PipelineError({
     kind: 'not_found',
     title: 'Document not found',
-    message: 'The document you wanted to extend has been deleted or moved to the trash. Restore it and try again.',
+    message: 'The document you wanted to extend is in the Bin or has been deleted. Restore it and try again.',
     retryable: false,
   });
 }

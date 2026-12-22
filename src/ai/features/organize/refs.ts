@@ -116,7 +116,7 @@ export function structurePlan(answer: OrganizeAnswer | StructureAnswer, refs: Re
     const ref = newRefs[i];
     if (!ref) return;
     const parent = refs.folder(n.parent);
-    plan.newFolders.push({ ref, name: n.name, emoji: n.emoji, color: n.color as OrganizePlan['newFolders'][number]['color'], parentRef: parent && parent !== ref ? parent : rootRef });
+    plan.newFolders.push({ ref, name: n.name, emoji: n.emoji, color: n.color, parentRef: parent && parent !== ref ? parent : rootRef });
   });
   for (const r of answer.renameFolders) {
     const id = refs.count(refs.folder(r.folder));

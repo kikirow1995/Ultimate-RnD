@@ -277,7 +277,7 @@ describe('go deeper', () => {
     const plan = structured.mock.calls.map(([o]) => o).find((o) => o.schemaName === 'research_plan')!;
     expect(userText(plan)).toContain('<existing_document>');
     const write = claude.mock.calls.map(([o]) => o).find((o) => o.kind === 'write')!;
-    expect(userText(write)).toContain('Write ONLY the new sections');
+    expect(userText(write)).toContain('Write just the new sections');
     expect(userText(write)).toContain('Capacity grew 25% in 2025. Policy is shifting.');
 
     const updated = (await db.docs.get(doc.id))!;
@@ -307,7 +307,7 @@ describe('go deeper', () => {
   it('refuses to start when the document is gone', async () => {
     const doc = await existingDoc();
     await db.docs.update(doc.id, { deletedAt: Date.now() });
-    await expect(startDeepen(doc.id, baseRequest())).rejects.toThrow('deleted or moved to the trash');
+    await expect(startDeepen(doc.id, baseRequest())).rejects.toThrow('in the Bin or has been deleted');
   });
 
   it('saves the new sections as a separate document if the original is deleted mid-run', async () => {

@@ -429,3 +429,20 @@ describe('previewOrganizePlan', () => {
     expect(root.docs.map((d) => d.id)).toEqual(['x']);
   });
 });
+
+describe('folder names Claude proposes', () => {
+  it('are cut at a word, without an ellipsis, and never change a name that was only given an emoji', () => {
+    const own = 'Renewable energy policy and household costs: a long-term review';
+    const { plan: p } = normalizeOrganizePlan(
+      plan({
+        newFolders: [{ ref: 'new:1', name: `${own} of the evidence`, parentRef: ROOT_ID }],
+        folderRenames: [{ folderId: 'long', name: own, emoji: '⚡' }],
+        docMoves: [{ docId: 'd4', folderRef: 'new:1' }],
+      }),
+      [...folders, folder('long', own)],
+      docs,
+    );
+    expect(p.newFolders.map((f) => f.name)).toEqual(['Renewable energy policy']);
+    expect(p.folderRenames).toEqual([{ folderId: 'long', name: own, emoji: '⚡' }]);
+  });
+});

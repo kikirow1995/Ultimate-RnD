@@ -11,7 +11,7 @@ import { callStructured } from '@/ai/call';
 import { validateMermaidBlocks } from '@/doc/blocks/mermaidValidate';
 import {
   isBlockLang,
-  parseBlock,
+  checkBlock,
   removeBlock,
   replaceBlockBody,
   scanFencedBlocks,
@@ -143,7 +143,7 @@ async function mermaidIssues(markdown: string): Promise<BlockIssue[]> {
 }
 
 async function isValidBody(lang: BlockLang, body: string): Promise<boolean> {
-  if (lang !== 'mermaid') return parseBlock(lang, body).ok;
+  if (lang !== 'mermaid') return checkBlock(lang, body).ok;
   return (await mermaidIssues(`\`\`\`mermaid\n${body}\n\`\`\`\n`)).length === 0;
 }
 

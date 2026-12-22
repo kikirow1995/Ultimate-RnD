@@ -5,7 +5,7 @@
  * already is, no two folders in one place share a name, and only folders that end up empty
  * are removed. The preview and applyOrganizePlan run the same function, so they agree.
  */
-import { truncate } from '@/lib/utils';
+import { cleanFolderName, shortFolderName } from '@/lib/folderName';
 import { ROOT_ID, type Doc, type Folder, type FolderColor, type ID, type OrganizePlan } from '@/types';
 
 /** Plan references to folders the plan creates start with this. */
@@ -39,11 +39,6 @@ export function leadingEmoji(s: unknown): string | undefined {
       ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)][0]?.segment
       : [...text][0];
   return first && PICTOGRAPHIC.test(first) ? first : undefined;
-}
-
-/** A folder name a person would type: one line, no slashes, at most 60 characters. */
-export function cleanFolderName(s: unknown): string {
-  return typeof s === 'string' ? truncate(s.replace(/[\\/]+/g, ' ').replace(/\s+/g, ' ').trim(), 60) : '';
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -126,7 +121,7 @@ function sanitize(plan: OrganizePlan, lib: LibraryState): { draft: Draft; unknow
   const refs = new Set<string>();
   for (const raw of list(plan.newFolders)) {
     const ref = str(raw?.ref);
-    const name = cleanFolderName(raw?.name);
+    const name = shortFolderName(str(raw?.name));
     if (!ref.startsWith(NEW_REF_PREFIX) || ref === NEW_REF_PREFIX || refs.has(ref) || !name) continue;
     refs.add(ref);
     const emoji = leadingEmoji(raw.emoji);
@@ -145,7 +140,8 @@ function sanitize(plan: OrganizePlan, lib: LibraryState): { draft: Draft; unknow
       continue;
     }
     if (renames.has(id)) continue;
-    const name = cleanFolderName(raw.name) || folder.name;
+    // Only the emoji may change: then the person's own name stays as it is, however long.
+    const name = cleanFolderName(str(raw.name)) === folder.name ? folder.name : shortFolderName(str(raw.name)) || folder.name;
     const emoji = leadingEmoji(raw.emoji);
     if (name === folder.name && (!emoji || emoji === folder.emoji)) continue;
     renames.set(id, emoji ? { name, emoji } : { name });

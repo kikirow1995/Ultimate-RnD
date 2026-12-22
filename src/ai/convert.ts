@@ -5,6 +5,7 @@
 import { callClaude, callStructured, type Turn } from '@/ai/call';
 import { isAbortError, RefusalError } from '@/ai/client';
 import { isCutOff, resumable } from '@/ai/transport/blocks';
+import { readLibrary } from '@/ai/research/placement';
 import { cleanTitle, normalizeEmoji, normalizeTags, oneLine } from '@/ai/research/schemas';
 import { liveModelInfo } from '@/lib/modelsLive';
 import { CONTINUE_REQUEST, CONVERT_SYSTEM, convertRequest, TRUNCATED_NOTE } from './features/convert/prompt';
@@ -106,6 +107,7 @@ async function describeFile(content: string, heading: string | undefined, fileNa
   const fromHeading = cleanTitle(heading);
   const fallback = fromHeading && !isGenericTitle(fromHeading) ? fromHeading.slice(0, 90).trim() : titleFromName(fileName);
   try {
+    const { tags } = await readLibrary(false);
     const { data } = await callStructured({
       kind: 'finalize',
       model: utilityModel(),
@@ -115,7 +117,7 @@ async function describeFile(content: string, heading: string | undefined, fileNa
       messages: [
         {
           role: 'user',
-          content: enrichUserContent([{ ref: 'D1', title: fallback, kind: 'imported', tags: [], wantTakeaways: false, text: excerpt(content, META_CHARS) }]),
+          content: enrichUserContent([{ ref: 'D1', title: fallback, kind: 'imported', tags: [], wantTakeaways: false, text: excerpt(content, META_CHARS) }], tags),
         },
       ],
       schema: enrichSchema,

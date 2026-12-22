@@ -13,7 +13,7 @@ export const TEMPLATES: ResearchTemplate[] = [
     guidance:
       'Choose the structure, sections and visuals that best serve this specific topic and the reader. Prefer a clear narrative with evidence.',
     sections: [],
-    visuals: ['chart', 'stats', 'table'],
+    visuals: [],
     example: 'How will solid-state batteries change electric cars?',
   },
   {
@@ -23,8 +23,8 @@ export const TEMPLATES: ResearchTemplate[] = [
     tagline: 'Understand a topic thoroughly, from basics to frontier.',
     guidance:
       'Explain the topic end to end: what it is, why it matters, how it works, the current state of play, key players, open debates and what comes next. Build intuition first, then depth.',
-    sections: ['Executive summary', 'Background', 'How it works', 'Current landscape', 'Key debates', 'Outlook', 'Further reading'],
-    visuals: ['stats', 'timeline', 'chart', 'diagram'],
+    sections: ['Executive summary', 'Background', 'How it works', 'Current landscape', 'Key debates', 'Outlook'],
+    visuals: ['stats', 'timeline', 'chart', 'mermaid diagram of how it works'],
     example: 'The science and economics of green hydrogen',
   },
   {
@@ -79,7 +79,7 @@ export const TEMPLATES: ResearchTemplate[] = [
     guidance:
       'Identify the major trends, quantify momentum with data over time, show leading indicators, profile who is driving each trend, and translate it into implications and actions for the reader.',
     sections: ['Headline trends', 'Signals & data', 'Who is driving it', 'Scenarios', 'Implications', 'What to watch'],
-    visuals: ['stats', 'line charts over time', 'timeline', 'quadrant diagram'],
+    visuals: ['stats', 'line charts over time', 'timeline', 'mermaid quadrant chart'],
     example: 'AI agents in enterprise software in 2026',
   },
   {
@@ -88,9 +88,9 @@ export const TEMPLATES: ResearchTemplate[] = [
     emoji: '🧠',
     tagline: 'A beginner-friendly explainer with a study plan.',
     guidance:
-      'Teach the topic to a smart newcomer: core ideas in plain language, analogies, a diagram of how the pieces fit, common misconceptions, a glossary, and a step-by-step learning path with the best resources.',
-    sections: ['In one minute', 'Core ideas', 'How it fits together', 'Misconceptions', 'Glossary', 'Learning path', 'Best resources'],
-    visuals: ['diagram', 'timeline', 'stats', 'steps'],
+      'Teach the topic to a smart newcomer: core ideas in plain language, analogies, a diagram of how the pieces fit, common misconceptions, a glossary, and a step-by-step learning path. Recommend only resources that appear in the source list, cited by number.',
+    sections: ['In one minute', 'Core ideas', 'How it fits together', 'Misconceptions', 'Glossary', 'Learning path'],
+    visuals: ['mermaid diagram', 'numbered list of steps', 'stats', 'flashcards or a short quiz'],
     example: 'How do large language models actually work?',
   },
   {
@@ -112,7 +112,7 @@ export const TEMPLATES: ResearchTemplate[] = [
     guidance:
       'Research the goal, constraints and proven approaches, then produce an actionable plan: options considered, recommended approach, phased steps with timeline, budget where relevant, risks with mitigations, and how to measure success.',
     sections: ['Recommendation', 'Context', 'Options considered', 'The plan', 'Timeline', 'Budget', 'Risks', 'Measuring success'],
-    visuals: ['timeline', 'gantt or flow diagram', 'table', 'stats'],
+    visuals: ['timeline', 'mermaid gantt or flowchart', 'table', 'stats'],
     example: 'Plan to launch a small specialty coffee roastery',
   },
 ];
