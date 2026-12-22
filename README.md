@@ -326,8 +326,12 @@ relative, so it also works from a sub-folder.
 tests, builds the app and publishes it on every push to `main`.
 
 1. In the repository on GitHub, go to **Settings → Pages**. Set **Source** to **GitHub Actions**.
-2. Push to `main`, or run the **Deploy to GitHub Pages** workflow by hand.
+2. Push to `main`, or run the workflow by hand: **Actions → Deploy to GitHub Pages → Run
+   workflow**.
 3. The app appears at `https://<user>.github.io/<repository>/`.
+
+If a run stops because its branch "is not allowed to deploy to github-pages", make that branch the
+repository's default, or allow it under **Settings → Environments → github-pages**.
 
 The page must be served over HTTPS. This is needed to install the app and for offline use.
 
