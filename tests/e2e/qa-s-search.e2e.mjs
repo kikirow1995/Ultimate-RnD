@@ -31,7 +31,7 @@ const field = (page) => page.getByRole('combobox', { name: 'Search your library 
 
 async function typeQuery(page, q) {
   await field(page).fill(q);
-  await page.waitForFunction(() => !document.querySelector('[role="dialog"]')?.textContent?.includes('Searching your library'), null, { timeout: 10_000 });
+  await page.waitForFunction(() => !document.querySelector('[role="dialog"]')?.textContent?.includes('Getting your library ready'), null, { timeout: 10_000 });
   await sleep(350);
 }
 

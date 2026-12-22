@@ -1,5 +1,6 @@
 import { db } from '@/db/db';
-import { SAMPLE_DOC, SAMPLE_TAG, addSampleDocument } from '@/lib/sample';
+import { SAMPLE_DOC, addSampleDocument } from '@/lib/sample';
+import { SAMPLE_TAG } from '@/lib/sampleTag';
 import type { Doc } from '@/types';
 
 /** The sample document if it is already in the library (and not in the trash); otherwise a new copy. */

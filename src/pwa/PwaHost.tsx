@@ -4,12 +4,15 @@
  * sheet, the offline pill, notification-click routing and the Web Share Target.
  * Mounted once in App.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 import { go, paths } from '@/app/paths';
+import { useActiveJobs } from '@/db/hooks';
+import { clearAppStorage } from '@/lib/appStorage';
 import { getSettings } from '@/stores/settings';
 import { toast, useUI } from '@/stores/ui';
 import { closeInstallSheet, getInstallState, openInstallSheet, setInstallOverride } from './install';
+import { browserName, installStartsEmpty } from './platform';
 import { InstallSheet } from './InstallSheet';
 import { DATA_CHANNEL, NAVIGATE_MESSAGE, isInAppPath } from './messages';
 import { OfflinePill } from './OfflinePill';
@@ -88,6 +91,9 @@ export function PwaHost() {
   const lastCheck = useRef(0);
   const updateToast = useRef<string | null>(null);
   const { needRefresh, offlineReady } = useUpdateState();
+  /** Asked to wait for running research: the update is offered again when that has finished. */
+  const [postponed, setPostponed] = useState(false);
+  const researching = !!useActiveJobs()?.some((j) => j.status !== 'interrupted');
 
   // Look for a new version every hour and whenever the app comes back to the foreground.
   useEffect(() => {
@@ -127,20 +133,28 @@ export function PwaHost() {
   }, []);
 
   // A new version is waiting: a sticky toast until the person reloads.
+  const offer = needRefresh && !(postponed && researching);
   useEffect(() => {
-    if (needRefresh && !updateToast.current) {
+    if (offer && !updateToast.current) {
+      setPostponed(false);
       updateToast.current = toast({
         tone: 'accent',
         title: 'A new version is ready',
         description: 'Reload to get the latest Ultimate R&D.',
         duration: 0,
-        action: { label: 'Reload', onClick: () => void applyUpdate() },
+        action: {
+          label: 'Reload',
+          onClick: () =>
+            void applyUpdate().then((result) => {
+              if (result === 'later') setPostponed(true);
+            }),
+        },
       });
-    } else if (!needRefresh && updateToast.current) {
+    } else if (!offer && updateToast.current) {
       useUI.getState().dismissToast(updateToast.current);
       updateToast.current = null;
     }
-  }, [needRefresh]);
+  }, [offer]);
 
   // First time the app is fully cached: say so, once.
   useEffect(() => {
@@ -172,6 +186,8 @@ export function PwaHost() {
     const channel = new BroadcastChannel(DATA_CHANNEL);
     channel.onmessage = (e: MessageEvent) => {
       if ((e.data as { type?: string } | null)?.type !== 'erased') return;
+      // Each window has its own session storage, which outlives a reload.
+      clearAppStorage('session');
       history.replaceState(null, '', `${location.pathname}${location.search}#/welcome`);
       location.reload();
     };
@@ -190,7 +206,9 @@ export function PwaHost() {
       storageSet(INSTALL_NUDGED, '1');
       toast({
         title: s.platform === 'desktop' ? 'Install Ultimate R&D' : 'Add Ultimate R&D to your Home Screen',
-        description: 'Full screen, offline reading and a notification when research finishes.',
+        description: installStartsEmpty(s)
+          ? `Full screen, and your library is safe there: ${browserName(s.browser)} may delete it here after a week without a visit.`
+          : 'Full screen, offline reading and a notification when research finishes.',
         action: { label: 'Show me', onClick: openInstallSheet },
         duration: 12000,
       });

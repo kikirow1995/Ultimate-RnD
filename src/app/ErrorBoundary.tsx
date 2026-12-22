@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { RotateCcw, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui';
+import { STORAGE_COPY, storageProblem } from '@/db/errors';
 
 interface Props {
   children: ReactNode;
@@ -39,6 +40,7 @@ export class ErrorBoundary extends Component<Props, State> {
     );
     // Offline, the screen's code simply isn't on this device yet (not a new version).
     const offline = chunkError && typeof navigator !== 'undefined' && navigator.onLine === false;
+    const storage = storageProblem(error);
     if (this.props.inline) {
       return (
         <div className="my-4 flex items-center gap-3 rounded-xl border border-line bg-danger-soft px-4 py-3 text-[13px] text-fg-muted">
@@ -56,14 +58,16 @@ export class ErrorBoundary extends Component<Props, State> {
           <TriangleAlert size={26} aria-hidden />
         </div>
         <h1 className="font-display text-2xl font-medium text-fg">
-          {offline ? 'You’re offline' : chunkError ? 'An update is ready' : 'Something went wrong'}
+          {offline ? 'You’re offline' : chunkError ? 'An update is ready' : storage ? STORAGE_COPY[storage].title : 'Something went wrong'}
         </h1>
         <p className="mt-2 text-[15px] text-fg-muted">
           {offline
             ? 'This screen isn’t saved on this device yet. Reconnect to the internet, then reload.'
             : chunkError
               ? 'A newer version of the app was installed. Reload to continue.'
-              : 'This screen hit an unexpected error. Your library is safe.'}
+              : storage
+                ? STORAGE_COPY[storage].message
+                : 'This screen hit an unexpected error. Your library is safe.'}
         </p>
         {!chunkError && (
           <details className="mt-4 w-full text-left">

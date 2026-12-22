@@ -5,8 +5,7 @@
  */
 import type { Doc, Source } from '@/types';
 import { createDoc, ensureFolderPath } from '@/db/repo';
-
-export const SAMPLE_TAG = 'sample';
+import { SAMPLE_TAG } from './sampleTag';
 
 const SOURCES: Source[] = [
   { n: 1, url: 'https://en.wikipedia.org/wiki/Compound_interest', title: 'Compound interest', site: 'Wikipedia', cited: true },

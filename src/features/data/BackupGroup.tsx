@@ -1,19 +1,17 @@
 /** Back up the whole library to a .zip, and restore from one. */
 import { useRef, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { ArchiveRestore, Download, FolderDown, Share } from 'lucide-react';
 import { Button, Sheet } from '@/components/ui';
-import { kvGet } from '@/db/db';
 import { cn, downloadBlob, isIOS, timeAgo } from '@/lib/utils';
 import { toast } from '@/stores/ui';
-import { LAST_BACKUP_KEY, backupFileName, exportBackup, inspectBackup, type InspectedBackup } from './backup';
+import { backupFileName, exportBackup, inspectBackup, type InspectedBackup } from './backup';
 import { formatBytes } from './fileKinds';
 import { RestoreSheet } from './RestoreSheet';
+import { backupDue, useLastBackup, usePersisted } from './safety';
 import { useLibraryCounts } from './StorageCard';
 import { Group, Row } from './ui';
 
 const RESTORE_ACCEPT = '.zip,.json,application/zip,application/x-zip-compressed,application/json';
-const REMIND_AFTER = 30 * 24 * 60 * 60 * 1000;
 
 /** Sharing a file needs a fresh tap on iPhone, so the finished backup waits in a small sheet there. */
 function canShareFile(file: File): boolean {
@@ -63,8 +61,8 @@ function BackupReadySheet({ file, onClose }: { file: File | null; onClose: () =>
 }
 
 export function BackupGroup() {
-  // 0 = never backed up on this device; undefined = still loading.
-  const lastBackup = useLiveQuery(async () => (await kvGet<number>(LAST_BACKUP_KEY)) ?? 0, []);
+  const lastBackup = useLastBackup();
+  const persisted = usePersisted();
   const counts = useLibraryCounts();
   const [exporting, setExporting] = useState(false);
   const [ready, setReady] = useState<File | null>(null);
@@ -110,7 +108,7 @@ export function BackupGroup() {
     }
   };
 
-  const overdue = !!counts?.docs && lastBackup !== undefined && (!lastBackup || Date.now() - lastBackup > REMIND_AFTER);
+  const overdue = !!counts?.docs && lastBackup !== undefined && persisted !== undefined && backupDue(lastBackup, persisted);
   const lastText =
     lastBackup === undefined ? '' : lastBackup ? `Last backup on this device: ${timeAgo(lastBackup)}.` : 'You haven’t backed up on this device yet.';
 

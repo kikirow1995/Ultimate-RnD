@@ -30,6 +30,7 @@ import {
 } from './backupFormat';
 import { docToMarkdown, markdownEntries } from './backupMarkdown';
 import { decodeText, readBytes } from './fileKinds';
+import { LAST_BACKUP_KEY } from './safety';
 
 export { BackupError } from './backupFormat';
 
@@ -42,9 +43,6 @@ export interface BackupSummary {
   snapshots?: number;
   usage?: number;
 }
-
-/** Key in the kv table holding the time of the last backup (ms). */
-export const LAST_BACKUP_KEY = 'data.lastBackupAt';
 
 /** Bigger than any library a browser could hold in memory while restoring it. */
 const MAX_BACKUP_BYTES = 512 * 1024 * 1024;

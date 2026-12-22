@@ -17,9 +17,10 @@ export function storageProblem(err: unknown): StorageProblem | undefined {
     const e = queue.shift();
     if (typeof e !== 'object' || e === null || seen.has(e)) continue;
     seen.add(e);
-    const { name, inner, failures } = e as { name?: unknown; inner?: unknown; failures?: unknown };
+    const { name, message, inner, failures } = e as { name?: unknown; message?: unknown; inner?: unknown; failures?: unknown };
     if (name === 'QuotaExceededError') return 'full';
-    if (typeof name === 'string' && BLOCKED.has(name)) blocked = true;
+    // Chrome reports site data being turned off as an "unknown" error that says so.
+    if (typeof name === 'string' && (BLOCKED.has(name) || /denied permission/i.test(String(message)))) blocked = true;
     queue.push(inner, ...(Array.isArray(failures) ? failures.slice(0, 5) : []));
   }
   return blocked ? 'blocked' : undefined;
@@ -34,5 +35,20 @@ export const STORAGE_COPY: Record<StorageProblem, { title: string; message: stri
   blocked: {
     title: 'This browser isn’t saving anything',
     message: 'It may be a private window, or site data may be turned off. Open the app in a normal window, or allow it to store data, and try again.',
+  },
+};
+
+/** Why the library couldn't be opened at all when the app started. 'failed': for no reason the app knows of. */
+export type OpenProblem = StorageProblem | 'failed';
+
+export const OPEN_COPY: Record<OpenProblem, { title: string; message: string }> = {
+  blocked: STORAGE_COPY.blocked,
+  full: {
+    title: STORAGE_COPY.full.title,
+    message: 'Your library can’t be opened until there is room. Free up some space on this device, then try again.',
+  },
+  failed: {
+    title: 'Your library couldn’t be opened',
+    message: 'Nothing has been deleted, and this usually passes. Close the app completely and open it again. If it keeps happening, restart this device.',
   },
 };

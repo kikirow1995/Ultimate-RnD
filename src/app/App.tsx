@@ -13,6 +13,7 @@ import { setAppBadge } from '@/pwa/system';
 import { ErrorBoundary } from './ErrorBoundary';
 import { NotFoundPage } from './NotFoundPage';
 import { Sidebar } from './Sidebar';
+import { StorageNotice } from './StorageNotice';
 import { TabBar } from './TabBar';
 import { hidesTabBar, isChromeless } from './nav';
 import { decodeParam, go, paths, type SettingsSection } from './paths';
@@ -265,6 +266,8 @@ function MotionPreferences({ children }: { children: ReactNode }) {
 }
 
 export function App() {
+  const openProblem = useUI((s) => s.openProblem);
+  if (openProblem) return <StorageNotice problem={openProblem} />;
   return (
     <MotionPreferences>
       <Router hook={useHashLocation}>

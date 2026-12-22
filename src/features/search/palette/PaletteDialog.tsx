@@ -245,7 +245,8 @@ export function PaletteDialog({ onClose }: { onClose: (opts?: { restoreFocus?: b
           {searching && (
             <div className="flex items-center gap-2.5 px-5 py-4 text-[13.5px] text-fg-subtle">
               <Spinner size={15} />
-              Searching your library…
+              {/* The first search in a big library has to read it all once. */}
+              Getting your library ready to search…
             </div>
           )}
           {nothing && (

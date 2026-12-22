@@ -365,6 +365,7 @@ export async function testApiKey(
 /** Fetch GET /v1/models for the saved key and store it in settings (liveModels, liveModelsAt). */
 export async function refreshLiveModels(): Promise<LiveModel[]> {
   const models = await listModels(getClient());
-  getSettings().set({ liveModels: models, liveModelsAt: Date.now() });
+  // An empty answer says nothing about the models: keep the list there was.
+  if (models.length) getSettings().set({ liveModels: models, liveModelsAt: Date.now() });
   return models;
 }

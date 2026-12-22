@@ -142,7 +142,24 @@ Groups of options (`role="radiogroup"`) are one Tab stop with arrow keys: use `S
 Bars fixed to the bottom of the screen carry `data-bottom-bar`, so keyboard focus scrolls clear
 of them. F8 moves focus to the newest notification.
 
+On an iPhone's Home Screen the app runs behind the status bar, whose text is always white:
+`index.css` puts a dark band behind it on the light theme.
+
 `tests/unit/copy.test.ts` checks these wording rules over the whole source.
+
+## Starting, updating and keeping data
+
+- `src/app/startup.ts` opens the database first. When that fails, `useUI.openProblem` replaces the
+  app with `StorageNotice`: it must never look as if work were being saved when it isn't.
+- The research engine (`@/ai/jobs`, with the AI SDK) loads only when research was cut off or is
+  about to start. Import it lazily outside `src/ai/`.
+- Reload into a new version only through `applyUpdate()` (`src/pwa/updates.ts`): it asks first while
+  research is running.
+- Messages to the app's other windows go over `DATA_CHANNEL` (`src/pwa/messages.ts`), never with
+  the key in them.
+- What Apple devices do differently with saved data lives in `src/pwa/platform.ts`
+  (`installStartsEmpty`, `mayBeCleared`); when to suggest a backup, in `src/features/data/safety.ts`.
+- `vite.config.ts` keeps libraries and icons in chunks of their own, so an update downloads little.
 
 ## Checking your work
 

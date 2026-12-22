@@ -4,6 +4,7 @@ import { useMonthSpend } from '@/ai/usage';
 import { db } from '@/db/db';
 import { useActiveJobs, useAllDocs, useFolders, useJobs, useUnseenFinishedJobs } from '@/db/hooks';
 import { folderPathLabel } from '@/db/repo';
+import { SAMPLE_TAG } from '@/lib/sampleTag';
 import { useSettings } from '@/stores/settings';
 import type { DocSummary } from '@/types';
 import { finishedJobs, homeDocSections, libraryStats, topFolders, unfiledDocs } from './logic';
@@ -32,6 +33,8 @@ export function useHomeData() {
     };
     return {
       sections: homeDocSections(docs),
+      /** The person's own documents: the built-in sample doesn't count. */
+      own: docs.filter((d) => !d.tags.includes(SAMPLE_TAG)).length,
       unfiled: unfiledDocs(docs),
       stats: libraryStats(docs),
       folders: topFolders(folders, docs),

@@ -40,10 +40,33 @@ straight to Claude with your own key.
 ### 1. Open the app
 
 Open **https://kikirow1995.github.io/Ultimate-RnD/** once GitHub Pages is switched on for this
-repository (see [Deploying your own copy](#deploying-your-own-copy)). You can also run it on
-your computer with `npm run dev`.
+repository (see [Deploying your own copy](#deploying-your-own-copy)).
 
-### 2. Connect Claude
+To run it on your own computer instead, use `npm ci`, then `npm run build` and
+`npm run preview`, and open the address it prints. Always use the same address: your library
+belongs to it.
+
+### 2. Add it to your Home Screen
+
+The app is an installable web app (a PWA). Once installed, it opens full screen like a native
+app, works offline for reading, and can notify you when research finishes.
+
+| Device | How to install |
+| --- | --- |
+| **iPhone or iPad** | Open the link in **Safari**. Tap **Share**, then **Add to Home Screen**, then **Add**. |
+| **Android** | Open the link in **Chrome**. Tap **⋮**, then **Install app** (or **Add to Home screen**). |
+| **Mac, Windows, Linux** | In Chrome or Edge, click the install icon in the address bar. In Safari on a Mac, use **File → Add to Dock**. |
+
+The app also shows these steps for your device under **Settings → Install app**.
+
+**On an iPhone or iPad, and with Safari on a Mac, install it before you set anything up.** There
+the installed app keeps its own library and API key, separate from the browser's, so what you did
+in Safari doesn't appear in it. If you already have documents in Safari, use **Settings → Data →
+Back up now** there, then choose **Restore a backup** on the app's welcome screen. Safari may also
+delete what a site stored once you haven't visited it for a week. Installed apps don't have that
+limit.
+
+### 3. Connect Claude
 
 The app uses a **Claude Console API key**. The Console is Anthropic's site for developers. It is
 separate from a claude.ai chat subscription, and you pay for API usage there as you go.
@@ -61,19 +84,6 @@ separate from a claude.ai chat subscription, and you pay for API usage there as 
 
 **Tip:** set a monthly spend limit for the key's workspace in the Console. You can also set a
 spending alert in the app under **Settings → Usage & spending**.
-
-### 3. Add it to your Home Screen
-
-The app is an installable web app (a PWA). Once installed, it opens full screen like a native
-app, works offline for reading, and can notify you when research finishes.
-
-| Device | How to install |
-| --- | --- |
-| **iPhone or iPad** | Open the link in **Safari**. Tap **Share**, then **Add to Home Screen**, then **Add**. |
-| **Android** | Open the link in **Chrome**. Tap **⋮**, then **Install app** (or **Add to Home screen**). |
-| **Mac, Windows, Linux** | In Chrome or Edge, click the install icon in the address bar. In Safari on a Mac, use **File → Add to Dock**. |
-
-The app also shows these steps for your device under **Settings → Install app**.
 
 ---
 
@@ -175,7 +185,7 @@ Documents are written in Research Markdown: normal Markdown plus live blocks.
 - **Organise.**
   - Move documents and folders with drag and drop on desktop, or with the move dialog.
   - Select several items at once to move, tag, favourite or delete them together.
-- **Trash.** Deleted items can be restored to where they were.
+- **Bin.** Deleted items can be restored to where they were.
 - **AI organiser.** Ask it to tidy your whole library or one folder.
   - It proposes a folder structure, moves, clearer titles and tags.
   - You review the plan, untick anything you don't want, and apply it.
@@ -202,11 +212,15 @@ Documents are written in Research Markdown: normal Markdown plus live blocks.
   and web fetch tools.
 - **Your API key is kept only in this browser's storage.**
   - If you choose **Remember on this device**, it is kept in local storage.
-  - Otherwise it is kept in session storage and forgotten when you close the app.
+  - Otherwise it is kept in session storage, which browsers clear when you close the app. (A
+    browser set to reopen its last tabs can bring it back with them.)
   - The key is never written to the database, backups, exports or logs.
-- **Anyone who can use this browser profile can use your key.** Remove the key in
-  **Settings → Claude account** on shared devices. You can also revoke a key at any time in the
-  Console.
+- **Anyone who can use this browser profile can use your key,** and so can any browser extension
+  you allow on this page. Remove the key in **Settings → Claude account** on shared devices. You
+  can also revoke a key at any time in the Console.
+- **Everything on one web address shares its storage.** `<user>.github.io` is a single address
+  for all the GitHub Pages sites of an account, so each of them can read what this app stores,
+  the key included. See [Deploying your own copy](#deploying-your-own-copy).
 - **Exported HTML pages are static.** They contain no scripts and use a strict Content
   Security Policy.
 
@@ -245,8 +259,12 @@ npm ci            # install
 npm run dev       # dev server at http://localhost:5173
 npm test          # unit tests (Vitest, happy-dom, fake-indexeddb)
 npm run build     # type-check and production build into dist/
-npm run preview   # serve dist/ locally
+npm run preview   # serve dist/ at http://localhost:4173
 ```
+
+The development server is for working on the app: it has test helpers and no offline support. Both
+servers answer only this computer. To try the app on a phone in the same network, one you trust,
+add `-- --host`.
 
 **End-to-end tests** use Playwright with the Claude API mocked, so they need no key and cost
 nothing. Playwright and Chromium must be installed.
@@ -292,3 +310,12 @@ tests, builds the app and publishes it on every push to `main`.
 3. The app appears at `https://<user>.github.io/<repository>/`.
 
 The page must be served over HTTPS. This is needed to install the app and for offline use.
+
+**Give it an address of its own if you can.** Browsers keep one storage per web address, and
+`<user>.github.io` is one address for every Pages site of the account. Another site of the same
+account could therefore read this app's library and API key. That is fine if this is your only
+Pages site or you trust the others. Otherwise use a custom domain (**Settings → Pages → Custom
+domain**), a separate account, or another host.
+
+**Keep the address.** A library belongs to the address it was made on. If you move the app, back
+up first and restore the backup at the new address.

@@ -4,6 +4,7 @@
  * backups or exports.
  */
 import { useSyncExternalStore } from 'react';
+import { DATA_CHANNEL } from '@/pwa/messages';
 
 const KEY = 'urnd-api-key';
 const listeners = new Set<() => void>();
@@ -18,24 +19,32 @@ function read(): string {
 
 let current = read();
 
+function changeTo(key: string): void {
+  if (key === current) return;
+  current = key;
+  listeners.forEach((l) => l());
+}
+
 export function getApiKey(): string {
   return current;
 }
 
 export function setApiKey(key: string, remember = true): void {
-  current = key.trim();
+  const next = key.trim();
   try {
     localStorage.removeItem(KEY);
     sessionStorage.removeItem(KEY);
-    if (current) (remember ? localStorage : sessionStorage).setItem(KEY, current);
+    if (next) (remember ? localStorage : sessionStorage).setItem(KEY, next);
   } catch {
     /* storage unavailable: keep in memory only */
   }
-  listeners.forEach((l) => l());
+  changeTo(next);
 }
 
+/** Forget the key, in every window of the app. */
 export function clearApiKey(): void {
   setApiKey('');
+  windows?.postMessage({ type: 'key-removed' });
 }
 
 /** Masked for display: "sk-ant-…a1b2". */
@@ -49,18 +58,35 @@ export function looksLikeApiKey(key: string): boolean {
   return /^sk-ant-[A-Za-z0-9_-]{20,}$/.test(key.trim());
 }
 
+/* ───────────── Other windows ───────────── */
+
+/**
+ * A remembered key is shared by every window, which the browser reports. A key for one session
+ * is in its own window only, so removing it everywhere takes a message.
+ */
+const windows = listenToOtherWindows();
+
+function listenToOtherWindows(): BroadcastChannel | null {
+  if (typeof window === 'undefined') return null;
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY || e.key === null) changeTo(read());
+  });
+  if (typeof BroadcastChannel === 'undefined') return null;
+  try {
+    const channel = new BroadcastChannel(DATA_CHANNEL);
+    channel.onmessage = (e: MessageEvent) => {
+      if ((e.data as { type?: unknown } | null)?.type === 'key-removed') setApiKey('');
+    };
+    return channel;
+  } catch {
+    return null;
+  }
+}
+
 function subscribe(cb: () => void) {
   listeners.add(cb);
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) {
-      current = read();
-      cb();
-    }
-  };
-  window.addEventListener('storage', onStorage);
   return () => {
     listeners.delete(cb);
-    window.removeEventListener('storage', onStorage);
   };
 }
 

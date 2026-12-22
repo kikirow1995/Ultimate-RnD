@@ -280,6 +280,21 @@
     overflow-x: clip;
     overscroll-behavior-y: none;
   }
+  /* Added to an iPhone's Home Screen, the app runs behind the status bar, whose clock and icons are
+     always white there. A dark band keeps them readable on the light theme. */
+  @supports (-webkit-touch-callout: none) {
+    @media (display-mode: standalone) {
+      html[data-theme='light'] body::before {
+        content: '';
+        position: fixed;
+        inset: 0 0 auto;
+        height: var(--safe-top);
+        background: rgb(10 11 14 / 0.56);
+        z-index: 200;
+        pointer-events: none;
+      }
+    }
+  }
   #root {
     min-height: 100dvh;
     isolation: isolate;
@@ -439,6 +454,17 @@
 }
 @utility touch-callout-none {
   -webkit-touch-callout: none;
+}
+/* On touch screens: a tap area 40px high around a low control, without moving anything. */
+@utility tap-y {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: '';
+      position: absolute;
+      inset: min(0px, (100% - 40px) / 2) 0;
+    }
+  }
 }
 
 /* Reduced motion: OS preference or in-app setting. */

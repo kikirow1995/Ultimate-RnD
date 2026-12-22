@@ -3,6 +3,7 @@ import { CircleCheck, Download } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { openInstallSheet, promptInstall, type InstallState } from '@/pwa/install';
 import { pickGuide } from '@/pwa/installGuides';
+import { OwnLibraryNote } from '@/pwa/OwnLibraryNote';
 import { cn } from '@/lib/utils';
 import { toast } from '@/stores/ui';
 import { Note } from '../ui';
@@ -27,6 +28,7 @@ export function InstallGuide({ state, className }: { state: InstallState; classN
   const guide = pickGuide(state);
   return (
     <div className={cn('flex flex-col gap-4', className)} data-guide={guide.id}>
+      <OwnLibraryNote state={state} />
       {guide.intro && <p className="text-[14px] leading-relaxed text-fg-muted [&_b]:font-semibold [&_b]:text-fg">{guide.intro}</p>}
       {guide.steps.length > 0 && (
         <ol className="flex flex-col gap-3">

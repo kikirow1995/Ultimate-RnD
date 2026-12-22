@@ -4,6 +4,7 @@
  */
 import { db } from '@/db/db';
 import { ACTIVE_JOB_STATUSES } from '@/db/hooks';
+import { clearAppStorage } from '@/lib/appStorage';
 import { clearApiKey } from '@/stores/apiKey';
 import { DATA_CHANNEL } from '@/pwa/messages';
 import { setAppBadge } from '@/pwa/system';
@@ -20,20 +21,6 @@ export class EraseError extends Error {
 
 const within = <T>(p: Promise<T>, ms: number): Promise<T | 'timeout'> =>
   Promise.race([p, new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), ms))]);
-
-function clearAppStorage(storage: Storage | undefined): void {
-  if (!storage) return;
-  try {
-    const keys: string[] = [];
-    for (let i = 0; i < storage.length; i++) {
-      const k = storage.key(i);
-      if (k && k.startsWith('urnd')) keys.push(k);
-    }
-    keys.forEach((k) => storage.removeItem(k));
-  } catch {
-    /* storage unavailable */
-  }
-}
 
 /** Stop running research first, so nothing keeps spending or writing while the data goes. */
 async function stopResearch(): Promise<void> {
@@ -69,8 +56,8 @@ export async function eraseEverything(opts: { reload?: boolean } = {}): Promise<
   void result;
 
   clearApiKey();
-  clearAppStorage(typeof localStorage !== 'undefined' ? localStorage : undefined);
-  clearAppStorage(typeof sessionStorage !== 'undefined' ? sessionStorage : undefined);
+  clearAppStorage('local');
+  clearAppStorage('session');
   setAppBadge(0);
   try {
     const channel = new BroadcastChannel(DATA_CHANNEL);

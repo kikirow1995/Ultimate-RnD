@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { toast } from '@/stores/ui';
 import { closeInstallSheet, promptInstall, useInstallSheetOpen, useInstallState, type InstallState } from './install';
 import { pickGuide } from './installGuides';
+import { OwnLibraryNote } from './OwnLibraryNote';
 import { notificationPermission, requestNotificationPermission } from './system';
 
 function Benefit({ icon: Icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
@@ -76,6 +77,8 @@ function Guide({ state }: { state: InstallState }) {
           body={state.platform === 'ios' ? 'When research is done. iPhone needs the installed app.' : 'When research is done.'}
         />
       </ul>
+
+      <OwnLibraryNote state={state} />
 
       {state.canPrompt && (
         <Button variant="primary" size="lg" icon={Download} fullWidth loading={installing} onClick={() => void install()}>

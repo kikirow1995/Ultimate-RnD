@@ -23,7 +23,7 @@ function contentSecurityPolicy(): Plugin {
         );
         const csp = [
           "default-src 'self'",
-          `script-src 'self' 'wasm-unsafe-eval' ${hashes.join(' ')}`.trim(),
+          `script-src 'self' ${hashes.join(' ')}`.trim(),
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob:",
           "font-src 'self' data:",
@@ -43,6 +43,8 @@ function contentSecurityPolicy(): Plugin {
     },
   };
 }
+
+const inPackages = (...names: string[]) => new RegExp(`[\\\\/]node_modules[\\\\/](?:${names.join('|')})[\\\\/]`);
 
 // Relative base so the build works from any static host or sub-path
 // (GitHub Pages, Netlify, Cloudflare Pages, a USB stick...). Routing is hash-based.
@@ -72,7 +74,7 @@ export default defineConfig({
         short_name: 'Ultimate R&D',
         description:
           'Your AI research lab. Teams of Claude agents research any topic and build interactive documents, organised in folders.',
-        lang: 'en',
+        lang: 'en-GB',
         dir: 'ltr',
         start_url: './',
         scope: './',
@@ -160,7 +162,25 @@ export default defineConfig({
     target: 'es2022',
     chunkSizeWarningLimit: 2500,
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        // (Chunks grouped by use have the names of everything that uses them.)
+        chunkFileNames: (chunk) => `assets/${chunk.name.split('~')[0]}-[hash].js`,
+        codeSplitting: {
+          // Libraries change far less often than the app. In chunks of their own, their file names stay
+          // the same between versions, and an update downloads about a quarter of what it otherwise would.
+          groups: [
+            { name: 'react', test: inPackages('react', 'react-dom', 'scheduler'), priority: 3 },
+            { name: 'libs', test: inPackages('motion', 'framer-motion', 'motion-dom', 'motion-utils', 'dexie', 'dexie-react-hooks', 'zustand', 'wouter'), priority: 2, entriesAware: true, entriesAwareMergeThreshold: 20 * 1024 },
+            { name: 'claude-sdk', test: inPackages('@anthropic-ai'), priority: 2 },
+            // Over a hundred icons of a few hundred bytes: a few files instead of one request each.
+            { name: 'icons', test: inPackages('lucide-react'), priority: 1, entriesAware: true, entriesAwareMergeThreshold: 12 * 1024 },
+          ],
+        },
+      },
+    },
   },
-  server: { host: true, port: 5173 },
-  preview: { host: true, port: 4173 },
+  // This computer only. To try the app on a phone in the same (trusted) network: npm run dev -- --host
+  server: { host: 'localhost', port: 5173 },
+  preview: { host: 'localhost', port: 4173 },
 });

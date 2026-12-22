@@ -185,6 +185,10 @@ export function sanitizePersistedSettings(raw: unknown): Partial<Settings> {
   return out as Partial<Settings>;
 }
 
+const STORAGE_KEY = 'urnd-settings';
+/** Goes up when saved settings need converting. */
+const VERSION = 1;
+
 interface SettingsStore extends Settings {
   set: (patch: Partial<Settings>) => void;
   setDefaults: (patch: Partial<ResearchDefaults>) => void;
@@ -200,8 +204,10 @@ export const useSettings = create<SettingsStore>()(
       reset: () => set({ ...DEFAULT_SETTINGS, onboarded: true }),
     }),
     {
-      name: 'urnd-settings',
-      version: 1,
+      name: STORAGE_KEY,
+      version: VERSION,
+      // Settings saved by another version of the app: keep every value that still makes sense.
+      migrate: (persisted) => sanitizePersistedSettings(persisted) as SettingsStore,
       merge: (persisted, current) => {
         // Value by value: a damaged or hand-edited entry falls back to its default instead of breaking the app.
         const p = sanitizePersistedSettings(persisted);
@@ -214,6 +220,23 @@ export const useSettings = create<SettingsStore>()(
     },
   ),
 );
+
+function savedVersion(raw: string): unknown {
+  try {
+    return (JSON.parse(raw) as { version?: unknown }).version;
+  } catch {
+    return undefined;
+  }
+}
+
+// Every change saves all of this window's settings, so a window has to know what the others changed
+// first, or it would put the old values back. (Not from a window running another version of the
+// app: reading those would convert them, save them, and set the other window off in turn.)
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY && e.newValue && savedVersion(e.newValue) === VERSION) void useSettings.persist.rehydrate();
+  });
+}
 
 /** Non-React access. */
 export const getSettings = () => useSettings.getState();

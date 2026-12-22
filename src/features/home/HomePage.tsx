@@ -10,6 +10,7 @@ import { ConnectCard, TidyUpCard } from './sections/Callouts';
 import { ContinueReading, DocRail, RecentDocuments } from './sections/Documents';
 import { Hero, TopBar } from './sections/Hero';
 import { LibraryOverview } from './sections/LibraryOverview';
+import { SafetyCard } from './sections/Safety';
 import { Stats } from './sections/Stats';
 import { WelcomeMain, WelcomeSide } from './sections/Welcome';
 
@@ -78,6 +79,7 @@ export function HomePage() {
       <div className="mt-6 space-y-3 empty:hidden sm:mt-8">
         {!connected && <ConnectCard step={3} />}
         <InterruptedJobsBanner />
+        <SafetyCard docs={derived?.own ?? 0} step={3} />
       </div>
       {body}
     </Page>

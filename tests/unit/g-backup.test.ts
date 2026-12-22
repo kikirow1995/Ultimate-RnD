@@ -4,7 +4,8 @@ import { db, kvGet } from '@/db/db';
 import { setApiKey } from '@/stores/apiKey';
 import { useSettings } from '@/stores/settings';
 import { ROOT_ID, type ChatThread, type Doc, type DocVersion, type Folder, type Job, type UsageRecord } from '@/types';
-import { BackupError, LAST_BACKUP_KEY, applyBackup, backupFileName, exportBackup, importBackup, inspectBackup, redactSecrets } from '@/features/data/backup';
+import { BackupError, applyBackup, backupFileName, exportBackup, importBackup, inspectBackup, redactSecrets } from '@/features/data/backup';
+import { LAST_BACKUP_KEY } from '@/features/data/safety';
 import { foldersToReparent, parseBackup } from '@/features/data/backupFormat';
 import { docToMarkdown, folderDirectories, markdownEntries, safeFileName } from '@/features/data/backupMarkdown';
 

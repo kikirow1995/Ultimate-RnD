@@ -124,7 +124,7 @@ export function WelcomePage() {
   const body = (() => {
     switch (step) {
       case 0:
-        return <HeroStep onNext={next} />;
+        return <HeroStep onNext={next} onRestore={() => complete(paths.settings('data'))} />;
       case 1:
         return <ConnectStep onNext={next} onExploreSample={() => void exploreSample()} />;
       case 2:

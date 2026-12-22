@@ -1,6 +1,7 @@
 /** Plain-English help for getting a Claude API key, plus the privacy promise. */
 import { ChevronRight, ExternalLink, Gift, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { isSharedPagesAddress } from '@/pwa/platform';
 
 export const CONSOLE_URL = 'https://platform.claude.com';
 export const API_KEYS_URL = 'https://platform.claude.com/keys/api-keys';
@@ -82,6 +83,7 @@ export function HowToGetKey({ defaultOpen = false, className }: { defaultOpen?: 
 
 /** The privacy promise: the key never leaves this device except to Anthropic. */
 export function PrivacyNote({ className }: { className?: string }) {
+  const shared = isSharedPagesAddress(location.hostname);
   return (
     <div className={cn('flex gap-3.5 rounded-[20px] border border-line bg-surface/60 px-4 py-4 sm:px-5', className)}>
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-success-soft text-success" aria-hidden>
@@ -91,8 +93,14 @@ export function PrivacyNote({ className }: { className?: string }) {
         <p className="font-semibold text-fg">Your key stays on this device</p>
         <p className="mt-0.5">
           It’s kept only in this browser, never in backups or exports. Requests go straight from this device to Anthropic, with no
-          server in between.
+          server in between. Anyone who can use this browser can use the key, so set a spending limit for it in the Console.
         </p>
+        {shared && (
+          <p className="mt-2">
+            <span className="font-medium text-fg">{location.hostname}</span> is one address for all the GitHub Pages sites of the same
+            account, and each of them could read what’s stored here. Use this copy only if you trust them all.
+          </p>
+        )}
       </div>
     </div>
   );

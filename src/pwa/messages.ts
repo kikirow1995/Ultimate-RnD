@@ -8,5 +8,8 @@ export function isInAppPath(value: unknown): value is string {
   return typeof value === 'string' && value.length < 2048 && /^\/(?!\/)/.test(value) && !/[\s\\]/.test(value);
 }
 
-/** BroadcastChannel between windows of the app; `{ type: 'erased' }` means all data was erased. */
+/**
+ * BroadcastChannel between windows of the app. `{ type: 'erased' }`: all data was erased;
+ * `{ type: 'key-removed' }`: the API key was removed.
+ */
 export const DATA_CHANNEL = 'urnd-data';

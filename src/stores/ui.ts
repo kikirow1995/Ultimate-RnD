@@ -3,6 +3,7 @@
  * "prefill" handed to the research composer from anywhere in the app.
  */
 import { create } from 'zustand';
+import type { OpenProblem } from '@/db/errors';
 import type { Depth, Destination, ID, ResearchTeam } from '@/types';
 import { uid } from '@/lib/utils';
 
@@ -65,6 +66,8 @@ interface UIStore {
   composerPrefill: ComposerPrefill | null;
   /** Desktop sidebar collapsed. */
   sidebarCollapsed: boolean;
+  /** The library couldn't be opened: nothing can be read or saved. */
+  openProblem: OpenProblem | null;
   pushToast: (t: Omit<Toast, 'id' | 'tone' | 'duration'> & Partial<Pick<Toast, 'tone' | 'duration'>>) => string;
   dismissToast: (id: string) => void;
   /** Keep a toast up while the pointer is on it or focus is in it (its timer waits). */
@@ -105,6 +108,7 @@ export const useUI = create<UIStore>()((set) => ({
   paletteOpen: false,
   composerPrefill: null,
   sidebarCollapsed: readSidebarCollapsed(),
+  openProblem: null,
   pushToast: (t) => {
     const id = uid('t_');
     const toast: Toast = { tone: 'neutral', duration: t.action ? 6000 : 3800, ...t, id };

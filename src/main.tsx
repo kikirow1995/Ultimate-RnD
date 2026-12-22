@@ -10,7 +10,7 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-runStartupTasks();
+void runStartupTasks();
 
 if (import.meta.env.DEV) {
   // Dev helpers for manual testing and screenshots: window.__urnd.seed() / .reset()

@@ -3,6 +3,9 @@
  * example Settings → About) can show whether a new version is ready, check for one, or apply it.
  */
 import { useSyncExternalStore } from 'react';
+import { db } from '@/db/db';
+import { ACTIVE_JOB_STATUSES } from '@/db/hooks';
+import { confirmDialog } from '@/stores/ui';
 
 export interface UpdateState {
   /** A new version is downloaded and waiting: reload to use it. */
@@ -79,8 +82,22 @@ export async function checkForUpdate(): Promise<CheckResult> {
   }
 }
 
-/** Reload into the waiting version (no-op when none is waiting). */
-export async function applyUpdate(): Promise<void> {
-  if (!driver || !state.needRefresh) return;
+/**
+ * Reload into the waiting version. Every window reloads, and agents that are still working would
+ * start again from scratch, so with research running it asks first.
+ */
+export async function applyUpdate(): Promise<'applied' | 'later' | 'none'> {
+  if (!driver || !state.needRefresh) return 'none';
+  const running = await db.jobs.where('status').anyOf(ACTIVE_JOB_STATUSES).count().catch(() => 0);
+  if (running) {
+    const ok = await confirmDialog({
+      title: 'Reload while research is running?',
+      message: `${running === 1 ? 'A research run is' : `${running} research runs are`} still working. After reloading, agents that haven’t finished start again, and you pay for that part twice. What’s finished is kept.`,
+      confirmLabel: 'Reload anyway',
+      cancelLabel: 'Wait',
+    });
+    if (!ok || !driver) return 'later';
+  }
   await driver.apply();
+  return 'applied';
 }

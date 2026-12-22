@@ -70,6 +70,44 @@ export function iosShareMenuInstalls(info: Pick<PlatformInfo, 'platform'> & Part
   return info.platform === 'ios' && !info.inApp && (info.browser === 'safari' || (info.iosVersion ?? 0) >= 16.04);
 }
 
+/** Every browser on iPhone and iPad is Safari underneath, with Safari's rules for storage. */
+const isApple = (info: Pick<PlatformInfo, 'platform'> & Partial<Pick<PlatformInfo, 'browser'>>): boolean =>
+  info.platform === 'ios' || (info.platform === 'desktop' && info.browser === 'safari');
+
+/**
+ * On Apple devices an installed web app starts empty: it shares neither library nor API key with
+ * the browser it was added from. Everywhere else the two are one and the same.
+ */
+export const installStartsEmpty = isApple;
+
+/**
+ * Safari deletes what a site stored once it hasn't been used for a week. That doesn't go for
+ * installed apps, or where the browser has agreed to keep the data (`persisted`).
+ */
+export function mayBeCleared(info: Parameters<typeof isApple>[0] & { installed: boolean }, persisted: boolean): boolean {
+  return isApple(info) && !info.installed && !persisted;
+}
+
+const BROWSER_NAMES: Record<InstallBrowser, string> = {
+  safari: 'Safari',
+  chrome: 'Chrome',
+  edge: 'Edge',
+  firefox: 'Firefox',
+  samsung: 'Samsung Internet',
+  opera: 'Opera',
+  other: 'this browser',
+};
+
+/** "Safari", or "this browser" where it isn't known. */
+export function browserName(browser: InstallBrowser | undefined): string {
+  return BROWSER_NAMES[browser ?? 'other'];
+}
+
+/** GitHub gives all Pages sites of one account the same web address, so each can read what the others store. */
+export function isSharedPagesAddress(hostname: string): boolean {
+  return /\.github\.io$/i.test(hostname);
+}
+
 export function currentPlatform(): PlatformInfo {
   if (typeof navigator === 'undefined') return { platform: 'other', browser: 'other', tablet: false, inApp: false };
   return detectPlatform({ ua: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints });

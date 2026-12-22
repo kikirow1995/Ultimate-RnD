@@ -131,6 +131,7 @@ function begin(job: Job): Promise<ID> {
 
 /** Run a job in this tab. `prepare` runs first, with the job's lock held; the run ends there if it returns false. */
 function launch(id: ID, mode: 'start' | 'resume', prepare?: () => Promise<boolean>): void {
+  listen();
   const controller = new AbortController();
   const done = withJobLock(id, async () => {
     if (prepare && !(await prepare())) return;
@@ -353,19 +354,24 @@ export async function recoverInterruptedJobs(): Promise<void> {
   }
 }
 
-let listening = false;
-
 /**
  * Call once at startup: marks jobs left running by a previous session as "interrupted"
- * and auto-resumes them when settings.autoResume is on.
+ * and auto-resumes them when settings.autoResume is on. Without such jobs there is nothing to
+ * do, so this module (with the AI SDK) needn't be loaded until research starts.
  */
 export function initJobRunner(): void {
-  if (!listening) {
-    listening = true;
-    onStopRequest((id, reason) => runs.get(id)?.controller.abort(reason));
-    useSettings.subscribe((state, prev) => {
-      if (state.keepAwake !== prev.keepAwake) void syncWakeLock();
-    });
-  }
+  listen();
   void recoverInterruptedJobs().catch((err: unknown) => console.warn('Could not check for interrupted research', err));
+}
+
+let listening = false;
+
+/** What a window with research in it has to hear about: stop requests from other windows, and the wake-lock setting. */
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  onStopRequest((id, reason) => runs.get(id)?.controller.abort(reason));
+  useSettings.subscribe((state, prev) => {
+    if (state.keepAwake !== prev.keepAwake) void syncWakeLock();
+  });
 }

@@ -27,6 +27,9 @@ interface LibrarySnapshot {
   folders: Folder[];
 }
 
+/** The most documents indexed before anyone searches. */
+export const WARM_UP_TO = 150;
+
 const readLibrary = async (): Promise<LibrarySnapshot> => {
   const [docs, folders] = await Promise.all([db.docs.toArray(), db.folders.toArray()]);
   return { docs, folders };
@@ -67,10 +70,14 @@ export class SearchStore {
     };
   };
 
-  /** Build the index ahead of time without staying subscribed (idle warm-up). */
+  /**
+   * Build the index ahead of time without staying subscribed (idle warm-up). Not for a big
+   * library: that takes seconds of a phone's time each time the app opens, searching or not.
+   */
   async warm(): Promise<void> {
     if (this.snapshot.status !== 'idle') return;
     try {
+      if ((await db.docs.count()) > WARM_UP_TO) return;
       await this.apply(await readLibrary());
     } catch (err) {
       this.fail(err);
@@ -130,7 +137,7 @@ export class SearchStore {
 
 export const searchStore = new SearchStore();
 
-/** Build the index when the browser is idle so the first ⌘K is instant. */
+/** Build the index when the browser is idle, so the first ⌘K is instant (in all but a big library). */
 export function warmSearchIndex(): () => void {
   const run = () => void searchStore.warm();
   if (typeof window.requestIdleCallback === 'function') {

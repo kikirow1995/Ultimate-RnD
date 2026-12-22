@@ -6,6 +6,7 @@ import { Badge, Button, ProgressBar, Skeleton } from '@/components/ui';
 import { db, requestPersistentStorage } from '@/db/db';
 import { SectionHeading } from '@/features/settings/ui';
 import { openInstallSheet, useInstallState } from '@/pwa/install';
+import { browserName, mayBeCleared } from '@/pwa/platform';
 import { toast } from '@/stores/ui';
 import { storageEstimate } from './backup';
 import { formatBytes } from './fileKinds';
@@ -38,7 +39,8 @@ export function useLibraryCounts(): LibraryCounts | undefined {
 
 export function StorageCard() {
   const counts = useLibraryCounts();
-  const { installed } = useInstallState();
+  const install = useInstallState();
+  const { installed } = install;
   const [estimate, setEstimate] = useState<Estimate | undefined>(undefined);
   const [asking, setAsking] = useState(false);
 
@@ -88,6 +90,7 @@ export function StorageCard() {
 
   const ratio = estimate && estimate.quota > 0 ? estimate.usage / estimate.quota : 0;
   const persisted = estimate?.persisted ?? false;
+  const weekly = mayBeCleared(install, persisted);
 
   return (
     <section className="card relative overflow-hidden" aria-labelledby="data-storage-title">
@@ -136,12 +139,20 @@ export function StorageCard() {
             <div className="flex min-w-[14rem] flex-1 gap-2.5">
               <ShieldAlert size={17} strokeWidth={2} className="mt-0.5 shrink-0 text-warning" aria-hidden />
               <p className="text-[13px] leading-snug text-fg-muted">
-                Your browser may clear this data if the device runs low on space. Ask it to keep your library, and back up now and then.
+                {weekly
+                  ? `If you don’t open this library for about a week, ${browserName(install.browser)} may delete it. The installed app doesn’t have that limit.`
+                  : 'Your browser may clear this data if the device runs low on space. Ask it to keep your library, and back up now and then.'}
               </p>
             </div>
-            <Button size="sm" variant="secondary" loading={asking} onClick={() => void ask()}>
-              Ask the browser to keep my data
-            </Button>
+            {weekly ? (
+              <Button size="sm" variant="secondary" onClick={openInstallSheet}>
+                How to install
+              </Button>
+            ) : (
+              <Button size="sm" variant="secondary" loading={asking} onClick={() => void ask()}>
+                Ask the browser to keep my data
+              </Button>
+            )}
           </div>
         )}
         {estimate && persisted && (
