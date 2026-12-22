@@ -28,14 +28,13 @@ function holdingHandler(extra = {}) {
 
 /**
  * Seed the dev library and jobs; drop the two fake "running" jobs unless asked to keep them.
- * Start-up recovery pauses every job that no tab is running, so it has to be over (on the
- * still empty database) before those go in, or they arrive "Paused" when the app loads slowly.
+ * At start-up the app looks once for research that was cut off, and pauses what it finds. That
+ * look has to be over (on the still empty database) before those go in, or they arrive "Paused".
  */
 async function seed(app, { keepFakeRunning = false } = {}) {
-  const loaded = () => performance.getEntriesByType('resource').some((e) => new URL(e.name).pathname === '/src/ai/jobs.ts');
-  await app.page.waitForFunction(loaded, null, { timeout: 30_000 });
-  // The app calls initJobRunner() as soon as this module has run, before this import resolves.
-  await app.page.evaluate(async () => (await window.__qaImport('/src/ai/jobs.ts')).recoverInterruptedJobs());
+  await app.page.waitForFunction(() => window.__urnd && document.querySelector('main h1'), null, { timeout: 30_000 });
+  await app.db(() => window.__urnd.db.jobs.count());
+  await sleep(300);
   await app.db(() => window.__urnd.seed());
   if (!keepFakeRunning) await app.db(() => window.__urnd.db.jobs.bulkDelete(['job_running', 'job_writing']));
 }
