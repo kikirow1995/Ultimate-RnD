@@ -57,11 +57,12 @@ function EmptyBody({ doc }: { doc: Doc }) {
   );
 }
 
-export function DocBody({ doc, onCitation }: { doc: Doc; onCitation: (n: number) => void }) {
-  if (!doc.content.trim()) return <EmptyBody doc={doc} />;
+/** `content` is the document's text without a heading that repeats its title. */
+export function DocBody({ doc, content, onCitation }: { doc: Doc; content: string; onCitation: (n: number) => void }) {
+  if (!content.trim()) return <EmptyBody doc={doc} />;
   return (
     <div className="mt-10 sm:mt-12">
-      <Renderer content={doc.content} sources={doc.sources} streaming={doc.status === 'generating'} onCitation={onCitation} />
+      <Renderer content={content} sources={doc.sources} streaming={doc.status === 'generating'} onCitation={onCitation} />
     </div>
   );
 }

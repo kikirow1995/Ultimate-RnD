@@ -263,12 +263,12 @@ async function menuDownload(page, item) {
     await page.getByText('Saved as Markdown').waitFor();
   });
 
-  await checks.step('phone: Share opens the system sheet with the document as a file', async () => {
+  await checks.step('phone: Share opens the system sheet with the document as a web page, charts drawn', async () => {
     await page.evaluate(() => {
       window.__shared = [];
       navigator.canShare = (data) => !!data?.files?.length;
       navigator.share = async (data) => {
-        window.__shared.push({ title: data.title, text: data.text, files: (data.files ?? []).map((f) => [f.name, f.type, f.size]) });
+        window.__shared.push({ title: data.title, text: data.text, files: await Promise.all((data.files ?? []).map(async (f) => [f.name, f.type, f.size, (await f.text()).includes('<svg')])) });
       };
     });
     await page.evaluate(() => window.scrollBy(0, -40));
@@ -276,7 +276,8 @@ async function menuDownload(page, item) {
     await page.waitForFunction(() => window.__shared.length === 1, null, { timeout: 5000 });
     const shared = await page.evaluate(() => window.__shared[0]);
     expect(shared.title === SAMPLE, `title ${shared.title}`);
-    expect(shared.files.length === 1 && shared.files[0][0] === 'How-compound-interest-builds-wealth.md' && shared.files[0][2] > 500, `file ${JSON.stringify(shared.files)}`);
+    const [name, type, size, drawn] = shared.files[0] ?? [];
+    expect(shared.files.length === 1 && name === 'How-compound-interest-builds-wealth.html' && type === 'text/html' && size > 5000 && drawn, `file ${JSON.stringify(shared.files)}`);
     expect(!!shared.text && !/\[\d/.test(shared.text), `summary text without citation numbers: ${shared.text?.slice(0, 80)}`);
   });
 
@@ -297,7 +298,10 @@ async function menuDownload(page, item) {
       };
     });
     await toolbar.getByRole('button', { name: 'Share' }).click();
-    await page.getByText("The share sheet didn’t open, so the document was copied instead.").waitFor();
+    // The tap may only have run out while the page was made: one more is offered first.
+    await page.getByText('Ready to share').waitFor();
+    await page.getByRole('button', { name: 'Share', exact: true }).last().click();
+    await page.getByText('The share sheet didn’t open, so the document was copied instead.').waitFor();
   });
 
   await app.assertNoErrors();

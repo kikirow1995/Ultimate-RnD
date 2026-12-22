@@ -362,16 +362,16 @@ export async function duplicateDoc(id: ID): Promise<Doc | undefined> {
   return createDoc({ ...rest, title: `${d.title} (copy)`, favorite: false, pinned: false, lastOpenedAt: undefined });
 }
 
-/** Save the current state of a doc so it can be restored later. */
-export async function snapshotVersion(docId: ID, reason: string): Promise<DocVersion | undefined> {
+/** Save the current state of a doc (or `text`, for edits that were not used) so it can be restored later. */
+export async function snapshotVersion(docId: ID, reason: string, text?: DocText): Promise<DocVersion | undefined> {
   const d = await db.docs.get(docId);
   if (!d) return undefined;
   const v: DocVersion = {
     id: uid('v_'),
     docId,
     createdAt: Date.now(),
-    title: d.title,
-    content: d.content,
+    title: text?.title ?? d.title,
+    content: text?.content ?? d.content,
     sources: d.sources,
     reason,
   };
@@ -384,10 +384,42 @@ export async function snapshotVersion(docId: ID, reason: string): Promise<DocVer
 }
 
 export async function restoreVersion(versionId: ID): Promise<void> {
-  const v = await db.versions.get(versionId);
-  if (!v) return;
-  await snapshotVersion(v.docId, 'Before restoring an earlier version');
-  await updateDoc(v.docId, { title: v.title, content: v.content, sources: v.sources });
+  await db.transaction('rw', [db.docs, db.versions], async () => {
+    const v = await db.versions.get(versionId);
+    if (!v) return;
+    await snapshotVersion(v.docId, 'Before restoring an earlier version');
+    await updateDoc(v.docId, { title: v.title, content: v.content, sources: v.sources });
+  });
+}
+
+/* ─────────────────────────── Edited text ─────────────────────────── */
+
+export type DocText = Pick<Doc, 'title' | 'content'>;
+
+export type TextSave =
+  | { state: 'saved'; text: DocText; updatedAt: number }
+  /** The document no longer reads as it did when the edit began. Nothing was written. */
+  | { state: 'changed'; text: DocText; updatedAt: number }
+  /** In the Bin, or deleted. Nothing was written. */
+  | { state: 'gone' };
+
+/**
+ * Save text that was edited from `base`. If the document has changed since (in another tab,
+ * by a follow-up, by restoring a version) nothing is written: the caller gets the text as it
+ * is now and decides. `keep` names the version made of the text that is replaced.
+ */
+export async function saveDocText(id: ID, base: DocText, next: DocText, keep?: string): Promise<TextSave> {
+  return db.transaction('rw', [db.docs, db.versions], async (): Promise<TextSave> => {
+    const now = await db.docs.get(id);
+    if (!now || now.deletedAt) return { state: 'gone' };
+    if (now.title !== base.title || now.content !== base.content) {
+      return { state: 'changed', text: { title: now.title, content: now.content }, updatedAt: now.updatedAt };
+    }
+    if (keep && now.content.trim() && now.content !== next.content) await snapshotVersion(id, keep);
+    const updatedAt = Date.now();
+    await updateDoc(id, { title: next.title, content: next.content, updatedAt }, { touch: false });
+    return { state: 'saved', text: next, updatedAt };
+  });
 }
 
 /** Merge a second source list into a first, renumbering the new ones. Returns the merged

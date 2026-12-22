@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { withoutTitleHeading } from '@/doc/title';
 import { extractToc } from '@/doc/toc';
 import { useIsDesktop, useMediaQuery } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
@@ -6,6 +7,7 @@ import type { Doc } from '@/types';
 import { AtAGlance } from './body/AtAGlance';
 import { DocBody } from './body/DocBody';
 import { DocFooter } from './body/DocFooter';
+import { DraftBanner } from './body/DraftBanner';
 import { SourcesSection } from './body/SourcesSection';
 import { StatusBanners } from './body/StatusBanners';
 import { DocTopBar } from './chrome/DocTopBar';
@@ -29,7 +31,11 @@ function DocLayout({ doc }: { doc: Doc }) {
   const isDesktop = useIsDesktop();
   const wide = useMediaQuery('(min-width: 1280px)');
   const huge = useMediaQuery('(min-width: 1680px)');
-  const toc = useMemo(() => extractToc(doc.content, 'h-'), [doc.content]);
+  // The page shows the title, so a "# Title" line at the top of the text would repeat it. Edits
+  // work on the text as stored, and find their sections in its own list of headings.
+  const body = useMemo(() => withoutTitleHeading(doc.content, doc.title), [doc.content, doc.title]);
+  const toc = useMemo(() => extractToc(body, 'h-'), [body]);
+  const sections = useMemo(() => (body === doc.content ? toc : extractToc(doc.content, 'h-').slice(1)), [body, doc.content, toc]);
   const onCitation = useCitationHandler();
   const reading = useReadingPosition(doc.id, doc.readProgress);
   useDocHotkeys(doc, toc.length > 0);
@@ -58,16 +64,17 @@ function DocLayout({ doc }: { doc: Doc }) {
         <article aria-labelledby="doc-title" className="doc-article min-w-0 pb-[calc(var(--safe-bottom)+128px)] lg:pb-24">
           <DocHeading doc={doc} onSources={() => scrollToElement('doc-sources')} />
           <StatusBanners doc={doc} />
+          <DraftBanner doc={doc} />
           <AtAGlance summary={doc.summary ?? ''} takeaways={doc.takeaways ?? []} sources={doc.sources} onCitation={onCitation} />
-          <DocBody doc={doc} onCitation={onCitation} />
+          <DocBody doc={doc} content={body} onCitation={onCitation} />
           <SourcesSection content={doc.content} summary={doc.summary ?? ''} takeaways={doc.takeaways ?? []} sources={doc.sources} />
           <DocFooter doc={doc} />
         </article>
-        {rail && <TocRail toc={toc} version={doc.content} readingMinutes={doc.readingMinutes} hasSources={hasSources} />}
+        {rail && <TocRail toc={toc} version={body} readingMinutes={doc.readingMinutes} hasSources={hasSources} />}
       </div>
       {!isDesktop && <PhoneToolbar doc={doc} hasToc={toc.length > 0} />}
       <ReadingPills offer={reading.offer} onResume={reading.resume} onDismiss={reading.dismiss} />
-      <DocOverlays doc={doc} toc={toc} onCitation={onCitation} />
+      <DocOverlays doc={doc} toc={toc} sections={sections} onCitation={onCitation} />
     </div>
   );
 }

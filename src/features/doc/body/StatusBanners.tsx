@@ -58,17 +58,18 @@ export function StatusBanners({ doc }: { doc: Doc }) {
   // Wait for the document's own run to load rather than flash a banner that is about to change.
   const loadingJob = doc.status !== 'ready' && !!doc.meta?.jobId && ownJob === undefined;
 
-  if (doc.status === 'generating' && !loadingJob) {
-    const jobId = doc.meta?.jobId;
-    const href = jobId ? paths.job(jobId) : undefined;
+  // Imported or old documents can be marked as being written with no run left to write them:
+  // there is nothing to wait for, so nothing is said.
+  if (doc.status === 'generating' && !loadingJob && ownJob && ownJob.status !== 'done') {
+    const href = paths.job(ownJob.id);
     // Only say it is being written while its run is: a paused or stopped run says so.
-    if (ownJob?.status === 'interrupted') {
+    if (ownJob.status === 'interrupted') {
       banners.push(
         <Banner key="gen" tone="warning" icon={<PauseCircle size={18} />} title="Writing paused" href={href} cta="Open the run">
           The app was closed while it ran. Open the run to resume it.
         </Banner>,
       );
-    } else if (ownJob?.status === 'error' || ownJob?.status === 'cancelled') {
+    } else if (ownJob.status === 'error' || ownJob.status === 'cancelled') {
       banners.push(
         <Banner key="gen" tone="danger" icon={<CircleAlert size={18} />} title="The research stopped before it finished" href={href} cta="Open the run">
           {ownJob.error ? truncate(ownJob.error, 200) : 'What was written so far is below.'}
@@ -77,7 +78,7 @@ export function StatusBanners({ doc }: { doc: Doc }) {
     } else {
       banners.push(
         <Banner key="gen" tone="accent" icon={<Spinner size={17} />} title="This document is still being written" href={href} cta="Watch live">
-          {ownJob?.status && PHASE[ownJob.status] ? `${PHASE[ownJob.status]}. ` : ''}It updates here as soon as it is ready.
+          {PHASE[ownJob.status] ? `${PHASE[ownJob.status]}. ` : ''}It updates here as soon as it is ready.
         </Banner>,
       );
     }

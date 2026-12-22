@@ -11,7 +11,9 @@ import { addTags, removeTag } from '../logic/tags';
 const sameTags = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
 
 const chip =
-  'inline-flex h-7 max-w-full items-center gap-1 rounded-full border border-line bg-surface/70 px-2.5 text-[12.5px] font-medium text-fg-muted transition-colors';
+  'relative inline-flex h-7 max-w-full items-center gap-1 rounded-full border border-line bg-surface/70 px-2.5 text-[12.5px] font-medium text-fg-muted transition-colors';
+/** On touch screens the rows sit further apart and each chip can be tapped up to halfway to the next. */
+const tappable = "pointer-coarse:after:absolute pointer-coarse:after:-inset-x-[3px] pointer-coarse:after:-inset-y-[8px] pointer-coarse:after:content-['']";
 
 /** Tags as links to their tag page; "Edit tags" adds and removes them in place. */
 export function DocTags({ doc }: { doc: Pick<Doc, 'id' | 'tags'> }) {
@@ -53,7 +55,7 @@ export function DocTags({ doc }: { doc: Pick<Doc, 'id' | 'tags'> }) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Tags">
+    <div className="flex flex-wrap items-center gap-1.5 pointer-coarse:gap-y-4" role="group" aria-label="Tags">
       {tags.map((t) =>
         editing ? (
           <span key={t} className={cn(chip, 'pr-1')}>
@@ -73,7 +75,7 @@ export function DocTags({ doc }: { doc: Pick<Doc, 'id' | 'tags'> }) {
             </button>
           </span>
         ) : (
-          <Link key={t} href={paths.tag(t)} className={cn(chip, 'hover:border-line-strong hover:text-fg')}>
+          <Link key={t} href={paths.tag(t)} className={cn(chip, tappable, 'hover:border-line-strong hover:text-fg')}>
             <span className="truncate">
               <span className="text-fg-faint">#</span>
               {t}
@@ -107,19 +109,19 @@ export function DocTags({ doc }: { doc: Pick<Doc, 'id' | 'tags'> }) {
                 save(tags.slice(0, -1));
               }
             }}
-            placeholder={tags.length ? 'Add a tag' : 'Add tags, e.g. energy'}
+            placeholder={tags.length ? 'Add a tag' : 'Add tags, like energy'}
             aria-label="Add a tag"
             enterKeyHint="done"
             autoCapitalize="none"
             className="h-8 w-40 rounded-full border border-accent/50 bg-surface px-3 text-base text-fg outline-none placeholder:text-fg-faint focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_16%,transparent)] sm:h-7 sm:text-[13px]"
           />
-          <button type="button" onClick={() => close()} className={cn(chip, 'border-transparent bg-accent-soft text-accent-ink')}>
+          <button type="button" onClick={() => close()} className={cn(chip, tappable, 'border-transparent bg-accent-soft text-accent-ink')}>
             <Check size={13} strokeWidth={2.5} aria-hidden />
             Done
           </button>
         </>
       ) : (
-        <button ref={toggle} type="button" onClick={open} className={cn(chip, 'border-dashed text-fg-subtle hover:border-line-strong hover:text-fg')}>
+        <button ref={toggle} type="button" onClick={open} className={cn(chip, tappable, 'border-dashed text-fg-subtle hover:border-line-strong hover:text-fg')}>
           <Plus size={13} strokeWidth={2.4} aria-hidden />
           {tags.length ? 'Edit tags' : 'Add tags'}
         </button>

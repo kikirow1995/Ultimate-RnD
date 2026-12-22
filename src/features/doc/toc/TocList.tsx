@@ -13,13 +13,20 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** The list of sources comes after the last section and is reached the same way. */
+export const SOURCES_ID = 'doc-sources';
+
+/** The section being read; the source list counts as one. */
+export function useActiveSection(toc: TocItem[], version: unknown, hasSources: boolean): string | null {
+  const ids = useMemo(() => [...toc.map((t) => t.id), ...(hasSources ? [SOURCES_ID] : [])], [toc, hasSources]);
+  return useScrollSpy(ids, version);
+}
+
 /**
  * The table of contents with the section being read highlighted. `onJump` lets a sheet
  * close itself before the page scrolls.
  */
-export function TocList({ toc, version, onJump, size = 'rail' }: { toc: TocItem[]; version: unknown; onJump?: (id: string) => void; size?: 'rail' | 'sheet' }) {
-  const ids = useMemo(() => toc.map((t) => t.id), [toc]);
-  const active = useScrollSpy(ids, version);
+export function TocList({ toc, active, onJump, size = 'rail' }: { toc: TocItem[]; active: string | null; onJump?: (id: string) => void; size?: 'rail' | 'sheet' }) {
   const listRef = useRef<HTMLOListElement>(null);
   const minLevel = useMemo(() => Math.min(...toc.map((t) => t.level)), [toc]);
   const sheet = size === 'sheet';

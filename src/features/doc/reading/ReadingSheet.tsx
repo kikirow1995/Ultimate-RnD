@@ -35,7 +35,7 @@ export function ReadingSheet() {
   const s = useSettings(useShallow((st) => ({ theme: st.theme, size: st.readingSize, font: st.readingFont, set: st.set })));
 
   return (
-    <Sheet open={ui.sheet === 'reading'} onClose={ui.closeSheet} title="Reading" description="Applies to every document." size="sm">
+    <Sheet open={ui.sheet === 'reading'} onClose={ui.closeSheet} title="Reading" description="Text size and typeface apply to every document. Theme changes the whole app." size="sm">
       <div className="flex flex-col gap-5 pt-1 pb-2">
         <Row label="Text size">
           <Segmented<ReadingSize> fullWidth ariaLabel="Text size" value={s.size} onChange={(v) => s.set({ readingSize: v })} options={SIZES} />
@@ -61,7 +61,7 @@ export function ReadingSheet() {
             options={[
               { value: 'light', label: 'Light', icon: Sun },
               { value: 'dark', label: 'Dark', icon: Moon },
-              { value: 'system', label: 'Auto', icon: Monitor },
+              { value: 'system', label: 'System', icon: Monitor },
             ]}
           />
         </Row>

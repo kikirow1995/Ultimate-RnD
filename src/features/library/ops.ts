@@ -17,8 +17,8 @@ import {
 import { undoOrganize } from '@/db/organize';
 import { go, paths } from '@/app/paths';
 import { confirmDialog, promptDialog, toast, useUI } from '@/stores/ui';
+import { canShare, downloadDoc, shareDoc as shareStoredDoc, type ExportFormat } from '@/features/doc/lib/exporting';
 import { addSampleDocument } from '@/lib/sample';
-import { downloadBlob } from '@/lib/utils';
 import { ROOT_ID, type Doc, type Folder, type ID } from '@/types';
 import { describeItems } from './logic/selection';
 import { normalizeTag, removeTagFrom, renameTagIn } from './logic/tags';
@@ -214,45 +214,24 @@ export async function duplicate(doc: Pick<Doc, 'id' | 'title'>): Promise<void> {
   }
 }
 
-export type ExportFormat = 'md' | 'html' | 'json';
+export type { ExportFormat };
+export { canShare };
 
-export async function exportDocAs(docId: ID, format: ExportFormat): Promise<void> {
-  try {
-    const doc = await db.docs.get(docId);
-    if (!doc) throw new Error('The document no longer exists.');
-    const ex = await import('@/doc/export');
-    const base = ex.exportFileBase(doc);
-    if (format === 'md') {
-      downloadBlob(new Blob([ex.exportMarkdown(doc)], { type: 'text/markdown;charset=utf-8' }), `${base}.md`);
-    } else if (format === 'json') {
-      downloadBlob(new Blob([ex.exportJson(doc)], { type: 'application/json;charset=utf-8' }), `${base}.json`);
-    } else {
-      const html = await ex.exportHtml(doc);
-      downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${base}.html`);
-    }
-    toast({ title: 'Exported', description: `${base}.${format}`, tone: 'success' });
-  } catch (err) {
-    fail('Couldn’t export the document', err);
-  }
+/** The stored document, or a message when it has gone. */
+async function stored(docId: ID): Promise<Doc | undefined> {
+  const doc = await db.docs.get(docId);
+  if (!doc) toast({ title: 'This document no longer exists', tone: 'warning' });
+  return doc;
 }
 
-export const canShare = (): boolean => typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+export async function exportDocAs(docId: ID, format: ExportFormat): Promise<void> {
+  const doc = await stored(docId);
+  if (doc) await downloadDoc(doc, format);
+}
 
-/** Share a document through the system share sheet (as a Markdown file when supported). */
 export async function shareDoc(docId: ID): Promise<void> {
-  try {
-    const doc = await db.docs.get(docId);
-    if (!doc) return;
-    const ex = await import('@/doc/export');
-    const lines = [doc.summary, ...(doc.takeaways ?? []).map((t) => `• ${t}`)].filter(Boolean);
-    const text = lines.join('\n');
-    const file = new File([ex.exportMarkdown(doc)], `${ex.exportFileBase(doc)}.md`, { type: 'text/markdown' });
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ title: doc.title, text, files: [file] });
-    else await navigator.share({ title: doc.title, text: [doc.title, text].filter(Boolean).join('\n\n') });
-  } catch (err) {
-    if ((err as Error)?.name === 'AbortError') return;
-    fail('Couldn’t share the document', err);
-  }
+  const doc = await stored(docId);
+  if (doc) await shareStoredDoc(doc);
 }
 
 /* ───────────── Research shortcuts ───────────── */

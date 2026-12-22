@@ -21,7 +21,8 @@ const ManualEditor = lazy(() => import('./edit/ManualEditor').then((m) => ({ def
 const VersionsSheet = lazy(() => import('./versions/VersionsSheet').then((m) => ({ default: m.VersionsSheet })));
 const GoDeeperSheet = lazy(() => import('./deeper/GoDeeperSheet').then((m) => ({ default: m.GoDeeperSheet })));
 
-export function DocOverlays({ doc, toc, onCitation }: { doc: Doc; toc: TocItem[]; onCitation: (n: number) => void }) {
+/** `toc`: the headings on the page. `sections`: those in the stored text, for editing one of them. */
+export function DocOverlays({ doc, toc, sections, onCitation }: { doc: Doc; toc: TocItem[]; sections: TocItem[]; onCitation: (n: number) => void }) {
   const ui = useDocUI();
   const isDesktop = useIsDesktop();
   const aiEdit = useMountedOnce(ui.sheet === 'ai-edit');
@@ -37,7 +38,7 @@ export function DocOverlays({ doc, toc, onCitation }: { doc: Doc; toc: TocItem[]
       <CitationSheet sources={doc.sources} />
       {aiEdit && (
         <Suspense fallback={null}>
-          <AiEditSheet doc={doc} toc={toc} open={ui.sheet === 'ai-edit'} onClose={ui.closeSheet} />
+          <AiEditSheet doc={doc} toc={sections} open={ui.sheet === 'ai-edit'} onClose={ui.closeSheet} />
         </Suspense>
       )}
       {versions && (
@@ -52,7 +53,7 @@ export function DocOverlays({ doc, toc, onCitation }: { doc: Doc; toc: TocItem[]
       )}
       {ui.editor && (
         <Suspense fallback={null}>
-          <ManualEditor doc={doc} onClose={() => ui.setEditor(false)} />
+          <ManualEditor doc={doc} restore={ui.editor === 'draft'} onClose={() => ui.setEditor(false)} />
         </Suspense>
       )}
     </>

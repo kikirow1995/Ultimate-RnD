@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'wouter';
 import { motion } from 'motion/react';
-import { Eye, FileClock, PenLine, X } from 'lucide-react';
+import { Eye, FileClock, PenLine, TriangleAlert, X } from 'lucide-react';
 import { Button, IconButton, Segmented } from '@/components/ui';
 import { DocRenderer } from '@/doc/DocRenderer';
 import { paths } from '@/app/paths';
-import { deleteDocsForever, snapshotVersion, updateDoc } from '@/db/repo';
+import { deleteDocsForever } from '@/db/repo';
 import { useIsDesktop } from '@/lib/hooks';
 import { countWords } from '@/lib/utils';
 import { confirmDialog, toast } from '@/stores/ui';
@@ -16,7 +16,8 @@ import { prefersReducedMotion } from '../lib/dom';
 import { timeAgoInline } from '../lib/when';
 import { bold, EditorToolbar, italic, link, type EditAction } from './EditorToolbar';
 import { applyToTextarea, readState } from './textareaEdit';
-import { clearDraft, readDraft, useDraft, type Draft } from './useDraft';
+import { readDraft, useDraft, type Draft } from './useDraft';
+import { useEditorText } from './useEditorText';
 
 type View = 'write' | 'preview';
 
@@ -28,28 +29,42 @@ const FOCUSABLE = ['button:not([disabled])', '[href]', 'input:not([disabled])', 
 /**
  * Full-screen Markdown editor: title, formatting toolbar, live preview (side by side on
  * desktop, a toggle on phones). Saving keeps a version of the previous text; unsaved
- * changes are guarded and kept as a draft on this device.
+ * changes are guarded and kept as a draft on this device. `restore` opens on that draft.
  */
-export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+export function ManualEditor({ doc, restore = false, onClose }: { doc: Doc; restore?: boolean; onClose: () => void }) {
   const ui = useDocUI();
   const [, navigate] = useLocation();
   const isDesktop = useIsDesktop();
   const [opened] = useState({ title: doc.title, content: doc.content });
-  const [saved, setSaved] = useState(opened);
-  const [title, setTitle] = useState(doc.title);
-  const [content, setContent] = useState(doc.content);
-  const [view, setView] = useState<View>('write');
-  const [saving, setSaving] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(() => {
+  const [found] = useState(() => {
     const d = readDraft(doc.id);
     return d && (d.content !== doc.content || d.title !== doc.title) ? d : null;
   });
+  const [draft, setDraft] = useState<Draft | null>(restore ? null : found);
+  const { title, content, base, dirty, conflict, saving, edit, save: store, keepMine, takeTheirs } = useEditorText(doc, restore ? found : null);
+  const [view, setView] = useState<View>('write');
   const root = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
-  const snapshotted = useRef(false);
-  const dirty = title !== saved.title || content !== saved.content;
-  useDraft(doc.id, title, content, dirty);
+  const conflictRef = useRef<HTMLDivElement>(null);
+  const kept = useDraft(doc.id, title, content, dirty);
+
+  // Text that arrives from elsewhere must not move the cursor of someone who is typing.
+  const caret = useRef<{ start: number; end: number; top: number } | null>(null);
+  const typed = useRef(content);
+  useLayoutEffect(() => {
+    const el = area.current;
+    const at = caret.current;
+    if (el && at && typed.current !== content && document.activeElement === el) {
+      el.setSelectionRange(Math.min(at.start, content.length), Math.min(at.end, content.length));
+      el.scrollTop = at.top;
+    }
+    typed.current = content;
+  }, [content]);
+  const noteCaret = () => {
+    const el = area.current;
+    if (el) caret.current = { start: el.selectionStart, end: el.selectionEnd, top: el.scrollTop };
+  };
 
   // A new note starts on its title; otherwise on the text. Focus is in the editor from the
   // first frame (so Escape and ⌘S work at once) and goes back where it was on close.
@@ -93,57 +108,53 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
   }, []);
 
   const save = async (close: boolean) => {
-    if (saving) return;
-    setSaving(true);
-    const nextTitle = title.trim() || saved.title || 'Untitled';
-    try {
-      if (content !== saved.content && saved.content.trim() && !snapshotted.current) {
-        await snapshotVersion(doc.id, 'Before manual edit');
-        snapshotted.current = true;
-      }
-      await updateDoc(doc.id, { title: nextTitle, content });
-      clearDraft(doc.id);
-      setSaved({ title: nextTitle, content });
-      setTitle(nextTitle);
-      if (close) {
-        onClose();
-        toast({ title: 'Saved', tone: 'success' });
-      }
-    } catch {
-      toast({ title: 'Couldn’t save', description: 'Your text is still here. Try again.', tone: 'danger' });
-    } finally {
-      setSaving(false);
+    const outcome = await store();
+    if (outcome === 'saved') {
+      kept.clear();
+      if (!close) return;
+      kept.finish();
+      onClose();
+      toast({ title: 'Saved', tone: 'success' });
+    } else if (outcome === 'conflict') {
+      // The choice is above the text: bring it into view and to a screen reader's attention.
+      conflictRef.current?.focus();
+    } else if (outcome === 'gone') {
+      // The page shows where the document went, and offers this text back.
+      onClose();
     }
   };
 
+  /** Throw away a new note that was never saved, rather than leave it empty in the library. */
+  const discardNote = () => {
+    kept.finish();
+    onClose();
+    if (window.history.length > 1) window.history.back();
+    else navigate(paths.library(doc.folderId), { replace: true });
+    // Delete once the page has moved on, so it never shows "not found" on the way out.
+    window.setTimeout(() => {
+      deleteDocsForever([doc.id]).then(
+        () => toast({ title: 'Note discarded' }),
+        () => {},
+      );
+    }, 350);
+  };
+
   const close = async () => {
-    // A new note that was never written in is thrown away rather than left empty in the library.
-    const untouched = !content.trim() && !saved.content.trim() && title.trim() === opened.title && saved.title === opened.title;
-    if (ui.newNote && untouched) {
-      clearDraft(doc.id);
-      onClose();
-      if (window.history.length > 1) window.history.back();
-      else navigate(paths.library(doc.folderId), { replace: true });
-      // Delete once the page has moved on, so it never shows "not found" on the way out.
-      window.setTimeout(() => {
-        deleteDocsForever([doc.id]).then(
-          () => toast({ title: 'Empty note discarded' }),
-          () => {},
-        );
-      }, 350);
-      return;
-    }
+    const neverSaved =
+      ui.newNote && !base.content.trim() && base.title === opened.title && !doc.notes?.trim() && !doc.tags.length && !doc.favorite && !doc.pinned;
+    if (neverSaved && !content.trim() && title.trim() === opened.title) return discardNote();
     if (dirty) {
       const ok = await confirmDialog({
-        title: 'Discard your changes?',
-        message: 'Your edits since the last save won’t be kept.',
+        title: neverSaved ? 'Discard this note?' : 'Discard your changes?',
+        message: neverSaved ? 'What you’ve written won’t be kept.' : 'Your edits since the last save won’t be kept.',
         confirmLabel: 'Discard',
         cancelLabel: 'Keep editing',
         danger: true,
       });
       if (!ok) return;
+      if (neverSaved) return discardNote();
     }
-    clearDraft(doc.id);
+    kept.finish();
     onClose();
   };
 
@@ -182,8 +193,7 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
 
   const restoreDraft = () => {
     if (!draft) return;
-    setTitle(draft.title);
-    setContent(draft.content);
+    edit({ title: draft.title, content: draft.content });
     setDraft(null);
   };
 
@@ -209,7 +219,7 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
         <div className="flex h-14 items-center gap-2 px-2.5 sm:px-4">
           <IconButton icon={X} label="Close editor" onClick={() => void close()} className="rounded-full" />
           <p className="hidden min-w-0 flex-1 truncate text-[13px] text-fg-subtle sm:block" aria-live="polite">
-            {saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'All changes saved'}
+            {saving ? 'Saving…' : conflict ? 'Not saved: choose which text to keep' : dirty ? 'Unsaved changes' : 'All changes saved'}
             <span> · {words.toLocaleString()} words</span>
           </p>
           {!isDesktop && (
@@ -246,7 +256,7 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
             size="xs"
             variant="ghost"
             onClick={() => {
-              clearDraft(doc.id);
+              kept.clear();
               setDraft(null);
             }}
           >
@@ -254,6 +264,40 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
           </Button>
           <Button size="xs" variant="soft" onClick={restoreDraft}>
             Restore them
+          </Button>
+        </div>
+      )}
+
+      {conflict && (
+        <div
+          ref={conflictRef}
+          tabIndex={-1}
+          role="alert"
+          className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-warning/30 bg-warning-soft px-4 py-2.5 text-[13.5px] sm:px-6"
+        >
+          <TriangleAlert size={16} className="text-warning" aria-hidden />
+          <p className="min-w-0 flex-1 basis-60 text-fg">
+            This document changed somewhere else while you were editing. Choose which text to go on with: the other one is kept in Versions.
+          </p>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => {
+              takeTheirs();
+              area.current?.focus();
+            }}
+          >
+            Use the newer text
+          </Button>
+          <Button
+            size="xs"
+            variant="soft"
+            onClick={() => {
+              keepMine();
+              area.current?.focus();
+            }}
+          >
+            Keep mine
           </Button>
         </div>
       )}
@@ -270,7 +314,7 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
                 ref={titleRef}
                 rows={1}
                 value={title}
-                onChange={(e) => setTitle(e.target.value.replace(/\s*\n\s*/g, ' '))}
+                onChange={(e) => edit({ title: e.target.value.replace(/\s*\n\s*/g, ' ') })}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -289,7 +333,12 @@ export function ManualEditor({ doc, onClose }: { doc: Doc; onClose: () => void }
               id="doc-editor-body"
               ref={area}
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={(e) => {
+                typed.current = e.target.value;
+                noteCaret();
+                edit({ content: e.target.value });
+              }}
+              onSelect={noteCaret}
               spellCheck
               placeholder={'Start writing…\n\n## A heading\n\nText with **bold**, _italic_ and [links](https://example.com). Use Insert for charts, timelines and more.'}
               className="min-h-0 w-full flex-1 resize-none bg-transparent px-4 pt-4 pb-[calc(var(--safe-bottom)+32px)] font-mono text-base leading-[1.7] text-fg outline-none placeholder:text-fg-faint sm:px-6 md:text-[14px]"

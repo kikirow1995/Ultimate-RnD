@@ -5,6 +5,7 @@
  */
 import type { Doc, Source } from '@/types';
 import { safeHref } from '@/lib/utils';
+import { withoutTitleHeading } from './title';
 import { extractToc } from './toc';
 import { headingIdsByLine } from './markdown/analyze';
 import { exportCss, type ExportAccent, type ExportTheme } from './markdown/exportStyles';
@@ -15,13 +16,7 @@ import type { DiagramTokens } from './blocks/parts/mermaidTheme';
 
 const sortedSources = (doc: Doc): Source[] => [...(doc.sources ?? [])].sort((a, b) => a.n - b.n);
 
-/** Drop a leading "# Title" line that repeats the document title. */
-function bodyOf(doc: Doc): string {
-  const content = doc.content ?? '';
-  const m = /^\s*#[ \t]+(.+?)[ \t]*#*[ \t]*(?:\r?\n|$)/.exec(content);
-  const same = (a: string) => a.replace(/[*_`]/g, '').trim().toLowerCase() === doc.title.trim().toLowerCase();
-  return m && same(m[1]) ? content.slice(m[0].length).replace(/^\s*\n/, '') : content;
-}
+const bodyOf = (doc: Doc): string => withoutTitleHeading(doc.content ?? '', doc.title);
 
 const domainOf = (url: string) => {
   try {

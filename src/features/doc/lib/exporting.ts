@@ -1,10 +1,10 @@
 /**
- * Export, share and print for the document page. The exporter module (charts rendered to
- * SVG for HTML export) loads on demand and is warmed up when a document opens, so sharing
- * still happens inside the tap that asked for it.
+ * Export, share and print, for the document page and the library's menus. The exporter module
+ * (charts rendered to SVG for HTML export) loads on demand and is warmed up when a document
+ * opens.
  */
 import type { Doc } from '@/types';
-import { toast } from '@/stores/ui';
+import { toast, useUI } from '@/stores/ui';
 import { downloadBlob } from '@/lib/utils';
 import { copyWithToast } from './dom';
 
@@ -61,26 +61,74 @@ export function shareText(doc: Pick<Doc, 'summary' | 'takeaways'>): string {
   return [doc.summary ? strip(doc.summary) : '', ...(doc.takeaways ?? []).map((t) => `• ${strip(t)}`)].filter(Boolean).join('\n');
 }
 
-/** System share sheet (with the document as a .md file where supported); copies it otherwise. */
-export async function shareDoc(doc: Doc): Promise<void> {
-  let markdown = '';
+/** Shared last, so sharing it again (or a second tap after "Ready to share") starts at once. */
+let prepared: { key: string; data: ShareData } | null = null;
+
+/**
+ * What to hand to the share sheet. The web page is best: it opens anywhere with its charts
+ * and diagrams drawn. Where a browser won't share one it is the text, as the first kind of file it
+ * accepts (Android takes .txt but not .md), or the summary when it takes no files at all.
+ */
+async function prepareShare(doc: Doc): Promise<ShareData> {
+  const key = `${doc.id}:${doc.updatedAt}`;
+  if (prepared?.key === key) return prepared.data;
+  const ex = await loadExporter();
+  const base = ex.exportFileBase(doc);
+  const text = shareText(doc);
+  const accepts = (file: File) => !!navigator.canShare?.({ files: [file] });
+  const page = (html: string) => new File([html], `${base}.html`, { type: 'text/html' });
+  let data: ShareData = { title: doc.title, text: [doc.title, text].filter(Boolean).join('\n\n') };
+  if (accepts(page('<p>'))) {
+    data = { title: doc.title, text, files: [page(await ex.exportHtml(doc, { theme: 'light' }))] };
+  } else {
+    const markdown = ex.exportMarkdown(doc);
+    const file = [new File([markdown], `${base}.md`, { type: 'text/markdown' }), new File([markdown], `${base}.txt`, { type: 'text/plain' })].find(accepts);
+    if (file) data = { title: doc.title, text, files: [file] };
+  }
+  prepared = { key, data };
+  return data;
+}
+
+async function copyInstead(doc: Doc, why: string): Promise<void> {
   try {
-    const ex = await loadExporter();
-    markdown = ex.exportMarkdown(doc);
-    const text = shareText(doc);
-    if (typeof navigator.share === 'function') {
-      const file = new File([markdown], `${ex.exportFileBase(doc)}.md`, { type: 'text/markdown' });
-      if (navigator.canShare?.({ files: [file] })) await navigator.share({ title: doc.title, text, files: [file] });
-      else await navigator.share({ title: doc.title, text: [doc.title, text].filter(Boolean).join('\n\n') });
-      return;
-    }
-    await copyWithToast(markdown, 'Copied as Markdown', 'Sharing isn’t available in this browser, so the document was copied instead.');
+    await copyWithToast((await loadExporter()).exportMarkdown(doc), 'Copied as Markdown', why);
+  } catch (err) {
+    fail('Couldn’t share the document', err);
+  }
+}
+
+async function openShareSheet(doc: Doc, data: ShareData, fresh = false): Promise<void> {
+  try {
+    await navigator.share(data);
   } catch (err) {
     const name = (err as { name?: string } | null)?.name;
     if (name === 'AbortError') return;
-    if (markdown) await copyWithToast(markdown, 'Copied as Markdown', 'The share sheet didn’t open, so the document was copied instead.');
-    else fail('Couldn’t share the document', err);
+    // Drawing the charts took longer than a tap counts for: one more tap opens the share sheet.
+    if (name === 'NotAllowedError' && !fresh) {
+      toast({ title: 'Ready to share', description: doc.title, duration: 20_000, action: { label: 'Share', onClick: () => void openShareSheet(doc, data, true) } });
+      return;
+    }
+    await copyInstead(doc, 'The share sheet didn’t open, so the document was copied instead.');
   }
+}
+
+export const canShare = (): boolean => typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+/** The system share sheet with the document as a web page (or text); copies it where there is none. */
+export async function shareDoc(doc: Doc): Promise<void> {
+  if (!canShare()) return copyInstead(doc, 'Sharing isn’t available in this browser, so the document was copied instead.');
+  let waiting = '';
+  const slow = window.setTimeout(() => (waiting = toast({ title: 'Preparing to share…', description: doc.title, duration: 0 })), 600);
+  let data: ShareData;
+  try {
+    data = await prepareShare(doc);
+  } catch (err) {
+    return fail('Couldn’t share the document', err);
+  } finally {
+    window.clearTimeout(slow);
+    if (waiting) useUI.getState().dismissToast(waiting);
+  }
+  await openShareSheet(doc, data);
 }
 
 const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));

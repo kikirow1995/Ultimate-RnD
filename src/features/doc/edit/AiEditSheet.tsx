@@ -7,11 +7,11 @@ import { EDIT_PRESETS, editDocument } from '@/ai/edit';
 import { paths } from '@/app/paths';
 import { DocRenderer } from '@/doc/DocRenderer';
 import type { TocItem } from '@/doc/toc';
-import { snapshotVersion, updateDoc } from '@/db/repo';
 import { countWords, truncate } from '@/lib/utils';
 import { useApiKey } from '@/stores/apiKey';
 import { toast } from '@/stores/ui';
 import type { Doc } from '@/types';
+import { applyEdit, undoEdit, type AppliedEdit } from '../lib/saveEdit';
 import { contentToApply } from '../logic/applyEdit';
 import { formatWordDelta } from '../logic/reading';
 import { extractSection } from '../logic/sections';
@@ -111,23 +111,34 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
     setPhase({ name: 'compose' });
   };
 
+  const undo = async (applied: AppliedEdit) => {
+    try {
+      const undone = await undoEdit(doc.id, applied);
+      toast(
+        undone
+          ? { title: 'Edit undone' }
+          : { title: 'Not undone', description: 'The document has changed since. The text from before the edit is in Versions.', tone: 'warning' },
+      );
+    } catch {
+      toast({ title: 'Couldn’t undo the edit', description: 'The text from before it is in Versions.', tone: 'danger' });
+    }
+  };
+
   const apply = async (result: Extract<Phase, { name: 'result' }>) => {
     if (saving) return;
-    const before = doc.content;
-    // If the document changed meanwhile (a follow-up finished, say), an edited section goes
-    // back into the text as it is now, not over it.
-    const { content } = contentToApply(result, before);
     setSaving(true);
     try {
-      await snapshotVersion(doc.id, `Before AI edit: ${truncate(instruction.trim(), 60)}`);
-      await updateDoc(doc.id, { content });
+      // If the document changed meanwhile (a follow-up finished, say), an edited section goes
+      // back into the text as it is now, not over it.
+      const applied = await applyEdit(doc.id, result, `Before AI edit: ${truncate(instruction.trim(), 60)}`);
       onClose();
+      if (!applied) return;
       setInstruction('');
       toast({
         title: 'Changes applied',
         description: 'The previous text is saved in Versions.',
         tone: 'success',
-        action: { label: 'Undo', onClick: () => void updateDoc(doc.id, { content: before }) },
+        action: { label: 'Undo', onClick: () => void undo(applied) },
       });
     } catch {
       toast({ title: 'Couldn’t save the changes', description: 'Please try again.', tone: 'danger' });

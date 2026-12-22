@@ -11,18 +11,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 vi.mock('@/ai/call', () => ({ callClaude: vi.fn(), callStructured: vi.fn() }));
 vi.mock('@/doc/blocks/mermaidValidate', () => ({ validateMermaidBlocks: vi.fn(async () => []) }));
-vi.mock('@/db/repo', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/db/repo')>()),
-  snapshotVersion: vi.fn(async () => undefined),
-  updateDoc: vi.fn(async () => undefined),
-}));
 
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MotionGlobalConfig } from 'motion/react';
 import { callClaude, type CallOptions } from '@/ai/call';
 import { editDocument } from '@/ai/edit';
-import { snapshotVersion, updateDoc } from '@/db/repo';
+import { db } from '@/db/db';
 import { SUMMARY_MARKER } from '@/ai/features/edit/prompt';
 import { extractToc } from '@/doc/toc';
 import { AiEditSheet } from '@/features/doc/edit/AiEditSheet';
@@ -210,11 +205,9 @@ describe('contentToApply', () => {
 });
 
 describe('AiEditSheet: the document changed while Claude worked', () => {
-  const update = vi.mocked(updateDoc);
-  const snapshot = vi.mocked(snapshotVersion);
-  beforeEach(() => {
-    update.mockClear();
-    snapshot.mockClear();
+  beforeEach(async () => {
+    await db.docs.clear();
+    await db.versions.clear();
   });
 
   it('applies a section edit to the current text, so a follow-up added meanwhile stays', async () => {
@@ -224,13 +217,16 @@ describe('AiEditSheet: the document changed while Claude worked', () => {
     await type('Rename it to Next steps and make it a checklist.');
     await preview();
     const now = paper(`${CONTENT}${FOLLOW_UP}`);
+    await db.docs.put(now);
     await act(async () => root.render(sheet(now)));
     await settle();
     expect(document.querySelector('[role="dialog"]')!.textContent).not.toContain(STALE);
     await act(async () => button('Apply changes').click());
     await settle();
-    expect(snapshot).toHaveBeenCalledTimes(1);
-    expect(update).toHaveBeenCalledWith('d1', { content: now.content.replace('## What to do next\n\n- Start now\n- Automate it', RENAMED) });
+    expect((await db.docs.get('d1'))?.content).toBe(now.content.replace('## What to do next\n\n- Start now\n- Automate it', RENAMED));
+    const versions = await db.versions.toArray();
+    expect(versions.map((v) => v.content)).toEqual([now.content]);
+    expect(versions[0].reason).toMatch(/^Before AI edit: Rename it/);
   });
 
   it('says so before a whole-document edit replaces newer text', async () => {

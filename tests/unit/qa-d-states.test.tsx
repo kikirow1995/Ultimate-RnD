@@ -95,10 +95,10 @@ describe('StatusBanners for a document that is still being written', () => {
     expect(el.textContent).toContain('Writing it up. It updates here as soon as it is ready.');
   });
 
-  it('has no link when there is no run to open', async () => {
-    const el = await mount(<StatusBanners doc={doc({ meta: {} })} />);
-    expect(el.textContent).toContain('This document is still being written');
-    expect(el.querySelector('a')).toBeNull();
+  it('does not wait for a run that is not there (an imported or very old document)', async () => {
+    const el = await mount(<StatusBanners doc={doc({ meta: undefined })} />);
+    expect(el.textContent).toBe('');
+    expect((await mount(<StatusBanners doc={doc({ meta: { jobId: 'j_gone' } as Doc['meta'] })} />)).textContent).toBe('');
   });
 });
 

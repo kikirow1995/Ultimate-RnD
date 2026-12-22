@@ -3,7 +3,8 @@ import { Library } from 'lucide-react';
 import { useScrollFraction } from '../hooks/scrollProgress';
 import { scrollToElement } from '../lib/dom';
 import { minutesLeft } from '../logic/reading';
-import { TocList } from './TocList';
+import { cn } from '@/lib/utils';
+import { SOURCES_ID, TocList, useActiveSection } from './TocList';
 
 /** Progress through the document: a bar, a percentage and the minutes still to read. */
 export function ReadingProgress({ readingMinutes }: { readingMinutes: number | undefined }) {
@@ -32,6 +33,8 @@ export function ReadingProgress({ readingMinutes }: { readingMinutes: number | u
 
 /** Desktop: the contents in a sticky right rail with scroll-spy and reading progress. */
 export function TocRail({ toc, version, readingMinutes, hasSources }: { toc: TocItem[]; version: unknown; readingMinutes: number | undefined; hasSources: boolean }) {
+  const active = useActiveSection(toc, version, hasSources);
+  const atSources = active === SOURCES_ID;
   return (
     <aside className="doc-chrome relative hidden xl:block" aria-label="Contents">
       <div className="sticky top-[calc(var(--safe-top)+84px)] flex max-h-[calc(100dvh-var(--safe-top)-108px)] flex-col pt-[34px]">
@@ -40,15 +43,16 @@ export function TocRail({ toc, version, readingMinutes, hasSources }: { toc: Toc
           <ReadingProgress readingMinutes={readingMinutes} />
         </div>
         <nav aria-label="Sections" className="mt-4 -mr-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-3 scrollbar-none">
-          <TocList toc={toc} version={version} />
+          <TocList toc={toc} active={active} />
         </nav>
         {hasSources && (
           <button
             type="button"
-            onClick={() => scrollToElement('doc-sources')}
-            className="mt-3 flex items-center gap-2 self-start rounded-lg py-1 text-[13px] font-medium text-fg-subtle transition-colors hover:text-fg"
+            onClick={() => scrollToElement(SOURCES_ID)}
+            aria-current={atSources ? 'location' : undefined}
+            className={cn('mt-3 flex items-center gap-2 self-start rounded-lg py-1 text-[13px] font-medium transition-colors hover:text-fg', atSources ? 'text-fg' : 'text-fg-subtle')}
           >
-            <Library size={14} aria-hidden />
+            <Library size={14} className={atSources ? 'text-accent-ink' : undefined} aria-hidden />
             Sources
           </button>
         )}

@@ -10,7 +10,7 @@ import './doc.css';
 export function DocPage({ docId }: { docId: string }) {
   const doc = useDoc(docId);
   if (doc === undefined) return <DocSkeleton />;
-  if (doc === null) return <DocMissing />;
+  if (doc === null) return <DocMissing docId={docId} />;
   if (doc.deletedAt) return <DocTrashed doc={doc} />;
   return <DocScreen doc={doc} />;
 }

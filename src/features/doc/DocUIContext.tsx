@@ -11,8 +11,8 @@ export type DocSheet = 'contents' | 'ai-edit' | 'versions' | 'deeper' | 'reading
 export interface DocUIState {
   panel: PanelTab | null;
   sheet: DocSheet | null;
-  /** The full-screen Markdown editor. */
-  editor: boolean;
+  /** The full-screen Markdown editor ('draft': opened on the unsaved text from last time). */
+  editor: boolean | 'draft';
   /** Sources shown in the phone citation sheet (every number of the tapped citation). */
   citation: number[] | null;
 }
@@ -23,7 +23,7 @@ export interface DocUIActions {
   closePanel: () => void;
   openSheet: (sheet: DocSheet) => void;
   closeSheet: () => void;
-  setEditor: (open: boolean) => void;
+  setEditor: (open: boolean | 'draft') => void;
   /** Show one source, or all of a citation group such as [2, 3]; null closes the sheet. */
   showCitation: (n: number | readonly number[] | null) => void;
 }
