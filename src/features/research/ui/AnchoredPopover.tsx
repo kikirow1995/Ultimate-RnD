@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { useLayer } from '@/components/ui/layers';
 
 /**
  * A popover pinned under (or above, when there is no room) a trigger element. Closes on
@@ -25,6 +26,7 @@ export function AnchoredPopover({
   label?: string;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const onTop = useLayer(open);
   const [pos, setPos] = useState<{ left: number; top: number; width: number; height: number; above: boolean } | null>(null);
 
   useLayoutEffect(() => {
@@ -63,8 +65,7 @@ export function AnchoredPopover({
       onClose();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
+      if (e.key === 'Escape' && onTop()) {
         onClose();
         anchorRef.current?.focus();
       }
@@ -75,7 +76,7 @@ export function AnchoredPopover({
       window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('keydown', onKey);
     };
-  }, [open, onClose, anchorRef]);
+  }, [open, onClose, anchorRef, onTop]);
 
   return createPortal(
     <AnimatePresence>

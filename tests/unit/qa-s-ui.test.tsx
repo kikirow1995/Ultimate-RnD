@@ -101,6 +101,56 @@ describe('Sheet focus', () => {
   });
 });
 
+describe('Escape', () => {
+  /** A sheet with a menu and a button that opens a second sheet. */
+  function Stack() {
+    const [outer, setOuter] = useState(true);
+    const [inner, setInner] = useState(false);
+    return (
+      <>
+        <Sheet open={outer} onClose={() => setOuter(false)} title="Outer">
+          <button type="button" onClick={() => setInner(true)}>
+            Open inner
+          </button>
+          <Menu items={[{ label: 'Rename', onSelect: () => {} }]}>
+            <button type="button">Options</button>
+          </Menu>
+        </Sheet>
+        <Sheet open={inner} onClose={() => setInner(false)} title="Inner">
+          <p>Inside</p>
+        </Sheet>
+      </>
+    );
+  }
+  const button = (name: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === name)!;
+  // Sheets animate out, so what counts is which ones were asked to close.
+  const open = () => ['Outer', 'Inner'].filter((t) => [...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent?.includes(t)));
+
+  it('closes only the sheet on top, then the one below', async () => {
+    await mount(<Stack />);
+    await act(async () => button('Open inner').click());
+    await wait(80);
+    expect(open()).toEqual(['Outer', 'Inner']);
+    await key('Escape');
+    await wait(600);
+    expect(open()).toEqual(['Outer']);
+    await key('Escape');
+    await wait(600);
+    expect(open()).toEqual([]);
+  });
+
+  it('closes a menu in a sheet and leaves the sheet', async () => {
+    await mount(<Stack />);
+    await act(async () => button('Options').click());
+    await wait(30);
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+    await key('Escape');
+    await wait(600);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(open()).toEqual(['Outer']);
+  });
+});
+
 describe('Menu keyboard', () => {
   it('moves focus through the items, selects with Enter and returns to the button', async () => {
     const chosen = vi.fn();

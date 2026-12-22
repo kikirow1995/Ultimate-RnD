@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/lib/hooks';
+import { useLayer } from './layers';
 import { Sheet } from './Sheet';
 
 export type MenuItem =
@@ -55,6 +56,8 @@ export function MenuPopover({
 }) {
   const isDesktop = useMediaQuery('(min-width: 640px)');
   const ref = useRef<HTMLDivElement>(null);
+  // On phones it is a sheet, which looks after itself.
+  const onTop = useLayer(open && isDesktop);
   // What had focus as it opened, read while rendering (before an item can take focus).
   const openedFrom = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -102,6 +105,7 @@ export function MenuPopover({
       if (ref.current && !ref.current.contains(e.target as Node)) latest.current.onClose();
     };
     const onKey = (e: KeyboardEvent) => {
+      if (!onTop()) return;
       const { onClose, items, active, selectable } = latest.current;
       if (e.key === 'Escape') {
         onClose();
@@ -140,7 +144,7 @@ export function MenuPopover({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onScroll);
     };
-  }, [open, isDesktop]);
+  }, [open, isDesktop, onTop]);
 
   const renderItems = (sheet: boolean) =>
     items.map((it, i) => {

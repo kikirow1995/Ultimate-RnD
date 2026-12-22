@@ -163,7 +163,8 @@ function CitePill({ numbers, group }: { numbers: number[]; group: number[] }) {
         onPointerEnter={onPillEnter}
         onPointerLeave={onPillLeave}
         onFocus={(e) => {
-          if (e.currentTarget.matches(':focus-visible') && !mode) open('peek');
+          // Where a tap opens a sheet, focus also lands here when that closes: no card then.
+          if (e.currentTarget.matches(':focus-visible') && !mode && !isTouchLike()) open('peek');
         }}
         onBlur={(e) => {
           if (mode === 'peek' && !card.current?.contains(e.relatedTarget as Node | null)) close();

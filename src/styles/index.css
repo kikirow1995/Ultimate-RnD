@@ -266,6 +266,9 @@
   html:has([data-bottom-bar]) {
     scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 124px);
   }
+  /* On large screens messages appear at the bottom right: above a bar there, and beside a document's Ask or Notes panel. */
+  html:has([data-bottom-bar]) { --toast-bottom: 104px; }
+  html:has([data-side-panel]) { --toast-right: 444px; }
   body {
     margin: 0;
     min-height: 100dvh;

@@ -33,6 +33,7 @@ export function SidePanel({ doc, onCitation }: { doc: Doc; onCitation: (n: numbe
       {ui.panel && (
         <motion.aside
           key="doc-panel"
+          data-side-panel
           aria-label={ui.panel === 'ask' ? 'Ask about this document' : 'Your notes'}
           initial={reduce ? { opacity: 0 } : { x: '100%' }}
           animate={reduce ? { opacity: 1 } : { x: 0 }}

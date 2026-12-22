@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, Info, Sparkles, X, XCircle } from 'lucide-react';
 import { useUI, type ToastTone } from '@/stores/ui';
@@ -23,7 +24,7 @@ const toneColor: Record<ToastTone, string> = {
   accent: 'text-accent-ink',
 };
 
-/** Renders toasts (top on phones, bottom-right on desktop). Mount once in the app shell. */
+/** Renders toasts (top on phones, bottom-right on desktop), above sheets and dialogs. Mount once in the app shell. */
 export function Toaster() {
   const toasts = useUI((s) => s.toasts);
   const dismiss = useUI((s) => s.dismissToast);
@@ -40,10 +41,12 @@ export function Toaster() {
   };
   const close = (id: string, card: Element | null) => {
     dismiss(id);
-    // Focus was on the toast: hand it to the page rather than leave it nowhere once the toast has gone.
+    // Focus was on the toast: hand it to the open sheet or the page rather than leave it nowhere once the toast has gone.
     requestAnimationFrame(() => {
       const active = document.activeElement;
-      if (!active || active === document.body || card?.contains(active)) document.getElementById('main')?.focus({ preventScroll: true });
+      if (active && active !== document.body && !card?.contains(active)) return;
+      const sheet = [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')].at(-1);
+      (sheet ?? document.getElementById('main'))?.focus({ preventScroll: true });
     });
   };
   // F8 (the usual key for this) jumps to the latest notification and its buttons.
@@ -54,13 +57,13 @@ export function Toaster() {
       cards?.[cards.length - 1]?.querySelector<HTMLElement>('button')?.focus();
     },
   });
-  return (
+  return createPortal(
     <div
       ref={list}
       role="region"
       aria-label="Notifications"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+10px)] z-[100] flex flex-col items-center gap-2 px-3 lg:top-auto lg:right-6 lg:bottom-6 lg:left-auto lg:items-end"
+      className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+10px)] z-[100] flex flex-col items-center gap-2 px-3 lg:top-auto lg:right-[var(--toast-right,24px)] lg:bottom-[var(--toast-bottom,24px)] lg:left-auto lg:items-end"
     >
       <AnimatePresence initial={false}>
         {toasts.map((t) => {
@@ -111,7 +114,8 @@ export function Toaster() {
           );
         })}
       </AnimatePresence>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

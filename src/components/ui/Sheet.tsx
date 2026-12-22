@@ -4,6 +4,7 @@ import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/lib/hooks';
+import { useLayer } from './layers';
 
 export type SheetSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
@@ -70,6 +71,7 @@ export function Sheet({
   const isDesktop = useMediaQuery('(min-width: 640px)');
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const onTop = useLayer(open);
   // The latest values, so re-rendering the parent (a new onClose each render, typing in a field)
   // never re-runs the open/close effect, which would move focus out and back.
   const latest = useRef({ onClose, dismissible });
@@ -92,10 +94,8 @@ export function Sheet({
     openCount++;
     document.documentElement.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && latest.current.dismissible) {
-        e.stopPropagation();
-        latest.current.onClose();
-      }
+      if (!onTop()) return;
+      if (e.key === 'Escape' && latest.current.dismissible) latest.current.onClose();
       if (e.key === 'Tab' && panelRef.current) {
         // Only what Tab can really reach: not the unchosen options of a group, nor anything hidden.
         const focusables = [...panelRef.current.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => el.tabIndex >= 0 && isRendered(el));
@@ -127,7 +127,7 @@ export function Sheet({
       const target = restoreTo?.isConnected && restoreTo !== document.body ? restoreTo : document.getElementById('main');
       target?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, onTop]);
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     if (dismissible && (info.offset.y > 120 || info.velocity.y > 600)) onClose();

@@ -22,7 +22,7 @@ export function StepLayout({
         {children}
       </div>
       {footer && (
-        <div className="glass hairline-t sticky bottom-0 z-10 pb-safe">
+        <div data-bottom-bar className="glass hairline-t sticky bottom-0 z-10 pb-safe">
           <div className={cn('mx-auto flex w-full flex-col items-stretch gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-center sm:px-8 sm:py-4', width)}>
             {footer}
           </div>
