@@ -95,7 +95,15 @@ export const summaryUpdateSchema = z.object({
   takeaways: z.array(z.string()).describe('3-6 takeaways for the whole document.'),
   newTags: z.array(z.string()).describe('0-2 additional lowercase tags for topics the new sections add.'),
 });
-export type SummaryUpdate = z.output<typeof summaryUpdateSchema>;
+
+/** After an update. */
+export const documentUpdateSchema = z.object({
+  title: z.string().describe('The current title, changed only where it is no longer right.'),
+  subtitle: z.string().describe('The current subtitle, changed only where it is no longer right.'),
+  summary: z.string().describe('2-3 sentences covering the document as it is now.'),
+  takeaways: z.array(z.string()).describe('3-6 takeaways for the document as it is now.'),
+  newTags: z.array(z.string()).describe('0-2 additional lowercase tags for subjects that are new.'),
+});
 
 /* ───────────────────────── Normalisers ───────────────────────── */
 

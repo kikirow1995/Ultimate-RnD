@@ -5,6 +5,9 @@
  * sections still points at the source the writer meant (prose and block JSON alike), a
  * version snapshot is taken first and the document shows it.
  *
+ * "Bring up to date": the document is rewritten, what is kept keeps its citations, and the
+ * version before is kept too.
+ *
  *   node tests/e2e/qa-r-deeper.e2e.mjs
  */
 import { Checks, expect, launch } from './harness.mjs';
@@ -122,7 +125,7 @@ await checks.step('go deeper: sections appended, sources merged and renumbered, 
 
   // Live: the hero says it is going deeper, the draft panel says it writes new sections.
   await app.reached('deeper', 40_000);
-  await page.getByText('Going deeper', { exact: true }).first().waitFor();
+  await page.getByText('Follow-up', { exact: true }).first().waitFor();
   await page.getByText('Writing the new sections').first().waitFor();
   const heroStatus = page.locator('section[aria-labelledby="mission-title"] [data-detail]');
   await heroStatus.filter({ hasText: /^Writing the new sections/ }).waitFor({ timeout: 5000 });
@@ -274,6 +277,136 @@ await checks.step('go deeper when the document is deleted mid-run: saved as its 
   expect(trashed.content === before.content, 'the trashed document was changed');
   await sleep(500);
   await app.snap('deeper-deleted-doc-desktop-light', { full: true });
+  app.assertNoErrors();
+  await app.close();
+});
+
+/* ───────────── Bring up to date ───────────── */
+
+/** The writer keeps the document's text, changes its first paragraph and says at the top what changed. */
+function updateHandler({ holdWriter = false } = {}) {
+  const respond = {};
+  const handler = qaHandler({ respond });
+  const plan = { originalUrls: new Set() };
+  // Five months on, the search finds other pages.
+  respond.research = async (req) => {
+    if (!lastUserText(req).includes('<update>')) return undefined;
+    return handler.base({ ...req, body: JSON.parse(JSON.stringify(req.body).split(ORIGINAL).join('Heat pump prices this winter')) });
+  };
+  respond.write = async (req) => {
+    const prompt = lastUserText(req);
+    if (!prompt.includes('This is an update.')) return undefined;
+    const old = prompt.split('Full text, with its citation numbers (they are in <sources>):\n')[1]?.split('\n</existing_document>')[0] ?? '';
+    const list = promptSources(req);
+    const fresh = list.find((s) => !plan.originalUrls.has(s.url));
+    const text = `## What has changed since then\n\n- Prices fell again, to about £2,850 for a typical home [${fresh.n}].\n\n${old}`;
+    plan.writer = { old, list, fresh, text };
+    const res = messageResponse(req, { model: req.body?.model, blocks: [{ thinking: 'Checking each figure.' }, { text }] });
+    if (!holdWriter) return res;
+    const t = chunkIndex(res, '"text_delta"');
+    return withMarks(res, { [t + 1]: 'hold-update' });
+  };
+  handler.plan = plan;
+  return handler;
+}
+
+/** Research from five months ago. */
+const makeOld = (app, id) => app.db((docId) => window.__urnd.db.docs.update(docId, { createdAt: Date.now() - 152 * 86_400_000, 'meta.generatedAt': Date.now() - 152 * 86_400_000 }), id);
+
+await checks.step('bring up to date: an old document is rewritten, keeps its citations and its old version (desktop, dark)', async () => {
+  const handler = updateHandler({ holdWriter: true });
+  const app = await openQa(browser, server.url, { device: 'desktop', theme: 'dark', handler });
+  const { page } = app;
+  const before = await firstDocument(app, handler);
+  await makeOld(app, before.id);
+
+  await app.go(`/doc/${before.id}`);
+  await page.locator('.urnd-prose').first().waitFor();
+  const note = page.getByRole('button', { name: '5 months old: bring up to date' });
+  await note.waitFor();
+  await sleep(300);
+  await app.snap('update-age-desktop-dark');
+  await note.click();
+  const sheet = page.getByRole('dialog', { name: 'Bring up to date' });
+  await sheet.getByText(/^Last researched on /).waitFor();
+  await sleep(350);
+  await app.snap('update-sheet-desktop-dark');
+  await sheet.getByRole('button', { name: 'Bring up to date' }).click(); // nothing has to be typed
+  await page.waitForURL(/#\/job\//, { timeout: 20_000 });
+  const id = jobIdOf(page);
+  await app.reached('update', 40_000);
+  await page.getByText('Update', { exact: true }).first().waitFor();
+  await page.getByRole('heading', { name: before.title }).first().waitFor();
+  await page.getByText('Updating the document').first().waitFor();
+  await app.snap('update-mission-desktop-dark');
+
+  // The document says so while it runs, and still shows what it said.
+  await app.go(`/doc/${before.id}`);
+  await page.getByText('Bringing this document up to date').waitFor();
+  expect((await page.getByRole('button', { name: 'bring up to date' }).count()) === 0, 'offers an update while one is running');
+  await sleep(300);
+  await app.snap('update-banner-desktop-dark');
+  await app.releaseStream('update');
+  const job = await waitJob(app, id, ['done'], 60_000);
+  expect(job.docId === before.id, 'the update filed a separate document');
+
+  // The open page changes by itself.
+  await page.getByRole('heading', { name: 'What has changed since then' }).waitFor();
+  expect((await page.getByText('Bringing this document up to date').count()) === 0, 'the banner stayed');
+  expect((await note.count()) === 0, 'still called old after the update');
+  await page.getByText(/^· updated just now$/).waitFor();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await sleep(400);
+  await app.snap('update-doc-desktop-dark');
+
+  const after = await app.db((docId) => window.__urnd.db.docs.get(docId), before.id);
+  const { fresh, old, list } = handler.plan.writer;
+  // What was kept cites the same pages with the same numbers; the new page comes after them.
+  expect(after.content.endsWith(before.content.trim() + '\n'), 'the text that was kept is not what it was');
+  expect(JSON.stringify(citedUrls(old, list)) === JSON.stringify(citedUrls(before.content, before.sources)), 'the writer saw other citations than the document has');
+  const added = after.sources.find((s) => s.url === fresh.url);
+  expect(added.cited && added.n > Math.max(...before.sources.map((s) => s.n)), `new source: ${JSON.stringify(added)}`);
+  const versions = await app.db((docId) => window.__urnd.db.versions.where('docId').equals(docId).toArray(), before.id);
+  expect(versions.length === 1 && versions[0].content === before.content, 'the old version was not kept');
+  await app.go(`/job/${id}`);
+  await page.getByRole('heading', { name: 'Brought up to date' }).waitFor();
+  await sleep(500);
+  await app.snap('update-done-desktop-dark');
+  app.assertNoErrors();
+  await app.close();
+});
+
+await checks.step('bring up to date from the phone: the menu, Customise and the composer (phone, light)', async () => {
+  const handler = updateHandler();
+  const app = await openQa(browser, server.url, { device: 'phone', theme: 'light', handler });
+  const { page } = app;
+  const before = await firstDocument(app, handler);
+  await makeOld(app, before.id);
+  await app.go(`/doc/${before.id}`);
+  await page.locator('.urnd-prose').first().waitFor();
+  await sleep(300);
+  await app.snap('update-age-phone-light');
+  await page.getByRole('button', { name: 'More', exact: true }).first().click();
+  await page.getByRole('menuitem', { name: 'Bring up to date' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Bring up to date' });
+  await sheet.getByRole('textbox', { name: 'Anything to look at in particular?' }).fill('Prices');
+  await sleep(400);
+  await app.snap('update-sheet-phone-light');
+  await sheet.getByRole('button', { name: 'Customise' }).click();
+  await page.waitForURL(/#\/new/);
+  await page.getByRole('heading', { name: 'Bring it up to date' }).waitFor();
+  expect((await page.locator('#research-topic').count()) === 0, 'an update asks for a topic');
+  expect((await page.locator('#research-instructions').inputValue()) === 'Prices', 'the focus was lost');
+  expect((await page.getByRole('switch', { name: 'Search the web' }).count()) === 0, 'web search can be turned off for an update');
+  await sleep(300);
+  await app.snap('update-composer-phone-light', { full: true });
+  await page.getByRole('button', { name: 'Bring up to date', exact: true }).last().click();
+  await page.waitForURL(/#\/job\//, { timeout: 20_000 });
+  const job = await waitJob(app, jobIdOf(page), ['done'], 60_000);
+  expect(job.request.append?.mode === 'update' && job.docId === before.id, `append ${JSON.stringify(job.request.append)}, doc ${job.docId}`);
+  await page.getByRole('heading', { name: 'Brought up to date' }).waitFor();
+  await sleep(500);
+  await app.snap('update-done-phone-light', { full: true });
   app.assertNoErrors();
   await app.close();
 });

@@ -9,6 +9,7 @@ import { getSettings, useSettings } from '@/stores/settings';
 import { toast, useUI } from '@/stores/ui';
 import { useModelInfo } from '@/lib/modelsLive';
 import { useHotkeys } from '@/lib/hooks';
+import { cn } from '@/lib/utils';
 import { haptic } from '@/pwa/system';
 import { launchResearch } from './actions';
 import { useComposer } from './composer/useComposer';
@@ -40,6 +41,8 @@ export function NewResearchPage() {
   const topicRef = useRef<HTMLTextAreaElement>(null);
   const mounted = useRef(true);
   const deepen = !!state.appendToDocId;
+  const update = deepen && !!state.update;
+  const newDocument = () => dispatch({ type: 'patch', patch: { appendToDocId: undefined, update: undefined } });
 
   useEffect(() => {
     mounted.current = true;
@@ -56,7 +59,7 @@ export function NewResearchPage() {
     let live = true;
     void db.docs.get(id).then((doc) => {
       if (!live || (doc && !doc.deletedAt)) return;
-      dispatch({ type: 'patch', patch: { appendToDocId: undefined } });
+      dispatch({ type: 'patch', patch: { appendToDocId: undefined, update: undefined } });
       toast({ title: 'That document is no longer here', description: 'This research will create a new document instead.' });
     });
     return () => {
@@ -119,24 +122,29 @@ export function NewResearchPage() {
 
   return (
     <div className="min-h-dvh">
-      <ComposerTopBar title={deepen ? 'Go deeper' : 'New research'} onClose={close} onSaveDefaults={saveDefaults} onResetDefaults={resetDefaults} />
+      <ComposerTopBar title={update ? 'Bring up to date' : deepen ? 'Go deeper' : 'New research'} onClose={close} onSaveDefaults={saveDefaults} onResetDefaults={resetDefaults} />
 
       <div className="mx-auto max-w-[760px] px-4 pt-3 pb-[calc(var(--safe-bottom)+136px)] sm:px-6 sm:pt-8">
-        {state.appendToDocId && <DeepenBanner docId={state.appendToDocId} onExit={() => dispatch({ type: 'patch', patch: { appendToDocId: undefined } })} />}
+        {state.appendToDocId && <DeepenBanner docId={state.appendToDocId} update={update} onExit={newDocument} />}
 
-        <TopicField
-          value={state.topic}
-          onChange={(topic) => dispatch({ type: 'patch', patch: { topic } })}
-          error={shown.topic}
-          deepen={deepen}
-          templateId={state.templateId}
-          inputRef={topicRef}
-        />
+        {update ? (
+          <h1 className="animate-fade-up font-display text-[34px] leading-[1.04] font-medium tracking-[-0.025em] text-balance text-fg sm:text-[46px]">Bring it up to date</h1>
+        ) : (
+          <TopicField
+            value={state.topic}
+            onChange={(topic) => dispatch({ type: 'patch', patch: { topic } })}
+            error={shown.topic}
+            deepen={deepen}
+            templateId={state.templateId}
+            inputRef={topicRef}
+          />
+        )}
 
-        <div className="mt-11 flex flex-col gap-12">
-          <InstructionsField value={state.instructions} onChange={(instructions) => dispatch({ type: 'patch', patch: { instructions } })} />
+        <div className={cn('flex flex-col gap-12', update ? 'mt-7' : 'mt-11')}>
+          <InstructionsField update={update} value={state.instructions} onChange={(instructions) => dispatch({ type: 'patch', patch: { instructions } })} />
           {!deepen && <TemplatePicker value={state.templateId} onChange={(templateId) => dispatch({ type: 'patch', patch: { templateId } })} />}
-          <DepthPicker value={state.depth} onChange={(d) => dispatch({ type: 'depth', value: d })} />
+          {/* An updated document stays about as long as it is. */}
+          {!update && <DepthPicker value={state.depth} onChange={(d) => dispatch({ type: 'depth', value: d })} />}
           <TeamSection state={state} dispatch={dispatch} focusModels={focusModels} />
           {!deepen && (
             <DestinationPicker
@@ -156,7 +164,7 @@ export function NewResearchPage() {
         </div>
       </div>
 
-      <ActionBar cost={estimate.cost} time={estimate.time} label={deepen ? 'Go deeper' : 'Start research'} starting={starting} onStart={start} />
+      <ActionBar cost={estimate.cost} time={estimate.time} label={update ? 'Bring up to date' : deepen ? 'Go deeper' : 'Start research'} starting={starting} onStart={start} />
       <NoKeySheet open={noKey} onClose={() => setNoKey(false)} onConnect={connect} />
     </div>
   );

@@ -59,13 +59,18 @@ export interface FactCheckInput {
   draft: string;
   sources: Source[];
   findings: AgentFindings[];
+  /** For an update: the text the draft replaces, with the same citation numbers. */
+  earlier?: string;
 }
 
-export function factCheckUserContent({ draft, sources, findings }: FactCheckInput): string {
+export function factCheckUserContent({ draft, sources, findings, earlier }: FactCheckInput): string {
   return [
     tagged('sources', sources.length ? sourceListText(sources) : 'None.'),
+    ...(earlier ? [tagged('earlier_version', earlier)] : []),
     tagged('findings', findings.map((f) => tagged('agent', f.findings, { name: f.brief.name })).join('\n\n')),
     tagged('draft', draft),
-    'Check the draft against the findings and return your edits.',
+    earlier
+      ? 'The draft brings <earlier_version> up to date. What it keeps from there is supported by that version’s own sources: leave it alone unless the findings contradict it. Check everything else against the findings, and that no figure the findings replace is still in the draft as current. Return your edits.'
+      : 'Check the draft against the findings and return your edits.',
   ].join('\n\n');
 }

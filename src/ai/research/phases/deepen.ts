@@ -4,6 +4,7 @@
  * (the new sections' citation numbers are rewritten to match), the summary and takeaways
  * are refreshed and the job id is recorded in meta.followUpJobIds, all in one transaction.
  */
+import type { z } from 'zod';
 import { callStructured } from '@/ai/call';
 import { db } from '@/db/db';
 import { mergeSources, snapshotVersion, updateDoc } from '@/db/repo';
@@ -15,22 +16,25 @@ import { attemptTwice, type JobContext } from '../context';
 import { isStop, toFriendly } from '../errors';
 import { findAppendTarget } from '../existing';
 import { FINALIZE_SYSTEM, summaryUpdateUserContent } from '../prompts/finalize';
-import { normalizeList, normalizeTags, oneLine, summaryUpdateSchema, type SummaryUpdate } from '../schemas';
+import { normalizeList, normalizeTags, oneLine, summaryUpdateSchema } from '../schemas';
 import { renumberForDocument } from '../sources';
 import { finalizePhase, markDone } from './finalize';
 
 const MAX_NEW_TAGS = 2;
 
 /** Up to two suggested tags the document doesn't have yet (its own tags are left as they are). */
-function newTags(current: string[], suggested: string[]): string[] {
+export function newTags(current: string[], suggested: string[]): string[] {
   const have = new Set(current.map((t) => t.toLowerCase()));
   return normalizeTags(suggested, 6)
     .filter((t) => !have.has(t))
     .slice(0, MAX_NEW_TAGS);
 }
 
-/** Ask the utility model to bring the summary and takeaways up to date. Never fails the run. */
-async function refreshSummary(ctx: JobContext, doc: Doc, newContent: string): Promise<SummaryUpdate | null> {
+/**
+ * Ask the utility model to bring the summary and takeaways of a changed document up to date.
+ * Never fails the run: without an answer the document keeps the ones it has.
+ */
+export async function refreshSummary<T>(ctx: JobContext, doc: Doc, ask: { content: string; schema: z.ZodType<T>; schemaName: string }): Promise<T | null> {
   const { request } = ctx;
   ctx.detail('Updating the summary');
   try {
@@ -43,21 +47,9 @@ async function refreshSummary(ctx: JobContext, doc: Doc, newContent: string): Pr
         effort: capEffort(request.effort, 'medium'),
         maxTokens: 16_000,
         system: FINALIZE_SYSTEM,
-        messages: [
-          {
-            role: 'user',
-            content: summaryUpdateUserContent({
-              title: doc.title,
-              summary: doc.summary,
-              takeaways: doc.takeaways,
-              tags: doc.tags,
-              followUp: [request.topic, request.instructions?.trim()].filter(Boolean).join('\n\n'),
-              newContent: removeCitations(newContent),
-            }),
-          },
-        ],
-        schema: summaryUpdateSchema,
-        schemaName: 'summary_update',
+        messages: [{ role: 'user', content: ask.content }],
+        schema: ask.schema,
+        schemaName: ask.schemaName,
         signal: ctx.signal,
         ...ctx.notices('The librarian'),
       }),
@@ -71,17 +63,21 @@ async function refreshSummary(ctx: JobContext, doc: Doc, newContent: string): Pr
   }
 }
 
+/** The document can't be changed any more: what was written becomes a document of its own, next to it. */
+export async function saveSeparately(ctx: JobContext, why: string): Promise<void> {
+  ctx.log('warn', why);
+  await finalizePhase(ctx);
+}
+
+const DELETED = 'The document this research was extending has been deleted, so the new sections were saved as a separate document.';
+
 const countSections = (markdown: string) => markdown.match(/^##[ \t]/gm)?.length ?? 0;
 
 export async function deepenFinalizePhase(ctx: JobContext): Promise<void> {
   const { job, request } = ctx;
   ctx.enter('finalizing', 'finalize');
   const target = await findAppendTarget(request.append?.docId);
-  if (!target) {
-    ctx.log('warn', 'The document this research was extending has been deleted, so the new sections were saved as a separate document.');
-    await finalizePhase(ctx);
-    return;
-  }
+  if (!target) return saveSeparately(ctx, DELETED);
   if (target.meta?.followUpJobIds?.includes(job.id)) {
     await ctx.commit(async () => target, (doc) => markDone(ctx, doc, `Added the new sections to “${doc.title}”`));
     return;
@@ -90,7 +86,18 @@ export async function deepenFinalizePhase(ctx: JobContext): Promise<void> {
 
   // The new sections numbered on their own, with only the sources they cite.
   const local = renumberForDocument(job.draft ?? '', job.sources, { evidence: new Set(), maxUncited: 0 });
-  const update = await refreshSummary(ctx, target, local.content);
+  const update = await refreshSummary(ctx, target, {
+    content: summaryUpdateUserContent({
+      title: target.title,
+      summary: target.summary,
+      takeaways: target.takeaways,
+      tags: target.tags,
+      followUp: [request.topic, request.instructions?.trim()].filter(Boolean).join('\n\n'),
+      newContent: removeCitations(local.content),
+    }),
+    schema: summaryUpdateSchema,
+    schemaName: 'summary_update',
+  });
   ctx.checkpoint();
   ctx.detail('Adding the new sections');
 
@@ -134,8 +141,5 @@ export async function deepenFinalizePhase(ctx: JobContext): Promise<void> {
     markDone(ctx, doc, `Added ${what} to “${doc.title}”`);
   });
 
-  if (!outcome) {
-    ctx.log('warn', 'The document this research was extending has been deleted, so the new sections were saved as a separate document.');
-    await finalizePhase(ctx);
-  }
+  if (!outcome) await saveSeparately(ctx, DELETED);
 }

@@ -4,10 +4,12 @@
  * finished agents' findings are reused, unfinished agents run again, an unfinished draft is
  * written again from scratch, and a document that was already saved is never saved twice.
  */
+import { isUpdate } from '@/lib/updating';
 import type { Job, JobPhase } from '@/types';
 import type { JobContext } from './context';
 import { deepenFinalizePhase } from './phases/deepen';
 import { finalizePhase } from './phases/finalize';
+import { updateFinalizePhase } from './phases/update';
 import { planPhase } from './phases/plan';
 import { researchPhase } from './phases/research';
 import { reviewPhase } from './phases/review';
@@ -30,5 +32,6 @@ export async function runPipeline(ctx: JobContext): Promise<void> {
   ctx.checkpoint();
   if (pending(job, 'review')) await reviewPhase(ctx);
   ctx.checkpoint();
-  await (job.kind === 'deepen' ? deepenFinalizePhase(ctx) : finalizePhase(ctx));
+  const finish = isUpdate(job) ? updateFinalizePhase : job.kind === 'deepen' ? deepenFinalizePhase : finalizePhase;
+  await finish(ctx);
 }

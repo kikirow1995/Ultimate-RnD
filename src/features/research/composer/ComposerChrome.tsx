@@ -1,4 +1,4 @@
-import { Clock, Coins, MoreHorizontal, RotateCcw, Save, Sparkles, Telescope, X } from 'lucide-react';
+import { Clock, Coins, MoreHorizontal, RefreshCw, RotateCcw, Save, Sparkles, Telescope, X } from 'lucide-react';
 import type { ID } from '@/types';
 import { Button, IconButton, Kbd, Menu, Skeleton } from '@/components/ui';
 import { DocCover } from '@/components/Brand';
@@ -50,8 +50,8 @@ export function ComposerTopBar({
   );
 }
 
-/** "Going deeper on <doc>" - shown when the composer will add to an existing document. */
-export function DeepenBanner({ docId, onExit }: { docId: ID; onExit: () => void }) {
+/** "Going deeper on <doc>" - shown when the composer will add to an existing document, or bring it up to date. */
+export function DeepenBanner({ docId, update, onExit }: { docId: ID; update: boolean; onExit: () => void }) {
   const doc = useDoc(docId);
   return (
     <div className="mb-7 flex animate-fade-up items-center gap-3 rounded-[20px] border border-accent/25 bg-accent-soft/50 p-2.5 pr-2">
@@ -62,11 +62,11 @@ export function DeepenBanner({ docId, onExit }: { docId: ID; onExit: () => void 
       )}
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-[12px] font-semibold tracking-wide text-accent-ink uppercase">
-          <Telescope size={13} aria-hidden />
-          Going deeper on
+          {update ? <RefreshCw size={13} aria-hidden /> : <Telescope size={13} aria-hidden />}
+          {update ? 'Bringing up to date' : 'Going deeper on'}
         </p>
         <p className="truncate text-[15px] font-semibold text-fg">{doc ? doc.title : doc === null ? 'A document that no longer exists' : '…'}</p>
-        <p className="text-[12.5px] text-fg-subtle">New sections are added to this document. The current version is kept in its history.</p>
+        <p className="text-[12.5px] text-fg-subtle">{update ? 'What has changed is rewritten.' : 'New sections are added to this document.'} The current version is kept in its history.</p>
       </div>
       <IconButton icon={X} label="Start a new document instead" size="sm" onClick={onExit} />
     </div>

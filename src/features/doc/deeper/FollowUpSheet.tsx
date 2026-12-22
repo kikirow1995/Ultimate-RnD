@@ -1,19 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { LucideIcon } from 'lucide-react';
-import { Bot, Brain, Coins, Cpu, KeyRound, SlidersHorizontal, Telescope } from 'lucide-react';
+import { Bot, Brain, CalendarClock, Coins, Cpu, KeyRound, RefreshCw, SlidersHorizontal, Telescope } from 'lucide-react';
 import { Button, Chip, Sheet, Textarea } from '@/components/ui';
 import { describeError } from '@/ai/client';
 import { startDeepen } from '@/ai/jobs';
+import { rewriteBlocker } from '@/ai/research/existing';
 import { paths } from '@/app/paths';
 import type { TocItem } from '@/doc/toc';
+import { prefillFromRequest } from '@/features/research/lib/request';
 import { liveModelInfo } from '@/lib/modelsLive';
+import { researchedAt } from '@/lib/updating';
+import { formatDate } from '@/lib/utils';
 import { requestNotificationPermission } from '@/pwa/system';
 import { useApiKey } from '@/stores/apiKey';
 import { getSettings, useSettings } from '@/stores/settings';
 import { toast, useUI } from '@/stores/ui';
 import type { Doc } from '@/types';
-import { buildDeepenRequest, teamSummary } from '../logic/deepen';
+import { buildDeepenRequest, buildUpdateRequest, teamSummary } from '../logic/deepen';
 import { deeperSuggestions } from '../logic/suggestions';
 
 function Pill({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
@@ -25,16 +29,45 @@ function Pill({ icon: Icon, children }: { icon: LucideIcon; children: string }) 
   );
 }
 
+const COPY = {
+  deeper: {
+    icon: Telescope,
+    title: 'Go deeper',
+    description: 'A research team looks into a follow-up and adds new sections and sources to this document.',
+    label: 'What should the team look into?',
+    placeholder: 'For example: how do these findings apply to small businesses in Europe?',
+    start: 'Start research',
+  },
+  update: {
+    icon: RefreshCw,
+    title: 'Bring up to date',
+    description: 'A research team checks this document against current sources and rewrites what has changed. It says at the top what that was, and the version you have now is kept.',
+    label: 'Anything to look at in particular?',
+    placeholder: 'Optional. For example: prices, new models or changes in the law',
+    start: 'Bring up to date',
+  },
+};
+
+/** For documents an update can't rewrite. */
+const ADDS_INSTEAD = {
+  long: 'This document is too long to rewrite in one go, so what has changed is added at the end as new sections.',
+  references: 'This document has its own list of references, so its text stays as it is and what has changed is added at the end as new sections.',
+};
+
 /**
- * "Go deeper": a follow-up question researched by a team with your default settings. The
- * new sections and sources are added to this document; "Customise" opens the full composer.
+ * A run on this document by a team with your default settings. "Go deeper" researches a
+ * follow-up question and adds sections; "Bring up to date" has the document checked and
+ * rewritten. "Customise" opens the full composer.
  */
-export function GoDeeperSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocItem[]; open: boolean; onClose: () => void }) {
+export function FollowUpSheet({ mode, doc, toc, open, onClose }: { mode: 'deeper' | 'update'; doc: Doc; toc: TocItem[]; open: boolean; onClose: () => void }) {
+  const copy = COPY[mode];
+  const update = mode === 'update';
   const [, navigate] = useLocation();
   const hasKey = !!useApiKey();
   const defaults = useSettings((s) => s.defaults);
   const team = useMemo(() => teamSummary(defaults), [defaults]);
-  const suggestions = useMemo(() => deeperSuggestions(toc, doc.takeaways ?? []), [toc, doc.takeaways]);
+  const suggestions = useMemo(() => (update ? [] : deeperSuggestions(toc, doc.takeaways ?? [])), [update, toc, doc.takeaways]);
+  const blocker = useMemo(() => (update && open ? rewriteBlocker(doc) : undefined), [update, open, doc]);
   const [question, setQuestion] = useState('');
   const [starting, setStarting] = useState(false);
 
@@ -42,16 +75,21 @@ export function GoDeeperSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocI
     if (open) setStarting(false);
   }, [open]);
 
+  const request = () => {
+    const { defaults: d } = getSettings();
+    const model = liveModelInfo(d.models.research);
+    return update ? buildUpdateRequest(doc, question, d, model, !blocker) : buildDeepenRequest(doc.id, question, d, model);
+  };
+
+  const ready = hasKey && (update || !!question.trim());
   const start = async () => {
-    const q = question.trim();
-    if (!q || starting) return;
+    if (!ready || starting) return;
     setStarting(true);
     const settings = getSettings();
     // Ask while we still have the tap, so the "done" notification can be shown later.
     if (settings.notifyOnComplete) void requestNotificationPermission();
     try {
-      const request = buildDeepenRequest(doc.id, q, settings.defaults, liveModelInfo(settings.defaults.models.research));
-      const jobId = await startDeepen(doc.id, request);
+      const jobId = await startDeepen(doc.id, request());
       onClose();
       setQuestion('');
       navigate(paths.job(jobId));
@@ -63,7 +101,7 @@ export function GoDeeperSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocI
   };
 
   const customise = () => {
-    useUI.getState().setComposerPrefill({ topic: question.trim() || doc.title, appendToDocId: doc.id });
+    useUI.getState().setComposerPrefill(update ? prefillFromRequest(request()) : { topic: question.trim() || doc.title, appendToDocId: doc.id });
     onClose();
     navigate(paths.newResearch);
   };
@@ -72,16 +110,16 @@ export function GoDeeperSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocI
     <Sheet
       open={open}
       onClose={onClose}
-      title="Go deeper"
-      description="A research team looks into a follow-up and adds new sections and sources to this document."
+      title={copy.title}
+      description={blocker ? ADDS_INSTEAD[blocker] : copy.description}
       size="md"
       footer={
         <>
           <Button variant="ghost" icon={SlidersHorizontal} onClick={customise} className="mr-auto">
             Customise
           </Button>
-          <Button variant="primary" icon={Telescope} loading={starting} disabled={!question.trim() || !hasKey} onClick={() => void start()}>
-            Start research
+          <Button variant="primary" icon={copy.icon} loading={starting} disabled={!ready} onClick={() => void start()}>
+            {copy.start}
           </Button>
         </>
       }
@@ -98,12 +136,18 @@ export function GoDeeperSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocI
             </p>
           </div>
         )}
+        {update && (
+          <p className="flex items-center gap-2 text-[14px] text-fg-muted">
+            <CalendarClock size={16} className="shrink-0 text-fg-subtle" aria-hidden />
+            Last researched on {formatDate(researchedAt(doc))}
+          </p>
+        )}
         <div>
-          <label htmlFor="doc-deeper-q" className="text-[13px] font-medium text-fg-muted">
-            What should the team look into?
+          <label htmlFor={`doc-${mode}-q`} className="text-[13px] font-medium text-fg-muted">
+            {copy.label}
           </label>
           <Textarea
-            id="doc-deeper-q"
+            id={`doc-${mode}-q`}
             data-autofocus
             rows={3}
             maxHeight={200}
@@ -112,7 +156,7 @@ export function GoDeeperSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocI
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void start();
             }}
-            placeholder="For example: how do these findings apply to small businesses in Europe?"
+            placeholder={copy.placeholder}
             className="mt-1.5 min-h-[92px] text-base sm:text-[14.5px]"
           />
         </div>

@@ -29,7 +29,10 @@ export function todayLine(now: Date): string {
   return `Today's date: ${long} (${iso}).`;
 }
 
-/** What a follow-up ("go deeper") run needs to know about the document it extends. */
+/** 12 March 2026 */
+export const longDate = (at: number): string => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+/** What a run needs to know about the document it adds to or brings up to date. */
 export interface ExistingDoc {
   title: string;
   subtitle?: string;
@@ -39,15 +42,34 @@ export interface ExistingDoc {
   outline: string[];
   /** The full text with citation markers removed, when it is short enough to include. */
   body?: string;
+  /** Set when the run rewrites the document instead of adding to it. */
+  update?: {
+    /** When it was last researched. */
+    since: number;
+    words: number;
+    /** What it was written for. */
+    request?: string;
+    /** `body` has its citation markers, with the numbers of this run's source list. */
+    cited?: boolean;
+    /** Long tables that `body` only has stand-ins for. */
+    tables?: number;
+  };
+}
+
+function bodyLabel({ update }: ExistingDoc): string {
+  if (update?.cited) return 'Full text, with its citation numbers (they are in <sources>):';
+  return update ? 'Full text (citation numbers removed):' : 'Full text (citation numbers removed; for context only, do not cite it):';
 }
 
 export function existingDocText(doc: ExistingDoc, withBody: boolean): string {
   const lines = [`Title: ${doc.title}`];
   if (doc.subtitle) lines.push(`Subtitle: ${doc.subtitle}`);
+  if (doc.update) lines.push(`Last researched: ${longDate(doc.update.since)}`);
+  if (doc.update?.request) lines.push('Written for this request:', doc.update.request);
   if (doc.summary) lines.push(`Summary: ${doc.summary}`);
   if (doc.takeaways?.length) lines.push('Key takeaways:', ...doc.takeaways.map((t) => `- ${t}`));
   lines.push('Current outline:', ...(doc.outline.length ? doc.outline : ['(no sections)']));
-  if (withBody && doc.body) lines.push('', 'Full text (citation numbers removed; for context only, do not cite it):', doc.body);
+  if (withBody && doc.body) lines.push('', bodyLabel(doc), doc.body);
   return lines.join('\n');
 }
 
@@ -64,9 +86,11 @@ export function templateText(template: ResearchTemplate): string {
 }
 
 /** The length target. A follow-up only writes the sections that are added, so its target is for those. */
-export function depthText(depth: Depth, followUp = false): string {
+export function depthText(depth: Depth, existing?: ExistingDoc): string {
   const p = DEPTH_PRESETS[depth] ?? DEPTH_PRESETS.standard;
-  if (followUp)
+  if (existing?.update)
+    return `The document has about ${existing.update.words.toLocaleString('en-GB')} words now. Keep it about that long: a little longer where there is more to say, shorter where something no longer matters.`;
+  if (existing)
     return `${p.label}: about ${p.words} words of new prose in total for the new sections (the existing document and interactive blocks don't count). Write less if the follow-up question is narrow.`;
   return `${p.label}: ${p.blurb} The finished document should be about ${p.words} words of prose (interactive blocks not counted).`;
 }

@@ -128,8 +128,8 @@ describe('progress estimate', () => {
     expect(wordTarget('deep')).toBe(5250);
     expect(approxWords(620)).toBe(100);
     // "Go deeper" runs write about half as much.
-    expect(writeFraction(Math.round(1375 * 6.2), 'standard', 'deepen')).toBe(0.95);
-    expect(writeFraction(Math.round(1375 * 6.2), 'standard', 'research')).toBeCloseTo(0.5, 2);
+    expect(writeFraction(Math.round(1375 * 6.2), 'standard', true)).toBe(0.95);
+    expect(writeFraction(Math.round(1375 * 6.2), 'standard', false)).toBeCloseTo(0.5, 2);
   });
 });
 

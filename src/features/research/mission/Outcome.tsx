@@ -7,8 +7,9 @@ import { Button } from '@/components/ui';
 import { useDoc, useFolderPath } from '@/db/hooks';
 import { paths } from '@/app/paths';
 import { useModelInfo } from '@/lib/modelsLive';
+import { isUpdate } from '@/lib/updating';
 import { cn, formatUsd } from '@/lib/utils';
-import { approxWords } from '../lib/progress';
+import { approxWords, doneHeading } from '../lib/progress';
 import { formatTook } from '../lib/estimate';
 import { classifyJobError } from '../lib/errors';
 import { modelInPhase } from '../lib/request';
@@ -111,8 +112,10 @@ export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elaps
   const doc = useDoc(job.docId);
   const path = useFolderPath(doc ? doc.folderId : undefined);
   const missing = doc === null || !!doc?.deletedAt;
-  // A follow-up whose document was deleted meanwhile is filed as a document of its own.
-  const deepen = job.kind === 'deepen' && job.docId === job.request.append?.docId;
+  // A follow-up whose document was deleted (or, for an update, edited) meanwhile is filed as a document of its own.
+  const separate = job.kind === 'deepen' && job.docId !== job.request.append?.docId;
+  const deepen = job.kind === 'deepen' && !separate;
+  const update = deepen && isUpdate(job);
   const words = deepen && job.added ? job.added.words : (doc?.wordCount ?? approxWords(job.draft?.length ?? 0));
   return (
     <section className="relative isolate animate-fade-up overflow-hidden rounded-[28px] border border-success/25 bg-surface px-5 pt-7 pb-6 text-center shadow-card sm:px-8">
@@ -123,14 +126,14 @@ export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elaps
         {job.emoji ?? '📄'}
       </span>
       <h2 className="font-display text-[28px] leading-tight font-medium tracking-[-0.02em] text-fg sm:text-[32px]">
-        {deepen ? 'New sections added' : 'Your document is ready'}
+        {separate ? 'Your document is ready' : doneHeading(job)}
       </h2>
       {missing ? (
         <p className="mt-1.5 text-[14px] text-fg-muted">The document has since been deleted. Look in the Bin if you want it back.</p>
       ) : (
         <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-1.5 text-[14px] text-fg-muted">
           <FolderOpen size={15} className="text-fg-subtle" aria-hidden />
-          {deepen ? (doc ? `Added to “${doc.title}” in` : 'Added in') : 'Filed in'}
+          {deepen ? (doc ? `${update ? '' : 'Added to '}“${doc.title}” in` : 'Added in') : 'Filed in'}
           {doc && path ? (
             <Link href={paths.library(doc.folderId)} className="font-semibold text-fg underline-offset-4 hover:underline">
               {path.length ? path.map((f) => f.name).join(' › ') : 'Library'}
@@ -140,9 +143,16 @@ export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elaps
           )}
         </p>
       )}
+      {(update || separate) && !missing && (
+        <p className="mx-auto mt-1.5 max-w-[460px] text-[13px] leading-snug text-pretty text-fg-subtle">
+          {update
+            ? 'The version before it is kept under Versions.'
+            : 'The document it was for was edited or deleted while this ran, so this is a document of its own.'}
+        </p>
+      )}
       <dl className="mx-auto mt-5 grid max-w-[560px] grid-cols-4 gap-1.5 sm:gap-2">
         <Stat icon={Globe} label={deepen && job.added ? 'New sources' : 'Sources'} value={deepen && job.added ? job.added.sources : job.sources.length} />
-        <Stat icon={FileText} label={deepen && job.added ? 'New words' : 'Words'} value={words ? words.toLocaleString('en-GB') : '—'} />
+        <Stat icon={FileText} label={deepen && !update && job.added ? 'New words' : 'Words'} value={words ? words.toLocaleString('en-GB') : '—'} />
         <Stat icon={Timer} label="Took" value={formatTook(elapsed)} />
         <Stat icon={Coins} label="Cost" value={formatUsd(job.usage.costUsd)} />
       </dl>

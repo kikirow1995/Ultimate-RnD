@@ -34,7 +34,8 @@ export function composerReducer(state: ComposerState, action: ComposerAction): C
       return applyPrefill(state, action.prefill);
     case 'reset': {
       const fresh = stateFromDefaults(action.defaults);
-      return { ...fresh, topic: state.topic, instructions: state.instructions, appendToDocId: state.appendToDocId };
+      const { topic, instructions, appendToDocId, update } = state;
+      return { ...fresh, topic, instructions, appendToDocId, update, ...(update && { webSearch: true, templateId: state.templateId, depth: state.depth }) };
     }
   }
 }

@@ -8,15 +8,17 @@ import { callClaude, type CallOptions, type CallResult, type Turn } from '@/ai/c
 import { RefusalError } from '@/ai/client';
 import { isCutOff, resumable } from '@/ai/transport/blocks';
 import { getTemplate } from '@/lib/templates';
-import { countWords } from '@/lib/utils';
+import { isUpdate } from '@/lib/updating';
+import { countWords, fingerprint } from '@/lib/utils';
 import { runtime } from '@/stores/runtime';
 import type { Source } from '@/types';
 import { attemptTwice, modelName, type JobContext } from '../context';
 import { normalizeDraft } from '../document';
 import { PipelineError } from '../errors';
-import { describeExisting, requireAppendTarget } from '../existing';
+import { describeExisting, describeForRewrite, requireAppendTarget } from '../existing';
 import { CONTINUE_WRITING, writerSystem, writeUserContent } from '../prompts/write';
-import { evidenceNumbers } from '../sources';
+import type { ExistingDoc } from '../prompts/shared';
+import { citableNumbers } from '../sources';
 
 const DRAFT_SAVE_MS = 2000;
 /** Room for the writer's reasoning and the whole document (clamped to the model's own limit). */
@@ -27,9 +29,9 @@ const MAX_CONTINUATIONS = 2;
 /** Added to a document that still didn't fit. */
 export const LENGTH_NOTE = '> [!WARNING]\n> This document reached the length limit, so its last section may be incomplete.';
 
-/** The sources the findings cite, in registry order: the only numbers the writer may use. */
+/** The sources the findings cite (and, in an update, the document's own), in registry order: the only numbers the writer may use. */
 export function evidenceSources(ctx: JobContext): Source[] {
-  const ns = evidenceNumbers(ctx.job.agents, ctx.job.sources);
+  const ns = citableNumbers(ctx.job);
   return ctx.job.sources.filter((s) => ns.has(s.n)).sort((a, b) => a.n - b.n);
 }
 
@@ -42,12 +44,21 @@ export async function writePhase(ctx: JobContext): Promise<void> {
   job.draft = '';
   rt.setDraft(ctx.id, '');
   rt.resetLeadThinking(ctx.id);
-  const label = job.kind === 'deepen' ? 'Writing the new sections' : 'Writing the document';
+  const update = isUpdate(job);
+  const label = update ? 'Updating the document' : job.kind === 'deepen' ? 'Writing the new sections' : 'Writing the document';
   ctx.detail(label);
   ctx.log('info', `${label} with ${modelName(request.models.writer)}`);
-  await ctx.save();
 
-  const existing = job.kind === 'deepen' ? describeExisting(await requireAppendTarget(request.append?.docId)) : undefined;
+  let existing: ExistingDoc | undefined;
+  if (job.kind === 'deepen') {
+    const target = await requireAppendTarget(request.append?.docId);
+    if (update) {
+      const rewrite = describeForRewrite(target, ctx.registry);
+      existing = rewrite.existing;
+      job.base = { text: fingerprint(target.content), cites: rewrite.cites };
+    } else existing = describeExisting(target);
+  }
+  await ctx.save();
   const content = writeUserContent({
     request,
     plan,
@@ -125,6 +136,15 @@ export async function writePhase(ctx: JobContext): Promise<void> {
     });
   }
   job.draft = normalizeDraft(text);
+  if (!written.complete && update) {
+    // Half a document must not replace a whole one.
+    throw new PipelineError({
+      kind: 'unknown',
+      title: 'The update was cut short',
+      message: 'The updated document was too long to finish, so yours was left as it was. “Go deeper” can add what is new as extra sections instead.',
+      retryable: true,
+    });
+  }
   if (!written.complete) {
     ctx.log('warn', 'The draft reached the length limit, so its ending may be cut short.');
     job.draft = `${job.draft.trimEnd()}\n\n${LENGTH_NOTE}\n`;

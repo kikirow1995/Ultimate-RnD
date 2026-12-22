@@ -398,6 +398,7 @@ export async function snapshotVersion(docId: ID, reason: string, text?: DocText)
     content: text?.content ?? d.content,
     sources: d.sources,
     reason,
+    ...(d.meta?.refreshedAt ? { refreshedAt: d.meta.refreshedAt } : {}),
   };
   await db.versions.add(v);
   const all = await db.versions.where('docId').equals(docId).sortBy('createdAt');
@@ -412,7 +413,14 @@ export async function restoreVersion(versionId: ID): Promise<void> {
     const v = await db.versions.get(versionId);
     if (!v) return;
     await snapshotVersion(v.docId, 'Before restoring an earlier version');
-    await updateDoc(v.docId, { title: v.title, content: v.content, sources: v.sources });
+    const { refreshedAt: _now, ...meta } = (await db.docs.get(v.docId))?.meta ?? {};
+    void _now;
+    await updateDoc(v.docId, {
+      title: v.title,
+      content: v.content,
+      sources: v.sources,
+      meta: v.refreshedAt ? { ...meta, refreshedAt: v.refreshedAt } : meta,
+    });
   });
 }
 

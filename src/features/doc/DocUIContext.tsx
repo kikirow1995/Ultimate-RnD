@@ -6,7 +6,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 
 /** The side panel (a drawer on desktop, a sheet on phones). */
 export type PanelTab = 'ask' | 'notes';
-export type DocSheet = 'contents' | 'ai-edit' | 'versions' | 'deeper' | 'reading' | 'export';
+export type DocSheet = 'contents' | 'ai-edit' | 'versions' | 'deeper' | 'update' | 'reading' | 'export';
 
 export interface DocUIState {
   panel: PanelTab | null;

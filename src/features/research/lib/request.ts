@@ -42,6 +42,8 @@ export interface ComposerState {
   destination: Destination;
   /** "Go deeper": add new sections to this document instead of creating one. */
   appendToDocId?: ID;
+  /** "Bring up to date": rewrite that document with what has changed, instead of adding to it. */
+  update?: boolean;
   /** Values the user tuned by hand; changing the depth leaves them alone. */
   custom: { agents: boolean; searches: boolean; factCheck: boolean };
 }
@@ -104,9 +106,12 @@ export function applyPrefill(state: ComposerState, prefill: ComposerPrefill | nu
     templateId: prefill.templateId ? getTemplate(prefill.templateId).id : state.templateId,
     destination: prefill.destination ?? state.destination,
     appendToDocId: prefill.appendToDocId,
+    update: (prefill.appendToDocId && prefill.update) || undefined,
   };
   if (prefill.depth && prefill.depth !== next.depth) next = applyDepth(next, prefill.depth);
   if (prefill.team) next = { ...next, ...teamState(next.depth, prefill.team) };
+  // An update is all about looking things up.
+  if (next.update) next.webSearch = true;
   return next;
 }
 
@@ -199,7 +204,7 @@ export function buildResearchRequest(state: ComposerState, researchModel: ModelI
     factCheck: state.factCheck,
     destination,
   };
-  if (state.appendToDocId) request.append = { docId: state.appendToDocId };
+  if (state.appendToDocId) request.append = { docId: state.appendToDocId, ...(state.update && { mode: 'update' as const }) };
   return request;
 }
 
@@ -238,6 +243,7 @@ export function prefillFromState(state: ComposerState): ComposerPrefill {
     depth: state.depth,
     destination: state.destination,
     appendToDocId: state.appendToDocId,
+    update: state.update,
     team: teamOf(state),
   };
 }
@@ -251,6 +257,7 @@ export function prefillFromRequest(r: ResearchRequest): ComposerPrefill {
     depth: r.depth,
     destination: r.destination,
     appendToDocId: r.append?.docId,
+    update: r.append?.mode === 'update' || undefined,
     team: teamOf(r),
   };
 }

@@ -10,7 +10,7 @@ import { useModelInfo } from '@/lib/modelsLive';
 import { cn } from '@/lib/utils';
 import { IconTile } from '../composer/parts';
 import { useThrottled } from '../ui/hooks';
-import { approxWords } from '../lib/progress';
+import { approxWords, writingLabel } from '../lib/progress';
 import { formatClock } from '../lib/estimate';
 import { teamSummary } from '../lib/summary';
 import { thinkingTail } from './agentView';
@@ -115,7 +115,7 @@ export function PlanCard({ job, live, showThinking }: { job: Job; live: boolean;
 /* ───────────── Live draft ───────────── */
 
 function draftHeading(job: Job, active: boolean): string {
-  if (active) return job.kind === 'deepen' ? 'Writing the new sections' : 'Writing the document';
+  if (active) return writingLabel(job);
   if (job.status === 'reviewing') return job.request.factCheck ? 'Fact-checking the draft' : 'Checking the draft';
   return 'Draft';
 }
@@ -185,7 +185,7 @@ export function SourcesPanel({ sources, live }: { sources: Source[]; live: boole
   const initial = useRef<Set<string> | null>(null);
   if (initial.current === null) initial.current = new Set(sources.map((s) => s.url));
   const [all, setAll] = useState(false);
-  const sorted = [...sources].sort((a, b) => b.n - a.n);
+  const sorted = [...sources].reverse();
   const shown = all ? sorted : sorted.slice(0, SOURCE_LIMIT);
   const cited = sources.filter((s) => s.cited).length;
 

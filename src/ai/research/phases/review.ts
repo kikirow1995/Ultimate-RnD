@@ -20,6 +20,7 @@ import {
   type BlockLang,
 } from '@/doc/spec';
 import { capEffort } from '@/lib/models';
+import { isUpdate } from '@/lib/updating';
 import { truncate } from '@/lib/utils';
 import { runtime } from '@/stores/runtime';
 import { stripUnknownCitations } from '../citations';
@@ -28,7 +29,8 @@ import { ensureKnowledgeNote, stripWrappingFence } from '../document';
 import { isStop, toFriendly } from '../errors';
 import { FACT_CHECK_SYSTEM, factCheckUserContent, REPAIR_SYSTEM, repairUserContent } from '../prompts/review';
 import { factCheckSchema, repairSchema, type FactCheckEdit } from '../schemas';
-import { evidenceNumbers } from '../sources';
+import { describeForRewrite, findAppendTarget } from '../existing';
+import { citableNumbers } from '../sources';
 import { evidenceSources } from './write';
 
 const MAX_REPAIRS = 8;
@@ -58,7 +60,7 @@ export async function reviewPhase(ctx: JobContext): Promise<void> {
 
   ctx.detail('Checking the charts and interactive blocks');
   draft = await repairBlocks(ctx, draft);
-  draft = stripUnknownCitations(draft, evidenceNumbers(job.agents, job.sources));
+  draft = stripUnknownCitations(draft, citableNumbers(job));
   if (!request.webSearch) draft = ensureKnowledgeNote(draft, job.kind === 'deepen' ? 'after-first-heading' : 'start');
 
   job.draft = `${draft.trim()}\n`;
@@ -73,6 +75,9 @@ async function factCheck(ctx: JobContext, draft: string): Promise<string> {
   const { request } = ctx;
   ctx.detail('Fact-checking the draft against the findings');
   ctx.log('info', 'Fact-checking the draft against the findings');
+  // What an update keeps isn't in the findings: the checker has to see where it comes from.
+  const before = isUpdate(ctx.job) ? await findAppendTarget(request.append?.docId) : null;
+  const earlier = before ? describeForRewrite(before, ctx.registry).existing.body : undefined;
   try {
     const { data, result } = await callStructured({
       kind: 'review',
@@ -82,7 +87,7 @@ async function factCheck(ctx: JobContext, draft: string): Promise<string> {
       effort: capEffort(request.effort, 'high'),
       maxTokens: 64_000,
       system: FACT_CHECK_SYSTEM,
-      messages: [{ role: 'user', content: factCheckUserContent({ draft, sources: evidenceSources(ctx), findings: ctx.findings() }) }],
+      messages: [{ role: 'user', content: factCheckUserContent({ draft, sources: evidenceSources(ctx), findings: ctx.findings(), earlier }) }],
       schema: factCheckSchema,
       schemaName: 'fact_check',
       signal: ctx.signal,

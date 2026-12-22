@@ -1,9 +1,11 @@
-import { ArrowUp, History, Telescope } from 'lucide-react';
+import { ArrowUp, History, RefreshCw, Telescope } from 'lucide-react';
 import { Button } from '@/components/ui';
+import { ageWorthSaying } from '@/lib/updating';
 import { formatDate } from '@/lib/utils';
 import type { Doc } from '@/types';
 import { useDocUI } from '../DocUIContext';
 import { useVersionCount } from '../chrome/useDocMenu';
+import { useUpdating } from '../hooks/useUpdating';
 import { scrollBehavior } from '../lib/dom';
 import { timeAgoInline } from '../lib/when';
 
@@ -13,6 +15,8 @@ export function DocFooter({ doc }: { doc: Doc }) {
   const versions = useVersionCount(doc.id) ?? 0;
   const canDeepen = doc.status === 'ready' && !!doc.content.trim();
   const edited = doc.updatedAt - doc.createdAt > 60_000;
+  const updating = useUpdating(doc.id);
+  const age = updating ? null : ageWorthSaying(doc);
 
   return (
     <footer className="doc-print-hide urnd-measure mt-16">
@@ -24,7 +28,15 @@ export function DocFooter({ doc }: { doc: Doc }) {
           </span>
           <div className="relative min-w-0 flex-1">
             <p className="text-[16px] font-semibold tracking-[-0.01em] text-fg">Want to go further?</p>
-            <p className="mt-0.5 text-[14px] leading-snug text-fg-muted">Send a research team after a follow-up question. New sections are added to this document.</p>
+            <p className="mt-0.5 text-[14px] leading-snug text-fg-muted">
+              Send a research team after a follow-up question. New sections are added to this document.
+              {age && ` This research is ${age} old, so you could also have it checked and brought up to date.`}
+            </p>
+            {age && (
+              <Button size="sm" variant="secondary" icon={RefreshCw} className="mt-3" onClick={() => ui.openSheet('update')}>
+                Bring up to date
+              </Button>
+            )}
           </div>
           <Button variant="primary" icon={Telescope} className="relative mt-4 w-full sm:mt-0 sm:w-auto" onClick={() => ui.openSheet('deeper')}>
             Go deeper

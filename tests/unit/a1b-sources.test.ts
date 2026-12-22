@@ -37,14 +37,12 @@ const text = (t: string, citations?: Record<string, unknown>[]) => ({ type: 'tex
 const LONG = 'Background notes that explain the market in some detail. '.repeat(9);
 
 describe('SourceRegistry', () => {
-  it('numbers pages stably, de-duplicates URLs and merges what it learns', () => {
+  it('de-duplicates URLs and merges what it learns', () => {
     const list: Source[] = [];
     const reg = new SourceRegistry(list);
     const a = reg.add({ url: 'https://www.example.com/a?utm_source=x', title: '' }, 'a1');
     const b = reg.add({ url: 'https://example.com/b', title: 'Page B', snippet: 'Snippet B' }, 'a2');
     const again = reg.add({ url: 'https://example.com/a', title: 'Page A', pageAge: 'June 1, 2026' }, 'a2');
-    expect(a?.n).toBe(1);
-    expect(b?.n).toBe(2);
     expect(again).toBe(a);
     expect(list).toHaveLength(2);
     expect(list[0]).toMatchObject({ title: 'Page A', site: 'example.com', pageAge: 'June 1, 2026', agentIds: ['a1', 'a2'] });
@@ -52,10 +50,39 @@ describe('SourceRegistry', () => {
     expect(reg.add({ url: 'javascript:alert(1)', title: 'x' })).toBeUndefined();
   });
 
-  it('continues numbering after an existing list (resumed jobs)', () => {
-    const list: Source[] = [{ n: 7, url: 'https://x.example/1', title: 'X', site: 'x.example' }];
+  it('gives a page its citation number when it is first cited, and keeps it', () => {
+    const list: Source[] = [];
     const reg = new SourceRegistry(list);
-    expect(reg.add({ url: 'https://x.example/2', title: 'Y' })?.n).toBe(8);
+    for (let i = 0; i < 1200; i++) reg.add({ url: `https://example.com/${i}`, title: `Page ${i}` }, 'a1');
+    expect(list.every((s) => s.n >= 1000)).toBe(true);
+    expect(reg.cite({ url: 'https://example.com/1100', title: '' }, 'a1')?.n).toBe(1);
+    expect(reg.cite({ url: 'https://example.com/3', title: '' }, 'a2')?.n).toBe(2);
+    expect(reg.cite({ url: 'https://example.com/1100/', title: '' }, 'a2')?.n).toBe(1);
+    expect(reg.add({ url: 'https://example.com/3', title: '' })?.n).toBe(2);
+    expect(new Set(list.map((s) => s.n)).size).toBe(1200);
+  });
+
+  it('keeps the citations of a run that found more pages than a marker can number', () => {
+    const list: Source[] = [];
+    const reg = new SourceRegistry(list);
+    for (let i = 0; i < 1200; i++) reg.add({ url: `https://example.com/${i}`, title: `Page ${i}` }, 'a1');
+    const findings = extractFindings(result([text('Capacity grew 25%.', [cite('https://late.example/report', 'Late report')])]), reg, 'a1').text;
+    const evidence = evidenceNumbers([{ id: 'a1', status: 'done', searches: [], sourceUrls: [], findings } as AgentState], list);
+    const doc = renumberForDocument(findings, list, { evidence, maxUncited: 2 });
+    expect(doc.content).toBe('Capacity grew 25% [1].');
+    expect(doc.sources[0]).toMatchObject({ n: 1, url: 'https://late.example/report', cited: true });
+    expect(doc.sources).toHaveLength(3);
+  });
+
+  it('continues numbering after an existing list (resumed jobs)', () => {
+    const list: Source[] = [
+      { n: 7, url: 'https://x.example/1', title: 'X', site: 'x.example' },
+      { n: 1004, url: 'https://x.example/seen', title: 'Seen', site: 'x.example' },
+    ];
+    const reg = new SourceRegistry(list);
+    expect(reg.add({ url: 'https://x.example/2', title: 'Y' })?.n).toBe(1005);
+    expect(reg.cite({ url: 'https://x.example/2', title: 'Y' })?.n).toBe(8);
+    expect(reg.cite({ url: 'https://x.example/seen', title: '' })?.n).toBe(9);
     expect(reg.add({ url: 'https://x.example/1/', title: 'X again' })?.n).toBe(7);
   });
 });

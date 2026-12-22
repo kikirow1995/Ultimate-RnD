@@ -178,8 +178,9 @@ export function TeamSection({ state, dispatch, focusModels = false }: { state: C
           icon={Globe}
           title="Search the web"
           description="Agents look up current sources and cite them."
-          labelFor={`${ids}-web`}
-          trailing={<Switch id={`${ids}-web`} checked={state.webSearch} onChange={(v) => dispatch({ type: 'patch', patch: { webSearch: v } })} />}
+          labelFor={state.update ? undefined : `${ids}-web`}
+          // An update can't do without.
+          trailing={!state.update && <Switch id={`${ids}-web`} checked={state.webSearch} onChange={(v) => dispatch({ type: 'patch', patch: { webSearch: v } })} />}
         >
           {state.webSearch ? (
             <div>

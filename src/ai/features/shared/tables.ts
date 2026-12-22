@@ -65,7 +65,7 @@ export function setTablesAside(markdown: string): { text: string; count: number;
     const attrs = [spec.title && `title=${JSON.stringify(spec.title)}`, `rows="${spec.rows.length}"`, `columns=${JSON.stringify(spec.columns.map((c) => c.label).join(', '))}`];
     return `<long-table n="${i + 1}" ${attrs.filter(Boolean).join(' ').replace(/[<>]/g, '')} />`;
   });
-  return { text, count: tables.length, restore: (edited) => (tables.length ? edited.replace(STAND_IN, (_, n: string) => originals[Number(n) - 1] ?? '') : edited) };
+  return { text, count: tables.length, restore: (edited) => edited.replace(STAND_IN, (_, n: string) => originals[Number(n) - 1] ?? '') };
 }
 
 /** What a data table is about, in a line or two: its title, its columns and its first rows. */

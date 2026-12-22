@@ -12,6 +12,7 @@ import { NoApiKeyError } from '@/ai/client';
 import { db } from '@/db/db';
 import { ACTIVE_JOB_STATUSES } from '@/db/hooks';
 import { emptyUsage } from '@/lib/models';
+import { researchedAt } from '@/lib/updating';
 import { uid } from '@/lib/utils';
 import { acquireWakeLock } from '@/pwa/system';
 import { getApiKey } from '@/stores/apiKey';
@@ -96,14 +97,22 @@ export async function startResearch(req: ResearchRequest): Promise<ID> {
 
 /**
  * "Go deeper": research a follow-up question and append new sections (and sources) to an
- * existing document. A version snapshot is saved first.
+ * existing document. With `append.mode: 'update'`, "Bring up to date": rewrite it with what has
+ * changed since it was last researched. A version snapshot is saved first.
  */
 export async function startDeepen(docId: ID, req: ResearchRequest): Promise<ID> {
   if (!getApiKey()) throw new NoApiKeyError();
   const doc = await requireAppendTarget(docId);
-  // If the document is deleted before the run ends, the new sections are saved next to where it was.
-  const request = normalizeRequest({ ...req, append: { docId }, destination: { mode: 'folder', folderId: doc.folderId } });
-  const job = newJob('deepen', request, `Follow-up research queued for “${doc.title}”`);
+  const update = req.append?.mode === 'update';
+  const request = normalizeRequest({
+    ...req,
+    append: update ? { docId, mode: 'update', since: researchedAt(doc) } : { docId },
+    webSearch: update || req.webSearch,
+    // If the document is deleted before the run ends, what was written is saved next to where it was.
+    destination: { mode: 'folder', folderId: doc.folderId },
+  });
+  const job = newJob('deepen', request, update ? `Update queued for “${doc.title}”` : `Follow-up research queued for “${doc.title}”`);
+  if (update) job.title = doc.title;
   if (doc.emoji) job.emoji = doc.emoji;
   return begin(job);
 }
@@ -257,7 +266,7 @@ export async function retryJob(id: ID): Promise<ID> {
   const job = await db.jobs.get(id);
   if (!job) throw new Error('This research run no longer exists.');
   const { append, ...request } = job.request;
-  if (job.kind === 'deepen' && append && (await findAppendTarget(append.docId))) return startDeepen(append.docId, request);
+  if (job.kind === 'deepen' && append && (await findAppendTarget(append.docId))) return startDeepen(append.docId, { ...request, append });
   return startResearch(request);
 }
 

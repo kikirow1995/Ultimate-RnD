@@ -154,12 +154,20 @@ Documents are written in Research Markdown: normal Markdown plus live blocks.
 - **Ask.** Chat with the document, optionally with web search, and save useful answers to notes.
 - **Go deeper.** A follow-up research run adds new sections to the same document and merges
   the sources.
+- **Bring up to date.** A research team checks the document against current sources and
+  rewrites what has changed.
+  - A section at the top says what is different since last time.
+  - Sources keep their numbers, and the version before is kept.
+  - If you edit the document while it runs, your text is left alone and the new version is
+    saved next to it.
+  - Research that is four months old or more says so under its title and offers an update.
 - **Edit with AI.** Use a preset (make it shorter, simpler language, add a summary table, fix
   typos) or your own instruction, for the whole document or one section. You can preview the
   result before applying it.
 - **Edit Markdown yourself.** The editor has an Insert menu for every block type and a live
   preview.
-- **Versions.** A version is saved before every AI change, and you can restore any of them.
+- **Versions.** A version is saved before every AI change, follow-up and update, and you can
+  restore any of them.
 - **Notes, tags, favourites,** and your reading position is remembered.
 - **Reading settings.** Choose the text size, the font, and light or dark mode.
 - **Export, print and share.**

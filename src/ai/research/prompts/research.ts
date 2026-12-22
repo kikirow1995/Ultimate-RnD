@@ -3,7 +3,7 @@
  */
 import type { AgentBrief, ResearchPlan, ResearchRequest } from '@/types';
 import { fetchBudget } from './plan';
-import { instructionsText, MATERIAL_RULE, outlineText, tagged, todayLine } from './shared';
+import { instructionsText, longDate, MATERIAL_RULE, outlineText, tagged, todayLine } from './shared';
 
 export const RESEARCHER_SYSTEM = `You are a research agent in Ultimate R&D, a personal research lab. A lead researcher has split a project between several agents working in parallel; you own one part of it, described in your brief. A writer will build the final document from your report, so its quality depends on how accurate, specific and well-sourced your findings are.
 
@@ -89,6 +89,15 @@ export function researchUserContent({ request, plan, brief, now }: ResearchInput
     tagged('user_instructions', instructionsText(request.instructions)),
     tagged('project', project.join('\n')),
   ];
+  if (request.append?.mode === 'update') {
+    const since = request.append.since ? longDate(request.append.since) : 'it was written';
+    sections.push(
+      tagged(
+        'update',
+        `The project brings a document up to date that was last researched on ${since}. Look for what has changed since then. For each statement or figure in your brief, report whether it still holds, with a current source, or give the old and the new value side by side. Put the date on everything.`,
+      ),
+    );
+  }
   if (others.length) {
     sections.push(tagged('team', ['Other agents (don\'t duplicate their work):', ...others.map((a) => `- ${a.name}: ${a.focus}`)].join('\n')));
   }

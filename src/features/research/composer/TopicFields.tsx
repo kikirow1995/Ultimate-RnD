@@ -76,15 +76,15 @@ export function TopicField({
   );
 }
 
-/** "What do you want in the document?" with chips that add (or remove) common asks. */
-export function InstructionsField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** "What do you want in the document?" with chips that add (or remove) common asks. An update only asks what matters most. */
+export function InstructionsField({ update, value, onChange }: { update: boolean; value: string; onChange: (v: string) => void }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useAutoGrow(ref, value, 260);
   return (
     <section className="animate-fade-up" style={{ animationDelay: '60ms' }}>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <label htmlFor="research-instructions" className="text-[17px] font-semibold tracking-[-0.01em] text-fg">
-          What do you want in the document?
+          {update ? 'Anything to look at in particular?' : 'What do you want in the document?'}
         </label>
         <span className="shrink-0 text-[12.5px] text-fg-faint">Optional</span>
       </div>
@@ -95,19 +95,21 @@ export function InstructionsField({ value, onChange }: { value: string; onChange
         onChange={(e) => onChange(e.target.value)}
         rows={2}
         maxLength={2000}
-        placeholder="Sections, angle, audience or format. Leave it empty and the AI decides."
+        placeholder={update ? 'For example: prices, new models or changes in the law. Everything is checked either way.' : 'Sections, angle, audience or format. Leave it empty and the AI decides.'}
         className="block w-full resize-none rounded-[18px] border border-line bg-surface px-4 py-3.5 text-[15px] leading-relaxed text-fg transition-[border-color,box-shadow] outline-none placeholder:text-fg-faint focus:border-[var(--focus-ring)] focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_14%,transparent)]"
       />
-      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="group" aria-label="Quick additions">
-        {INSTRUCTION_CHIPS.map((c) => {
-          const on = hasInstruction(value, c.text);
-          return (
-            <Chip key={c.label} selected={on} icon={on ? Check : Plus} onClick={() => onChange(toggleInstruction(value, c.text))} title={c.text}>
-              {c.label}
-            </Chip>
-          );
-        })}
-      </div>
+      {!update && (
+        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="group" aria-label="Quick additions">
+          {INSTRUCTION_CHIPS.map((c) => {
+            const on = hasInstruction(value, c.text);
+            return (
+              <Chip key={c.label} selected={on} icon={on ? Check : Plus} onClick={() => onChange(toggleInstruction(value, c.text))} title={c.text}>
+                {c.label}
+              </Chip>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

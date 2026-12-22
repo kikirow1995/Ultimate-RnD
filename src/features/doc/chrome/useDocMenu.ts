@@ -11,6 +11,7 @@ import {
   History,
   ListTree,
   Printer,
+  RefreshCw,
   Share,
   Sparkles,
   SquarePen,
@@ -22,6 +23,7 @@ import { paths } from '@/app/paths';
 import { docMenuItems } from '@/features/library/actions';
 import type { Doc, ID } from '@/types';
 import { useDocUI } from '../DocUIContext';
+import { useUpdating } from '../hooks/useUpdating';
 import { copyAsMarkdown, downloadDoc, printDoc, shareDoc } from '../lib/exporting';
 
 /** Library items this page replaces with its own (export formats, share, go deeper). */
@@ -41,6 +43,7 @@ export function useDocMenu(doc: Doc, mode: 'desktop' | 'phone'): MenuItem[] {
   const [, navigate] = useLocation();
   const ui = useDocUI();
   const versions = useVersionCount(doc.id);
+  const updating = useUpdating(doc.id);
   const phone = mode === 'phone';
 
   return useMemo(() => {
@@ -71,6 +74,7 @@ export function useDocMenu(doc: Doc, mode: 'desktop' | 'phone'): MenuItem[] {
     } else {
       items.push({ label: 'Contents', icon: ListTree, hint: 'T', onSelect: () => ui.openSheet('contents') });
     }
+    if (canDeepen && !updating) items.push({ label: 'Bring up to date', icon: RefreshCw, onSelect: () => ui.openSheet('update') });
     items.push({ label: 'Versions', icon: History, hint: versions ? String(versions) : undefined, onSelect: () => ui.openSheet('versions') });
     if (phone) items.push({ label: 'Export…', icon: Download, hint: 'PDF · MD · HTML', onSelect: () => ui.openSheet('export') });
     items.push({ label: 'Reading settings', icon: ALargeSmall, onSelect: () => ui.openSheet('reading') }, { type: 'separator' }, ...organise);
@@ -87,5 +91,5 @@ export function useDocMenu(doc: Doc, mode: 'desktop' | 'phone'): MenuItem[] {
       );
     if (trash) items.push({ type: 'separator' }, trash);
     return items;
-  }, [doc, navigate, ui, versions, phone]);
+  }, [doc, navigate, ui, versions, updating, phone]);
 }

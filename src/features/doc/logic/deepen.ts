@@ -1,8 +1,9 @@
-/** "Go deeper": the research request built from the user's defaults, and a one-line team summary. */
-import type { ID, ResearchRequest } from '@/types';
+/** "Go deeper" and "Bring up to date": the research request built from the user's defaults, and a one-line team summary. */
+import type { Doc, ID, ResearchRequest } from '@/types';
 import type { ResearchDefaults } from '@/stores/settings';
 import { EFFORT_INFO, effortFor, estimateResearchCost, getModelInfo, type ModelInfo } from '@/lib/models';
-import { formatUsd } from '@/lib/utils';
+import { researchedAt } from '@/lib/updating';
+import { formatDate, formatUsd } from '@/lib/utils';
 
 /** A follow-up run on `docId` with the saved research defaults. */
 export function buildDeepenRequest(docId: ID, question: string, defaults: ResearchDefaults, researchModel: ModelInfo): ResearchRequest {
@@ -20,6 +21,25 @@ export function buildDeepenRequest(docId: ID, question: string, defaults: Resear
     // The runner files follow-ups next to the document; this is only a placeholder.
     destination: { mode: 'auto' },
     append: { docId },
+  };
+}
+
+/**
+ * An update of `doc`: its own subject, template and depth, researched again. When its text can't
+ * be rewritten, a follow-up asks what has changed instead.
+ */
+export function buildUpdateRequest(doc: Doc, focus: string, defaults: ResearchDefaults, researchModel: ModelInfo, rewrite: boolean): ResearchRequest {
+  const topic = rewrite ? doc.meta?.topic?.trim() || doc.title : `What has changed since ${formatDate(researchedAt(doc))}?`;
+  return {
+    ...buildDeepenRequest(doc.id, topic, defaults, researchModel),
+    instructions: focus.trim() || undefined,
+    // Without the web there is nothing newer to find.
+    webSearch: true,
+    ...(rewrite && {
+      templateId: doc.meta?.templateId ?? defaults.templateId,
+      depth: doc.meta?.depth ?? defaults.depth,
+      append: { docId: doc.id, mode: 'update' as const },
+    }),
   };
 }
 

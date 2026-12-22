@@ -2,12 +2,14 @@
  * WRITE: the writer turns the findings into a Research Markdown document (or, for a
  * follow-up, into new sections appended to an existing document).
  */
+import { LONG_TABLE_RULE } from '@/ai/features/shared/tables';
 import { RESEARCH_MARKDOWN_GUIDE } from '@/doc/guide';
 import type { AgentBrief, ResearchPlan, ResearchRequest, ResearchTemplate, Source } from '@/types';
 import {
   depthText,
   existingDocText,
   instructionsText,
+  longDate,
   MATERIAL_RULE,
   outlineText,
   sourceListText,
@@ -67,9 +69,17 @@ export interface WriteInput {
   sources: Source[];
   findings: AgentFindings[];
   now: Date;
-  /** Set for follow-up runs: the document the new sections will be appended to. */
+  /** The document the new sections will be added to or, in an update, that is rewritten. */
   existing?: ExistingDoc;
 }
+
+const updateBrief = ({ since, tables }: NonNullable<ExistingDoc['update']>) => `This is an update. The existing document was last researched on ${longDate(since)}. Write the complete document that replaces it, following <user_instructions> and the <length> target.
+- Keep its structure, headings, order, tone and reading level. Keep every passage, figure, table, chart and other block that still holds word for word, with its citation numbers; the user may have written or changed parts of it. For this update the document counts as evidence alongside the findings.
+- Where the findings show that something has changed, change it everywhere it appears: the figure, the sentence around it, the tables and charts that use it (add the new values to a series over time) and any conclusion that rested on it. Cite the new source.
+- Put news where it belongs. Add a section only for something that fits none of the present ones, and take out what no longer matters.
+- Don't drop or question something only because the findings don't mention it.
+- Open with a section headed "## What has changed since ${longDate(since)}": three to seven bullets, the most important first, each with the old and the new ("down from £3,200 to £2,850 [14]") and its citation. If nothing important has changed, say so there in a sentence or two, with what was checked. If the document already opens with such a section from an earlier update, this one replaces it.${tables ? `\n- ${LONG_TABLE_RULE}` : ''}
+Start directly with that first heading.`;
 
 export function writeUserContent({ request, plan, sources, findings, now, existing }: WriteInput): string {
   const planText = [
@@ -103,11 +113,13 @@ export function writeUserContent({ request, plan, sources, findings, now, existi
     tagged('sources', sourceText),
     tagged('findings', findingsText),
     tagged('user_instructions', instructionsText(request.instructions)),
-    tagged('length', depthText(request.depth, !!existing)),
+    tagged('length', depthText(request.depth, existing)),
   );
 
   const closing: string[] = [];
-  if (existing) {
+  if (existing?.update) {
+    closing.push(updateBrief(existing.update));
+  } else if (existing) {
     closing.push(
       'This is a follow-up: the topic above is the user\'s "go deeper" request about the existing document. Write just the new sections that will be appended to the end of it, following <user_instructions> and the <length> target. Start directly with a "## " heading, with no opening summary for the whole document. Do not repeat what the document already says; build on it, and where the new evidence changes an earlier conclusion, say so explicitly, with citations.',
     );

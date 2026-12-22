@@ -332,6 +332,18 @@ Signatures below are already present as stubs. Keep them; extend if needed.
   `resumeJob`, `retryJob → newJobId`, `deleteJob`, `isJobRunning`, `initJobRunner()`.
   Job progress is visible through `useJob(id)` (persisted milestones) + the runtime store
   (live text).
+- **Source numbers never change.** A document's text, takeaways, notes and chats refer to them,
+  so follow-ups and updates merge through `mergeSources`: known pages keep their number, new
+  ones are numbered after the highest. Within a run a page gets a citation number (below 1000,
+  as `[n]` takes three digits) only when it is first cited; pages that were just found are
+  numbered from 1000 up.
+- **"Bring up to date"** is a `deepen` job with `request.append.mode === 'update'`
+  (`isUpdate(job)`, `src/lib/updating.ts`). The writer returns the whole document, and
+  `phases/update.ts` puts it in place of the old text. It is saved as a separate document if
+  the original was edited or deleted meanwhile. `rewriteBlocker(doc)` names the documents that
+  can't be rewritten (too long, or with a reference list of their own): those get an ordinary
+  follow-up on what has changed. `meta.refreshedAt` is when a document was last brought up to
+  date; versions keep it too, so restoring one restores its age.
 
 ### A2 · AI features
 - `organize.ts`: `proposeOrganization(scope, {signal, onProgress}) → {plan, warnings}`.

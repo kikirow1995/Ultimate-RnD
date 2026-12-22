@@ -49,6 +49,7 @@ export function finalizeUserContent({ request, plan, content, existingTags, libr
 
 export interface SummaryUpdateInput {
   title: string;
+  subtitle?: string;
   summary?: string;
   takeaways?: string[];
   tags: string[];
@@ -56,20 +57,34 @@ export interface SummaryUpdateInput {
   newContent: string;
 }
 
+const currentText = (input: SummaryUpdateInput) =>
+  tagged(
+    'document',
+    [
+      `Title: ${input.title}`,
+      ...(input.subtitle ? [`Subtitle: ${input.subtitle}`] : []),
+      `Current summary: ${input.summary || '(none)'}`,
+      'Current takeaways:',
+      ...(input.takeaways?.length ? input.takeaways.map((t) => `- ${t}`) : ['(none)']),
+      `Current tags: ${input.tags.join(', ') || '(none)'}`,
+    ].join('\n'),
+  );
+
 export function summaryUpdateUserContent(input: SummaryUpdateInput): string {
   return [
-    tagged(
-      'document',
-      [
-        `Title: ${input.title}`,
-        `Current summary: ${input.summary || '(none)'}`,
-        'Current takeaways:',
-        ...(input.takeaways?.length ? input.takeaways.map((t) => `- ${t}`) : ['(none)']),
-        `Current tags: ${input.tags.join(', ') || '(none)'}`,
-      ].join('\n'),
-    ),
+    currentText(input),
     tagged('follow_up_request', input.followUp),
     tagged('new_sections', input.newContent),
     'New sections answering the follow-up request have just been added to the end of this document. Update the summary and takeaways so they cover the whole document: keep what is still true, and add the most important new points. Suggest up to two new tags only for subjects the new sections add.',
+  ].join('\n\n');
+}
+
+/** After an update: `newContent` is the whole new text. */
+export function documentUpdateUserContent(input: SummaryUpdateInput): string {
+  return [
+    currentText(input),
+    ...(input.followUp ? [tagged('update_request', input.followUp)] : []),
+    tagged('new_text', input.newContent),
+    'This document has just been brought up to date: <new_text> replaces everything it said. Make the summary and the takeaways match it, with today’s figures and conclusions, and keep the wording of what still holds. They describe the subject as it stands, not the update. Return the title and the subtitle exactly as they are, unless they name a year, a version or a figure that is no longer right. Suggest up to two new tags only for subjects that are new.',
   ].join('\n\n');
 }

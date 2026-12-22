@@ -52,6 +52,8 @@ export interface ComposerPrefill {
   depth?: Depth;
   destination?: Destination;
   appendToDocId?: ID;
+  /** With `appendToDocId`: bring that document up to date instead of adding to it. */
+  update?: boolean;
   /** Who does the work (an earlier run's team, say). Without it the saved defaults apply. */
   team?: ResearchTeam;
   /** Open with the model picker in view: the model it would use isn't available. */

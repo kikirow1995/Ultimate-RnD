@@ -3,6 +3,7 @@ import { ChevronLeft, Coins, Globe, MoreHorizontal, Timer, Users, type LucideIco
 import type { Job } from '@/types';
 import { Badge, IconButton, Menu, ProgressBar, type MenuItem } from '@/components/ui';
 import { DocCover } from '@/components/Brand';
+import { isUpdate } from '@/lib/updating';
 import { cn, formatUsd, hashHue } from '@/lib/utils';
 import { useScrolled } from '../ui/hooks';
 import { FROSTED } from '../ui/surfaces';
@@ -96,7 +97,7 @@ export function MissionHero({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill status={job.status} />
-            {job.kind === 'deepen' && <Badge tone="accent">Going deeper</Badge>}
+            {job.kind === 'deepen' && <Badge tone="accent">{isUpdate(job) ? 'Update' : 'Follow-up'}</Badge>}
             {!!job.resumeCount && <Badge>Resumed {job.resumeCount === 1 ? 'once' : `${job.resumeCount} times`}</Badge>}
           </div>
           <h1 id="mission-title" className="mt-2 font-display text-[27px] leading-[1.12] font-medium tracking-[-0.02em] text-balance text-fg sm:text-[36px]">

@@ -3,7 +3,7 @@
  */
 import { getTemplate } from '@/lib/templates';
 import type { ResearchRequest } from '@/types';
-import { depthText, existingDocText, instructionsText, tagged, templateText, todayLine, type ExistingDoc } from './shared';
+import { depthText, existingDocText, instructionsText, longDate, tagged, templateText, todayLine, type ExistingDoc } from './shared';
 
 export const PLANNER_SYSTEM = `You are the lead researcher of Ultimate R&D, a personal research lab. A user asks a question; you plan the research; a team of research agents searches the web in parallel; a writer turns their findings into an interactive, well-sourced document. Your plan decides how good that document can be.
 
@@ -51,10 +51,12 @@ export function planUserContent({ request, now, existing }: PlanInput): string {
     tagged('topic', request.topic),
     tagged('user_instructions', instructionsText(request.instructions)),
     tagged('template', templateText(template), { name: template.name }),
-    tagged('depth', depthText(request.depth, !!existing)),
+    tagged('depth', depthText(request.depth, existing)),
     tagged('team', team),
   ];
-  if (existing) {
+  if (existing?.update) {
+    sections.push(tagged('existing_document', existingDocText(existing, true)), updateBrief(longDate(existing.update.since)));
+  } else if (existing) {
     sections.push(
       tagged('existing_document', existingDocText(existing, false)),
       'This is a follow-up: the topic above is the user\'s "go deeper" request about the existing document. Plan only new research that extends the document; do not cover its existing sections again.',
@@ -63,6 +65,11 @@ export function planUserContent({ request, now, existing }: PlanInput): string {
   sections.push('Plan the research now.');
   return sections.join('\n\n');
 }
+
+const updateBrief = (since: string) => `This is an update, not a follow-up: the existing document will be rewritten so that it is right today, keeping whatever still holds. Plan research that
+- checks what may have gone out of date since ${since}: figures, prices, dates, versions, rankings, rules, forecasts that have been overtaken, and the conclusions that rest on them. Share the document's sections out between the agents, and put the statements and figures each one has to check in its brief exactly as the document has them, so that it can report the old and the new value;
+- finds what has happened since ${since} that a reader of this document would want to know.
+The outline is the updated document's: its present sections in their present order, plus a new one only for something that fits none of them. Keep its title and subtitle unless they name a year, a version or a figure that is no longer right.`;
 
 /** web_fetch budget per agent: about half the searches, at least one. */
 export function fetchBudget(searchesPerAgent: number): number {

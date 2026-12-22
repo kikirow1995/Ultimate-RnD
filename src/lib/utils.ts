@@ -16,6 +16,18 @@ export function uid(prefix = ''): string {
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/** A short fingerprint, to tell whether a text has changed since. */
+export function fingerprint(text: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x1000193;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b + c, 0x5bd1e995) ^ (b >>> 13);
+  }
+  return `${text.length}-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+}
+
 /** Deterministic 0-359 hue from a string (cover art, avatars). */
 export function hashHue(input: string): number {
   let h = 2166136261;

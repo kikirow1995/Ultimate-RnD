@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { LucideIcon } from 'lucide-react';
-import { ChevronLeft, CircleDot, History, PenLine, RotateCcw, Sparkles, Telescope } from 'lucide-react';
+import { ChevronLeft, CircleDot, History, PenLine, RefreshCw, RotateCcw, Sparkles, Telescope } from 'lucide-react';
 import { Badge, Button, EmptyState, Sheet, Skeleton } from '@/components/ui';
 import { DocRenderer } from '@/doc/DocRenderer';
 import { db } from '@/db/db';
@@ -12,6 +12,7 @@ import type { Doc, DocVersion } from '@/types';
 import { timeAgoInline } from '../lib/when';
 
 function reasonIcon(reason: string): LucideIcon {
+  if (/up to date/i.test(reason)) return RefreshCw;
   if (/ai edit/i.test(reason)) return Sparkles;
   if (/manual|edit/i.test(reason)) return PenLine;
   if (/follow|deeper|research/i.test(reason)) return Telescope;
@@ -44,7 +45,7 @@ function VersionRow({ version, current, onOpen }: { version: DocVersion; current
   );
 }
 
-/** Earlier versions of the document (kept before AI edits, manual edits and follow-up research). */
+/** Earlier versions of the document (kept before AI edits, manual edits, follow-up research and updates). */
 export function VersionsSheet({ doc, open, onClose }: { doc: Doc; open: boolean; onClose: () => void }) {
   const versions = useLiveQuery(() => db.versions.where('docId').equals(doc.id).reverse().sortBy('createdAt'), [doc.id]);
   const [preview, setPreview] = useState<DocVersion | null>(null);

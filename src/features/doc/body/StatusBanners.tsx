@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
-import { ArrowRight, CircleAlert, PauseCircle, Telescope } from 'lucide-react';
+import { ArrowRight, CircleAlert, PauseCircle, RefreshCw, Telescope } from 'lucide-react';
 import { Spinner } from '@/components/ui';
 import { paths } from '@/app/paths';
 import { ACTIVE_JOB_STATUSES, useActiveJobs, useJob } from '@/db/hooks';
+import { isUpdate } from '@/lib/updating';
 import { cn, truncate } from '@/lib/utils';
 import type { Doc, Job } from '@/types';
 
@@ -48,7 +49,7 @@ const PHASE: Partial<Record<Job['status'], string>> = {
   finalizing: 'Finishing off',
 };
 
-/** Live state around the document: still being written, failed, or a "Go deeper" run in progress. */
+/** Live state around the document: still being written, failed, or a run in progress that adds to it or updates it. */
 export function StatusBanners({ doc }: { doc: Doc }) {
   const ownJob = useJob(doc.status !== 'ready' ? doc.meta?.jobId : undefined);
   const active = useActiveJobs();
@@ -93,13 +94,18 @@ export function StatusBanners({ doc }: { doc: Doc }) {
 
   for (const job of followUps) {
     const running = ACTIVE_JOB_STATUSES.includes(job.status);
+    const update = isUpdate(job);
     banners.push(
-      running ? (
+      running && update ? (
+        <Banner key={job.id} tone="accent" icon={<RefreshCw size={17} />} title="Bringing this document up to date" href={paths.job(job.id)} cta="Watch">
+          {PHASE[job.status] ?? 'Working'}. The new version takes its place when it is ready. If you edit it meanwhile, both are kept.
+        </Banner>
+      ) : running ? (
         <Banner key={job.id} tone="accent" icon={<Telescope size={18} />} title={`Going deeper: ${job.request.topic}`} href={paths.job(job.id)} cta="Watch">
           {PHASE[job.status] ?? 'Working'}. New sections will appear at the end.
         </Banner>
       ) : (
-        <Banner key={job.id} tone="warning" icon={<PauseCircle size={18} />} title={`Follow-up paused: ${job.request.topic}`} href={paths.job(job.id)} cta="Open">
+        <Banner key={job.id} tone="warning" icon={<PauseCircle size={18} />} title={update ? 'Update paused' : `Follow-up paused: ${job.request.topic}`} href={paths.job(job.id)} cta="Open">
           The app was closed while it ran. Open it to resume.
         </Banner>
       ),

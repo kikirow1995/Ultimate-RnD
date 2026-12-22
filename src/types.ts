@@ -72,7 +72,9 @@ export interface DocMeta {
   durationMs?: number;
   jobId?: ID;
   generatedAt?: number;
-  /** Ids of jobs that later appended to this doc ("Go deeper"). */
+  /** When it was last brought up to date. */
+  refreshedAt?: number;
+  /** Ids of jobs that later added to this doc ("Go deeper") or brought it up to date. */
   followUpJobIds?: ID[];
 }
 
@@ -124,6 +126,8 @@ export interface DocVersion {
   sources: Source[];
   /** Why this snapshot exists: "Before AI edit: make it shorter", "Before follow-up research"... */
   reason: string;
+  /** The document's `meta.refreshedAt` at the time, so that restoring this text restores its age. */
+  refreshedAt?: number;
 }
 
 /* ───────────────────────────── AI settings ───────────────────────────── */
@@ -165,8 +169,11 @@ export interface ResearchRequest {
   /** Run an extra reviewer pass that checks claims against the findings. */
   factCheck: boolean;
   destination: Destination;
-  /** "Go deeper": append new sections to an existing document instead of creating one. */
-  append?: { docId: ID };
+  /**
+   * Work on an existing document instead of creating one: add new sections ("Go deeper"), or with
+   * `mode: 'update'` rewrite it with what has changed `since` it was last researched ("Bring up to date").
+   */
+  append?: { docId: ID; mode?: 'update'; since?: number };
 }
 
 /** Who does the work and how: everything about a request except what it is about. */
@@ -266,14 +273,16 @@ export interface Job {
   emoji?: string;
   plan?: ResearchPlan;
   agents: AgentState[];
-  /** Global, de-duplicated source list for the run. `n` values are stable. */
+  /** Every page the run found, once, in the order found. One that is cited has an `n` below 1000, and keeps it. */
   sources: Source[];
   /** The writer's output so far (persisted at milestones; the live stream is in the runtime store). */
   draft?: string;
   /** Document created (or appended to) by this job. */
   docId?: ID;
-  /** What a "go deeper" run added to its document. */
+  /** What a "go deeper" run added to its document. For an update: its new sources, and how long it is now. */
   added?: { sections: number; words: number; sources: number };
+  /** What an update rewrites: a fingerprint of the text it was given, and which of `sources` that text cites. */
+  base?: { text: string; cites: number[] };
   error?: string;
   log: JobLogEntry[];
   usage: UsageTotals;

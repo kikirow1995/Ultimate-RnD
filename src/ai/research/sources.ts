@@ -8,21 +8,41 @@ import type { CallResult, FoundSource } from '@/ai/call';
 import { CitationReader } from '@/ai/transport/blocks';
 import { normaliseUrl } from '@/db/repo';
 import { domainOf, safeHref, truncate } from '@/lib/utils';
-import type { AgentState, Source } from '@/types';
+import type { AgentState, Job, Source } from '@/types';
 import { formatCitationGroup, removeCitationsFromText, rewriteCitations, scanCitations } from './citations';
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+
+/**
+ * A citation marker has at most three digits, and a big team turns up well over a thousand
+ * pages. So a page gets its citation number when it is first cited; until then it has one from
+ * here up, which no marker can carry.
+ */
+const UNCITED_FROM = 1000;
 
 export class SourceRegistry {
   /** The job's own array (mutated in place, so saving the job saves the registry). */
   readonly list: Source[];
   private readonly byKey = new Map<string, Source>();
-  private next: number;
+  private nextCited = 1;
+  private nextFound = UNCITED_FROM;
 
   constructor(list: Source[]) {
     this.list = list;
-    for (const s of list) this.byKey.set(normaliseUrl(s.url), s);
-    this.next = list.reduce((max, s) => Math.max(max, s.n), 0) + 1;
+    for (const s of list) {
+      this.byKey.set(normaliseUrl(s.url), s);
+      if (s.n < UNCITED_FROM) this.nextCited = Math.max(this.nextCited, s.n + 1);
+      else this.nextFound = Math.max(this.nextFound, s.n + 1);
+    }
+  }
+
+  /** Register a page that is cited: from now on it has a number that markers can carry. */
+  cite(found: FoundSource, agentId?: string): Source | undefined {
+    const src = this.add(found, agentId);
+    if (!src || src.n < UNCITED_FROM) return src;
+    if (this.nextCited >= UNCITED_FROM) return undefined;
+    src.n = this.nextCited++;
+    return src;
   }
 
   /** Register a page (or merge what we learnt about it). Non-http(s) URLs are ignored. */
@@ -33,7 +53,7 @@ export class SourceRegistry {
     const title = truncate(clean(found.title), 200);
     let src = this.byKey.get(key);
     if (!src) {
-      src = { n: this.next++, url, title: title || domainOf(url), site: domainOf(url) };
+      src = { n: this.nextFound++, url, title: title || domainOf(url), site: domainOf(url) };
       this.list.push(src);
       this.byKey.set(key, src);
     } else if (title && src.title === src.site) {
@@ -95,7 +115,7 @@ export function extractFindings(result: Pick<CallResult, 'content' | 'searchResu
   for (const block of result.content) {
     const cited = reader.read(block);
     if (block.type === 'text') {
-      const numbers = [...new Set(cited.flatMap((c) => keep(registry.add(c, agentId))?.n ?? []))];
+      const numbers = [...new Set(cited.flatMap((c) => keep(registry.cite(c, agentId))?.n ?? []))];
       parts.push({ kind: 'text', text: attachMarker(removeCitationsFromText(str(block.text) ?? ''), numbers) });
     } else if (block.type === 'web_search_tool_result') {
       if (Array.isArray(block.content)) {
@@ -160,6 +180,13 @@ export function evidenceNumbers(agents: AgentState[], sources: Source[]): Set<nu
     if (!a.findings) continue;
     for (const n of scanCitations(a.findings)) if (known.has(n)) out.add(n);
   }
+  return out;
+}
+
+/** Every number the writer may use: what the findings cite and, in an update, what the document cited already. */
+export function citableNumbers(job: Pick<Job, 'agents' | 'sources' | 'base'>): Set<number> {
+  const out = evidenceNumbers(job.agents, job.sources);
+  for (const n of job.base?.cites ?? []) out.add(n);
   return out;
 }
 

@@ -6,6 +6,7 @@
  */
 import type { FriendlyError } from '@/ai/client';
 import { go, paths } from '@/app/paths';
+import { isUpdate } from '@/lib/updating';
 import { truncate } from '@/lib/utils';
 import { notify } from '@/pwa/system';
 import { getSettings } from '@/stores/settings';
@@ -58,7 +59,7 @@ export function announceDone(job: Job): void {
   const docId = job.docId;
   if (!docId) return;
   const extended = job.kind === 'deepen' && job.request.append?.docId === docId;
-  const title = extended ? 'New sections added' : 'Research ready';
+  const title = !extended ? 'Research ready' : isUpdate(job) ? 'Brought up to date' : 'New sections added';
   if (!resultInView(job.id)) {
     finished.add(job.id, {
       title,

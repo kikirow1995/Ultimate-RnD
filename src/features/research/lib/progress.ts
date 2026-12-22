@@ -3,6 +3,7 @@
  * shows: phase, overall progress, timing and a human status line. No React, no I/O.
  */
 import type { AgentState, Job, JobPhase, JobStatus, JobSummary } from '@/types';
+import { isUpdate } from '@/lib/updating';
 import { DEPTH_PRESETS } from '@/stores/settings';
 
 export const ACTIVE_STATUSES: readonly JobStatus[] = ['queued', 'planning', 'researching', 'writing', 'reviewing', 'finalizing'];
@@ -56,7 +57,7 @@ const CHARS_PER_WORD = 6.2;
 export type ProgressInput = Pick<Job, 'status' | 'phase' | 'kind' | 'draft'> & {
   agents: Pick<JobSummary['agents'][number], 'status' | 'searches'>[];
   draftChars?: number;
-  request: Pick<Job['request'], 'agents' | 'depth' | 'searchesPerAgent' | 'webSearch'>;
+  request: Pick<Job['request'], 'agents' | 'append' | 'depth' | 'searchesPerAgent' | 'webSearch'>;
 };
 
 /**
@@ -108,9 +109,9 @@ export function wordTarget(depth: Job['request']['depth']): number {
 /** Approximate words in a streaming draft of `chars` characters. */
 export const approxWords = (chars: number): number => Math.round(chars / CHARS_PER_WORD);
 
-/** 0..0.95 for the writing phase, from the size of the draft so far. */
-export function writeFraction(draftChars: number, depth: Job['request']['depth'], kind: Job['kind']): number {
-  const target = wordTarget(depth) * (kind === 'deepen' ? 0.5 : 1);
+/** 0..0.95 for the writing phase, from the size of the draft so far. `extra`: only new sections, not a whole document. */
+export function writeFraction(draftChars: number, depth: Job['request']['depth'], extra: boolean): number {
+  const target = wordTarget(depth) * (extra ? 0.5 : 1);
   return Math.min(0.95, approxWords(draftChars) / target);
 }
 
@@ -127,7 +128,7 @@ export function estimateProgress(job: ProgressInput, liveDraftChars?: number): n
   let within = 0.5;
   if (phase === 'plan') within = job.status === 'queued' ? 0 : 0.45;
   else if (phase === 'research') within = researchFraction(job);
-  else if (phase === 'write') within = writeFraction(liveDraftChars ?? job.draft?.length ?? job.draftChars ?? 0, job.request.depth, job.kind);
+  else if (phase === 'write') within = writeFraction(liveDraftChars ?? job.draft?.length ?? job.draftChars ?? 0, job.request.depth, job.kind === 'deepen' && !isUpdate(job));
   p += PHASE_WEIGHT[phase] * within;
   return Math.min(0.99, Math.max(0, p));
 }
@@ -186,7 +187,15 @@ const STOPPED_WHILE: Record<JobPhase, string> = {
   finalize: 'while filing the document',
 };
 
-type DetailInput = Pick<Job, 'status' | 'phase' | 'kind'> & { agents: Pick<AgentState, 'status'>[] } & { request: Pick<Job['request'], 'agents' | 'factCheck'> };
+type DetailInput = Pick<Job, 'status' | 'phase' | 'kind'> & { agents: Pick<AgentState, 'status'>[] } & { request: Pick<Job['request'], 'agents' | 'append' | 'factCheck'> };
+
+type KindOf = Pick<Job, 'kind'> & { request: Pick<Job['request'], 'append'> };
+
+export const writingLabel = (job: KindOf): string =>
+  isUpdate(job) ? 'Updating the document' : job.kind === 'deepen' ? 'Writing the new sections' : 'Writing the document';
+
+export const doneHeading = (job: KindOf): string =>
+  isUpdate(job) ? 'Brought up to date' : job.kind === 'deepen' ? 'New sections added' : 'Your document is ready';
 
 /** Shown for a running run while the device is offline: requests wait and go again once it is back. */
 export const OFFLINE_DETAIL = 'Waiting for a connection';
@@ -197,7 +206,7 @@ export const OFFLINE_DETAIL = 'Waiting for a connection';
  */
 export function spokenStatus(job: DetailInput, offline = false): string {
   if (isActiveStatus(job.status) && offline) return OFFLINE_DETAIL;
-  if (job.status === 'done') return job.kind === 'deepen' ? 'New sections added' : 'Your document is ready';
+  if (job.status === 'done') return doneHeading(job);
   // The panel that explains a failure is announced by itself.
   return job.status === 'error' ? '' : fallbackDetail(job);
 }
@@ -214,11 +223,11 @@ export function fallbackDetail(job: DetailInput): string {
       if (!c.done && !c.failed) return `${c.total} ${c.total === 1 ? 'agent is' : 'agents are'} researching`;
       return `${c.done} of ${c.total} agents finished${c.failed ? `, ${c.failed} couldn’t` : ''}`;
     case 'writing':
-      return job.kind === 'deepen' ? 'Writing the new sections' : 'Writing the document';
+      return writingLabel(job);
     case 'reviewing':
       return job.request.factCheck ? 'Fact-checking claims against the findings' : 'Checking the document';
     case 'finalizing':
-      return 'Choosing a title, tags and a folder';
+      return job.kind === 'deepen' ? 'Updating the summary' : 'Choosing a title, tags and a folder';
     case 'done':
       return 'Finished';
     case 'error':
