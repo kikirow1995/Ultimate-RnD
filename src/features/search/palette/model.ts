@@ -2,7 +2,7 @@
  * What the palette lists for a query, as groups of selectable rows, plus the keyboard
  * rules (default selection, Tab between groups). Pure so it can be tested.
  */
-import type { Doc } from '@/types';
+import type { DocSummary } from '@/types';
 import type { MatchMode, SearchHit } from '../core/engine';
 import { matchActions, type PaletteAction } from '../actions';
 import type { TextRange } from '../core/snippet';
@@ -11,7 +11,7 @@ import { kindOrder } from '../order';
 export type PaletteItem =
   | { key: string; type: 'research'; query: string }
   | { key: string; type: 'hit'; hit: SearchHit }
-  | { key: string; type: 'recent'; doc: Doc; path?: string }
+  | { key: string; type: 'recent'; doc: DocSummary; path?: string }
   | { key: string; type: 'action'; action: PaletteAction; ranges?: TextRange[] };
 
 export interface PaletteGroup {
@@ -26,7 +26,7 @@ export const PALETTE_LIMITS = { doc: 6, folder: 4, tag: 4, recent: 5, actions: 4
 export interface PaletteInput {
   query: string;
   hits: SearchHit[];
-  recent: { doc: Doc; path?: string }[];
+  recent: { doc: DocSummary; path?: string }[];
   actions: PaletteAction[];
 }
 

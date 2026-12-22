@@ -45,7 +45,6 @@ export async function applyOrganizePlan(plan: OrganizePlan, label: string, opts:
     const docs = await db.docs.toArray();
     // Re-check against the library as it is now: it may have changed since the preview.
     const { plan: p } = normalizeOrganizePlan(plan, folders, docs);
-    if (!planHasChanges(p)) throw new Error('Nothing left to change: your library already matches this plan.');
 
     const now = Date.now();
     const live = folders.filter((f) => !f.deletedAt);
@@ -82,6 +81,7 @@ export async function applyOrganizePlan(plan: OrganizePlan, label: string, opts:
       }
       if (Object.keys(after).length) metadata.push({ id: doc.id, before: before as Partial<Doc>, after: after as Partial<Doc> });
     }
+    if (!planHasChanges(p) && !metadata.length) throw new Error('Nothing left to change: your library already matches this plan.');
     if (metadata.length) applied.metadata = metadata;
     const snapshot: StoredSnapshot = {
       id: uid('o_'),

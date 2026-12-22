@@ -7,6 +7,9 @@
  */
 import { z } from 'zod';
 import { ROOT_ID, type ChatThread, type Doc, type DocVersion, type Folder, type ID, type Job, type OrganizeSnapshot, type RoleModels, type UsageRecord } from '@/types';
+import { FILING_FIELDS } from '@/db/bookkeeping';
+import { FOLDER_PALETTE } from '@/features/library/logic/look';
+import { countWords, readingMinutes } from '@/lib/utils';
 import { DEFAULT_SETTINGS, type ResearchDefaults, type Settings } from '@/stores/settings';
 
 export const BACKUP_FORMAT = 'ultimate-rnd/backup';
@@ -55,7 +58,7 @@ const folder = z.looseObject({
   parentId: z.string().min(1).catch(ROOT_ID),
   name: z.string(),
   emoji: optStr,
-  color: optStr,
+  color: z.enum(FOLDER_PALETTE).optional().catch(undefined),
   description: optStr,
   createdAt: time,
   updatedAt: time,
@@ -75,14 +78,18 @@ const doc = z.looseObject({
   tags: z.array(z.string()).catch([]),
   content: z.string(),
   sources: z.array(source).catch([]),
-  status: z.enum(['ready', 'generating', 'error']).catch('ready'),
+  // Nothing is still writing it where it is restored.
+  status: z.enum(['ready', 'error']).catch('ready'),
   kind: z.enum(['research', 'note', 'imported']).catch('imported'),
   favorite: z.boolean().optional().catch(false),
   pinned: z.boolean().optional().catch(false),
   notes: optStr,
   meta: z.looseObject({}).optional().catch(undefined),
+  wordCount: z.number().optional().catch(undefined),
+  readingMinutes: z.number().optional().catch(undefined),
   createdAt: time,
   updatedAt: time,
+  changedAt: z.number().optional().catch(undefined),
   lastOpenedAt: z.number().optional().catch(undefined),
   deletedAt: optTime,
   deletedBatch: z.string().nullable().optional(),
@@ -241,7 +248,10 @@ export function parseBackup(json: unknown): BackupData {
     ...data,
     format: BACKUP_FORMAT,
     folders: data.folders as unknown as Folder[],
-    docs: data.docs as unknown as Doc[],
+    docs: (data.docs as unknown as Doc[]).map((d) => {
+      const wordCount = d.wordCount ?? countWords(d.content);
+      return { ...d, wordCount, readingMinutes: d.readingMinutes ?? readingMinutes(wordCount) };
+    }),
     versions: data.versions as unknown as DocVersion[],
     chats: data.chats as unknown as ChatThread[],
     snapshots: data.snapshots as unknown as OrganizeSnapshot[],
@@ -255,28 +265,118 @@ export const isTerminalJob = (j: Pick<Job, 'status'>) => (TERMINAL_JOB as readon
 
 /* ───────────── Integrity ───────────── */
 
+type Placed = Pick<Folder, 'id' | 'parentId' | 'deletedAt'>;
+
+/** Restored folders nested deeper than this are not from anyone's library. */
+const MAX_FOLDER_DEPTH = 500;
+
 /**
- * Folders whose parent is missing, or that sit in a parent cycle (possible after merging two
- * libraries), are moved to the top level. Returns the ids to re-parent.
+ * Folders to move to the top level because nobody could find them where they are: their parent
+ * is missing or (for a folder in use) in the Bin, or they sit in a loop, which merging two
+ * libraries can make. Returns their ids.
  */
-export function foldersToReparent(folders: Pick<Folder, 'id' | 'parentId'>[]): ID[] {
+export function foldersToReparent(folders: Placed[], maxDepth = MAX_FOLDER_DEPTH): ID[] {
   const byId = new Map(folders.map((f) => [f.id, f]));
-  const fix = new Set<ID>();
+  const parent = new Map<ID, ID>();
+  const cut = new Set<ID>();
+  const toTop = (id: ID) => {
+    parent.set(id, ROOT_ID);
+    cut.add(id);
+  };
   for (const f of folders) {
-    if (f.parentId !== ROOT_ID && !byId.has(f.parentId)) fix.add(f.id);
+    const above = byId.get(f.parentId);
+    if (f.parentId !== ROOT_ID && (!above || (above.deletedAt && !f.deletedAt))) toTop(f.id);
+    else parent.set(f.id, f.parentId);
   }
-  // Walk up from each folder; a revisit means a cycle: cut it where the walk came back round.
-  for (const start of folders) {
-    const seen = new Set<ID>();
-    let cur: Pick<Folder, 'id' | 'parentId'> | undefined = start;
-    while (cur && cur.parentId !== ROOT_ID && !fix.has(cur.id)) {
-      if (seen.has(cur.id)) {
-        fix.add(cur.id);
-        break;
-      }
-      seen.add(cur.id);
-      cur = byId.get(cur.parentId);
+  // Walk up from each folder to the first one whose depth is known, then number the way back.
+  const depth = new Map<ID, number>([[ROOT_ID, 0]]);
+  for (const f of folders) {
+    const trail = new Set<ID>();
+    let id = f.id;
+    while (!depth.has(id) && !trail.has(id)) {
+      trail.add(id);
+      id = parent.get(id)!;
+    }
+    if (!depth.has(id)) {
+      // Back at a folder already on the trail: a loop, opened here.
+      toTop(id);
+      depth.set(id, 1);
+    }
+    for (const step of [...trail].reverse()) {
+      if (depth.has(step)) continue;
+      const d = depth.get(parent.get(step)!)! + 1;
+      if (d > maxDepth) toTop(step);
+      depth.set(step, d > maxDepth ? 1 : d);
     }
   }
-  return [...fix];
+  return [...cut];
+}
+
+/** The same folders, each one after the folder it is in. Folders in a loop are left out. */
+export function parentsFirst(folders: Folder[]): Folder[] {
+  const ids = new Set(folders.map((f) => f.id));
+  const inside = new Map<ID, Folder[]>();
+  const out: Folder[] = [];
+  for (const f of folders) {
+    if (!ids.has(f.parentId)) out.push(f);
+    else if (inside.has(f.parentId)) inside.get(f.parentId)!.push(f);
+    else inside.set(f.parentId, [f]);
+  }
+  for (let i = 0; i < out.length; i++) for (const f of inside.get(out[i].id) ?? []) out.push(f);
+  return out;
+}
+
+/* ───────────── Merging ───────────── */
+
+/**
+ * Folders in a backup that are the same folder as one here: made separately on two devices
+ * ("Work", "Samples") but with the same name in the same place. Maps the backup's id to ours.
+ */
+export function matchFolders(mine: Folder[], theirs: Folder[]): Map<ID, ID> {
+  const known = new Set(mine.map((f) => f.id));
+  const inBackup = new Set(theirs.map((f) => f.id));
+  const placeAndName = (parentId: ID, name: string) => `${parentId}\n${name.trim().toLowerCase()}`;
+  const free = new Map<string, ID>();
+  for (const f of mine) if (!f.deletedAt && !inBackup.has(f.id)) free.set(placeAndName(f.parentId, f.name), f.id);
+  const same = new Map<ID, ID>();
+  for (const f of parentsFirst(theirs)) {
+    if (f.deletedAt || known.has(f.id)) continue;
+    const key = placeAndName(same.get(f.parentId) ?? f.parentId, f.name);
+    const match = free.get(key);
+    if (!match) continue;
+    same.set(f.id, match);
+    free.delete(key);
+  }
+  return same;
+}
+
+const FILING = [...FILING_FIELDS, 'changedAt'] as const satisfies readonly (keyof Doc)[];
+const READING = ['lastOpenedAt', 'readProgress'] as const satisfies readonly (keyof Doc)[];
+
+const pick = (d: Doc, keys: readonly (keyof Doc)[]): Partial<Doc> => Object.fromEntries(keys.map((k) => [k, d[k]]));
+const filedAt = (d: Doc) => d.changedAt ?? Math.max(d.updatedAt, d.deletedAt ?? 0);
+
+export interface MergedDoc {
+  doc: Doc;
+  /** The text comes from the backup and differs from what was here. */
+  replacesText: boolean;
+  /** Something people would notice changed (more than when it was last opened). */
+  changed: boolean;
+}
+
+/**
+ * One document from two copies. Its text, how it is filed (folder, tags, notes, stars, Bin)
+ * and where reading stopped each come from the copy that changed them last, so tags added
+ * here survive newer text from the backup. Null when the backup has nothing newer.
+ */
+export function mergeDoc(mine: Doc, theirs: Doc): MergedDoc | null {
+  const text = theirs.updatedAt > mine.updatedAt;
+  const filing = filedAt(theirs) > filedAt(mine);
+  const reading = (theirs.lastOpenedAt ?? 0) > (mine.lastOpenedAt ?? 0);
+  if (!text && !filing && !reading) return null;
+  return {
+    doc: { ...(text ? theirs : mine), ...pick(filing ? theirs : mine, FILING), ...pick(reading ? theirs : mine, READING) },
+    replacesText: text && theirs.content !== mine.content,
+    changed: text || filing,
+  };
 }

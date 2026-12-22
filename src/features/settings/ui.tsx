@@ -14,9 +14,13 @@ import { cn } from '@/lib/utils';
 export const SectionLevel = createContext<2 | 3>(3);
 
 /** A heading at the section's level, or one below it with `sub`. */
-export function SectionHeading({ sub = false, className, children }: { sub?: boolean; className?: string; children: ReactNode }) {
+export function SectionHeading({ sub = false, id, className, children }: { sub?: boolean; id?: string; className?: string; children: ReactNode }) {
   const Tag = `h${useContext(SectionLevel) + (sub ? 1 : 0)}` as 'h2' | 'h3' | 'h4';
-  return <Tag className={className}>{children}</Tag>;
+  return (
+    <Tag id={id} className={className}>
+      {children}
+    </Tag>
+  );
 }
 
 /** A titled card of rows, iOS-settings style: title above, optional footnote below. */

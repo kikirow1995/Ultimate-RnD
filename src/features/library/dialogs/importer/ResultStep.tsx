@@ -4,7 +4,7 @@ import { ArrowUpRight, CircleCheck, FileX, Info, Sparkles } from 'lucide-react';
 import { db } from '@/db/db';
 import type { ImportResult } from '@/features/data/importFiles';
 import { cn } from '@/lib/utils';
-import type { Doc, ID } from '@/types';
+import type { DocSummary, ID } from '@/types';
 import { groupSkipped, namesLabel } from '../../logic/files';
 
 const SHOWN = 8;
@@ -26,7 +26,7 @@ export function ResultStep({
   onOpenDoc: (id: ID) => void;
 }) {
   const ids = result.created.map((d) => d.id);
-  const live = useLiveQuery(async () => (await db.docs.bulkGet(ids.slice(0, SHOWN))).filter((d): d is Doc => !!d && !d.deletedAt), [ids.join()]);
+  const live = useLiveQuery(async () => (await db.docList.bulkGet(ids.slice(0, SHOWN))).filter((d): d is DocSummary => !!d && !d.deletedAt), [ids.join()]);
   const docs = live ?? result.created.slice(0, SHOWN);
   const n = result.created.length;
   const groups = groupSkipped(result.skipped);

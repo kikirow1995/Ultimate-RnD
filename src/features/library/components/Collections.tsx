@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import type { Doc, Folder } from '@/types';
+import type { DocSummary, Folder } from '@/types';
 import { DocCard } from '../DocCard';
 import type { SelectEvent } from '../hooks/useCardInteractions';
 import { useProgressive } from '../hooks/useProgressive';
@@ -38,10 +38,10 @@ export function DocCollection({
   resetKey,
   className,
 }: {
-  docs: Doc[];
+  docs: DocSummary[];
   view: 'grid' | 'list';
   wiring?: ItemWiring;
-  folderLabel?: (doc: Doc) => string | undefined;
+  folderLabel?: (doc: DocSummary) => string | undefined;
   resetKey?: unknown;
   className?: string;
 }) {

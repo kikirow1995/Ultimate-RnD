@@ -114,7 +114,7 @@ export function DocCover({
 
 export const FOLDER_COLORS: FolderColor[] = ['slate', 'red', 'orange', 'amber', 'lime', 'green', 'teal', 'cyan', 'blue', 'indigo', 'violet', 'pink'];
 
-export const folderColorVar = (c?: FolderColor) => `var(--folder-${c ?? 'slate'})`;
+export const folderColorVar = (c?: FolderColor) => `var(--folder-${c && FOLDER_COLORS.includes(c) ? c : 'slate'})`;
 
 /** Folder glyph tinted with the folder's colour, with optional emoji. */
 export function FolderGlyph({ color, emoji, size = 40, className }: { color?: FolderColor; emoji?: string; size?: number; className?: string }) {

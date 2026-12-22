@@ -7,7 +7,7 @@
  *
  *   node tests/e2e/qa-d-states.e2e.mjs
  */
-import { Checks, expect, launch } from './harness.mjs';
+import { Checks, expect, launch, wanted } from './harness.mjs';
 import { researchScenario } from '../mocks/anthropic.ts';
 import { createDocDirect, devServer, docIdByTitle, horizontalOverflow, openDoc, openSeeded, patchDoc, scrollThrough, sleep } from './qa-d-lib.mjs';
 
@@ -149,7 +149,7 @@ const measureScroll = (page, step = 60) =>
   }, step);
 
 /* ───────────────────────────── Desktop, dark ───────────────────────────── */
-{
+if (wanted('desktop')) {
   const app = await openSeeded(browser, server.url, { device: 'desktop', theme: 'dark', handler });
   const { page } = app;
 
@@ -399,7 +399,7 @@ const measureScroll = (page, step = 60) =>
 }
 
 /* ───────────────────────────── Phone, light ───────────────────────────── */
-{
+if (wanted('phone')) {
   const app = await openSeeded(browser, server.url, { device: 'phone', theme: 'light', handler });
   const { page } = app;
 

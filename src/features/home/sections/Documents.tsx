@@ -3,13 +3,13 @@ import { BookOpenText, Clock3, Pin, Star } from 'lucide-react';
 import { paths } from '@/app/paths';
 import { DocCard } from '@/features/library/DocCard';
 import { useMediaQuery } from '@/lib/hooks';
-import type { Doc } from '@/types';
+import type { DocSummary } from '@/types';
 import { fullRows, readingLabel } from '../logic';
 import { Count, ExpandToggle, Rail, Section, SeeAll } from '../ui';
 
-type PathOf = (doc: Doc) => string;
+type PathOf = (doc: DocSummary) => string;
 
-export function ContinueReading({ docs, step }: { docs: Doc[]; step: number }) {
+export function ContinueReading({ docs, step }: { docs: DocSummary[]; step: number }) {
   const [expanded, setExpanded] = useState(false);
   if (!docs.length) return null;
   return (
@@ -28,7 +28,7 @@ export function ContinueReading({ docs, step }: { docs: Doc[]; step: number }) {
   );
 }
 
-export function DocRail({ kind, docs, pathOf, step }: { kind: 'pinned' | 'favourites'; docs: Doc[]; pathOf: PathOf; step: number }) {
+export function DocRail({ kind, docs, pathOf, step }: { kind: 'pinned' | 'favourites'; docs: DocSummary[]; pathOf: PathOf; step: number }) {
   const [expanded, setExpanded] = useState(false);
   if (!docs.length) return null;
   const pinned = kind === 'pinned';
@@ -71,7 +71,7 @@ function useWidth() {
 }
 
 /** Newest documents: a list on phones, cover cards (whole rows only) on larger screens. */
-export function RecentDocuments({ docs, pathOf, small, step }: { docs: Doc[]; pathOf: PathOf; small: boolean; step: number }) {
+export function RecentDocuments({ docs, pathOf, small, step }: { docs: DocSummary[]; pathOf: PathOf; small: boolean; step: number }) {
   const wide = useMediaQuery('(min-width: 640px)');
   const [ref, width] = useWidth();
   const columns = columnsFor(width);

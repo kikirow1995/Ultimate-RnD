@@ -6,7 +6,7 @@ import { openOrganizer } from '@/features/library/sheets';
 import { openOrAddSample } from '@/features/settings/sample';
 import { cn } from '@/lib/utils';
 import { toast } from '@/stores/ui';
-import { ROOT_ID, type Doc } from '@/types';
+import { ROOT_ID, type DocSummary } from '@/types';
 import { stagger } from '../ui';
 
 export async function openSampleDocument(): Promise<void> {
@@ -70,7 +70,7 @@ function dismissedAt(): number {
  * Suggests the organiser when documents pile up at the top level. Dismissing hides it
  * until even more pile up.
  */
-export function TidyUpCard({ unfiled, step, className }: { unfiled: Doc[]; step: number; className?: string }) {
+export function TidyUpCard({ unfiled, step, className }: { unfiled: DocSummary[]; step: number; className?: string }) {
   const [dismissed, setDismissed] = useState(dismissedAt);
   const n = unfiled.length;
   if (n <= dismissed) return null;

@@ -29,9 +29,7 @@ import {
 } from './qa-s-lib.mjs';
 
 const checks = new Checks('qa-s a11y');
-/** QA_ONLY=<words> runs only the steps whose name contains them. */
-const only = process.env.QA_ONLY?.split('|');
-const step = (name, fn) => (!only || only.some((o) => name.includes(o)) ? checks.step(name, fn) : undefined);
+const step = (name, fn) => checks.step(name, fn);
 const server = await devServer();
 const browser = await launch();
 const notes = [];

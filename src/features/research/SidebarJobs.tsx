@@ -1,5 +1,5 @@
 import { Link } from 'wouter';
-import type { Job } from '@/types';
+import type { JobSummary } from '@/types';
 import { ProgressRing } from '@/components/ui';
 import { useActiveJobs } from '@/db/hooks';
 import { paths } from '@/app/paths';
@@ -9,7 +9,7 @@ import { STATUS_LABEL, isActiveStatus } from './lib/progress';
 
 const MAX = 4;
 
-function RingLink({ job }: { job: Job }) {
+function RingLink({ job }: { job: JobSummary }) {
   const { progress } = useJobProgress(job);
   const label = `${job.title}: ${STATUS_LABEL[job.status]}, ${Math.round(progress * 100)}%`;
   return (

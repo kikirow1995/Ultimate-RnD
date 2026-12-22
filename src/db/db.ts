@@ -1,13 +1,6 @@
-import Dexie, { type EntityTable } from 'dexie';
-import type {
-  ChatThread,
-  Doc,
-  DocVersion,
-  Folder,
-  Job,
-  OrganizeSnapshot,
-  UsageRecord,
-} from '@/types';
+import Dexie, { type EntityTable, type Transaction } from 'dexie';
+import type { ChatThread, Doc, DocSummary, DocVersion, Folder, Job, JobSummary, OrganizeSnapshot, UsageRecord } from '@/types';
+import { bookkeeping, docSummary, jobSummary } from './bookkeeping';
 
 export interface KV {
   key: string;
@@ -17,6 +10,9 @@ export interface KV {
 /**
  * Local-first storage. Nothing leaves the device except the requests the app sends to
  * the Claude API.
+ *
+ * `docList` and `jobList` are slim copies of `docs` and `jobs` for screens that list them. They
+ * are written along with every change (see bookkeeping.ts): read them, never write them.
  *
  * Index notes: booleans and null are not valid IndexedDB keys, so favourites/pins and
  * deletedAt are filtered in memory (libraries are small), and parents use ROOT_ID.
@@ -30,6 +26,8 @@ export class UltimateDB extends Dexie {
   usage!: EntityTable<UsageRecord, 'id'>;
   snapshots!: EntityTable<OrganizeSnapshot, 'id'>;
   kv!: EntityTable<KV, 'key'>;
+  docList!: EntityTable<DocSummary, 'id'>;
+  jobList!: EntityTable<JobSummary, 'id'>;
 
   constructor(name = 'ultimate-rnd') {
     super(name);
@@ -43,6 +41,25 @@ export class UltimateDB extends Dexie {
       snapshots: 'id, createdAt',
       kv: 'key',
     });
+    this.version(2)
+      .stores({
+        docList: 'id, folderId, updatedAt, *tags',
+        jobList: 'id, status, createdAt, unseen',
+      })
+      .upgrade(async (tx) => {
+        await fillList(tx, 'docs', 'docList', docSummary);
+        await fillList(tx, 'jobs', 'jobList', jobSummary);
+      });
+    this.use(bookkeeping);
+  }
+}
+
+/** Make the slim copies of what was stored before there were any, a few records at a time. */
+async function fillList<T>(tx: Transaction, from: string, to: string, summary: (row: T) => unknown): Promise<void> {
+  const ids = await tx.table(from).toCollection().primaryKeys();
+  for (let i = 0; i < ids.length; i += 50) {
+    const rows = (await tx.table(from).bulkGet(ids.slice(i, i + 50))) as T[];
+    await tx.table(to).bulkPut(rows.map(summary));
   }
 }
 

@@ -1,11 +1,11 @@
 import { Activity as ActivityIcon, History } from 'lucide-react';
 import { paths } from '@/app/paths';
 import { JobCard } from '@/features/research/JobCard';
-import type { Job } from '@/types';
+import type { JobSummary } from '@/types';
 import { Count, Rail, Section, SeeAll } from '../ui';
 
 /** Live research runs: a rail in the main column, a stack in the desktop side column. */
-export function InProgress({ jobs, step, stacked }: { jobs: Job[]; step: number; stacked?: boolean }) {
+export function InProgress({ jobs, step, stacked }: { jobs: JobSummary[]; step: number; stacked?: boolean }) {
   if (!jobs.length) return null;
   return (
     <Section
@@ -36,7 +36,7 @@ export function InProgress({ jobs, step, stacked }: { jobs: Job[]; step: number;
 }
 
 /** The last few finished runs (desktop side column). */
-export function RecentRuns({ jobs, step }: { jobs: Job[]; step: number }) {
+export function RecentRuns({ jobs, step }: { jobs: JobSummary[]; step: number }) {
   return (
     <Section title="Recent runs" icon={History} step={step} action={jobs.length ? <SeeAll href={paths.activity} label="See all runs" /> : undefined}>
       {jobs.length ? (

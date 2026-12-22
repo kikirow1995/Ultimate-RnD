@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { HardDrive, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Badge, Button, ProgressBar, Skeleton } from '@/components/ui';
 import { db, requestPersistentStorage } from '@/db/db';
+import { SectionHeading } from '@/features/settings/ui';
 import { openInstallSheet, useInstallState } from '@/pwa/install';
 import { toast } from '@/stores/ui';
 import { storageEstimate } from './backup';
@@ -98,9 +99,9 @@ export function StorageCard() {
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h3 id="data-storage-title" className="text-[16px] font-semibold tracking-tight text-fg">
+              <SectionHeading id="data-storage-title" className="text-[16px] font-semibold tracking-tight text-fg">
                 Storage on this device
-              </h3>
+              </SectionHeading>
               {estimate && (
                 <Badge tone={persisted ? 'success' : 'neutral'} icon={persisted ? ShieldCheck : undefined}>
                   {persisted ? 'Protected' : 'Not protected'}

@@ -5,7 +5,7 @@ import { db } from '@/db/db';
 import { useActiveJobs, useAllDocs, useFolders, useJobs, useUnseenFinishedJobs } from '@/db/hooks';
 import { folderPathLabel } from '@/db/repo';
 import { useSettings } from '@/stores/settings';
-import type { Doc } from '@/types';
+import type { DocSummary } from '@/types';
 import { finishedJobs, homeDocSections, libraryStats, topFolders, unfiledDocs } from './logic';
 
 /** Everything the home screen shows, live from IndexedDB. `ready` is false until it has loaded. */
@@ -22,7 +22,7 @@ export function useHomeData() {
   const derived = useMemo(() => {
     if (!docs || !folders) return null;
     const paths = new Map<string, string>();
-    const pathOf = (doc: Doc) => {
+    const pathOf = (doc: DocSummary) => {
       let p = paths.get(doc.folderId);
       if (p === undefined) {
         p = folderPathLabel(doc.folderId, folders);

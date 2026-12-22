@@ -11,7 +11,6 @@ import { setAppBadge } from '@/pwa/system';
 /** What the person types to confirm. */
 export const ERASE_WORD = 'ERASE';
 
-
 export class EraseError extends Error {
   constructor(message: string) {
     super(message);
@@ -39,7 +38,7 @@ function clearAppStorage(storage: Storage | undefined): void {
 /** Stop running research first, so nothing keeps spending or writing while the data goes. */
 async function stopResearch(): Promise<void> {
   try {
-    const active = await db.jobs.filter((j) => (ACTIVE_JOB_STATUSES as readonly string[]).includes(j.status)).primaryKeys();
+    const active = await db.jobs.where('status').anyOf(ACTIVE_JOB_STATUSES).primaryKeys();
     if (!active.length) return;
     const { cancelJob } = await import('@/ai/jobs');
     await within(Promise.allSettled(active.map((id) => cancelJob(id))), 2500);

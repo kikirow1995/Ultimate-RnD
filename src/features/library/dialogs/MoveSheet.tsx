@@ -7,7 +7,7 @@ import { db } from '@/db/db';
 import { createFolder } from '@/db/repo';
 import { toast } from '@/stores/ui';
 import { truncate } from '@/lib/utils';
-import { ROOT_ID, type Doc, type ID } from '@/types';
+import { ROOT_ID, type DocSummary, type ID } from '@/types';
 import { useDirectDocCounts, useFolderIndex } from '../hooks/useLibraryData';
 import { useExpanded } from '../hooks/useExpanded';
 import { pickFolderColor, suggestEmoji } from '../logic/look';
@@ -31,7 +31,7 @@ export function MoveSheet() {
 }
 
 function MoveDialog({ open, req, index }: { open: boolean; req: MoveRequest; index: LibraryIndex }) {
-  const docs = useLiveQuery(async () => (await db.docs.bulkGet(req.docIds)).filter((d): d is Doc => !!d), [req.docIds.join()]);
+  const docs = useLiveQuery(async () => (await db.docList.bulkGet(req.docIds)).filter((d): d is DocSummary => !!d), [req.docIds.join()]);
   const [query, setQuery] = useState('');
   const [target, setTarget] = useState<ID | null>(null);
   const [creatingIn, setCreatingIn] = useState<ID | null>(null);

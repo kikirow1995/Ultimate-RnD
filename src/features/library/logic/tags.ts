@@ -20,6 +20,17 @@ export function removeTagFrom(tags: readonly string[], tag: string): string[] {
   return tags.filter((t) => t !== tag);
 }
 
+/**
+ * Tags with one earlier change taken back. If nothing else changed since, that is simply how
+ * they were; otherwise what the change added goes, what it removed returns, and the rest stays.
+ */
+export function revertTags(tags: readonly string[], change: { before: readonly string[]; after: readonly string[] }): string[] {
+  if (tags.join('\n') === change.after.join('\n')) return [...change.before];
+  const added = change.after.filter((t) => !change.before.includes(t));
+  const removed = change.before.filter((t) => !change.after.includes(t) && !tags.includes(t));
+  return [...tags.filter((t) => !added.includes(t)), ...removed];
+}
+
 /** Other tags used on the same documents, most frequent first. */
 export function relatedTags(docs: readonly Pick<Doc, 'tags'>[], tag: string, limit = 8): { tag: string; count: number }[] {
   const counts = new Map<string, number>();

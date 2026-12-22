@@ -53,6 +53,13 @@ export async function updateFolder(id: ID, patch: Partial<Omit<Folder, 'id' | 'p
   await db.folders.update(id, { ...patch, updatedAt: Date.now() });
 }
 
+/** A folder things can go into: this one, or the top level when it is gone or in the Bin. */
+export async function liveFolderId(id: ID | null | undefined): Promise<ID> {
+  if (!id || id === ROOT_ID) return ROOT_ID;
+  const f = await db.folders.get(id);
+  return f && !f.deletedAt ? id : ROOT_ID;
+}
+
 /** All live (not trashed) folders. */
 export async function getAllFolders(): Promise<Folder[]> {
   return (await db.folders.toArray()).filter((f) => !f.deletedAt);
@@ -125,31 +132,26 @@ export async function moveFolder(folderId: ID, newParentId: ID): Promise<void> {
 
 /**
  * Find or create a nested folder path by name (case-insensitive), e.g.
- * ["Work", "Competitors", "EV makers"]. Returns the id of the deepest folder.
+ * ["Work", "Competitors", "EV makers"]. Returns the id of the deepest folder. Where several
+ * folders share the name, the one changed last is most likely the one in use.
  */
 export async function ensureFolderPath(
   names: string[],
   opts: { parentId?: ID; createdBy?: Folder['createdBy']; emojis?: (string | undefined)[] } = {},
 ): Promise<ID> {
-  let parentId = opts.parentId ?? ROOT_ID;
   const clean = names.map((n) => n.trim()).filter(Boolean);
-  for (let i = 0; i < clean.length; i++) {
-    const name = clean[i];
-    const siblings = (await db.folders.where('parentId').equals(parentId).toArray()).filter((f) => !f.deletedAt);
-    const existing = siblings.find((f) => f.name.toLowerCase() === name.toLowerCase());
-    if (existing) {
-      parentId = existing.id;
-    } else {
-      const created = await createFolder({
-        name,
-        parentId,
-        emoji: opts.emojis?.[i],
-        createdBy: opts.createdBy ?? 'ai',
-      });
-      parentId = created.id;
+  // One transaction: two runs finishing together must not both create the same folder.
+  return db.transaction('rw', db.folders, async () => {
+    let parentId = opts.parentId ?? ROOT_ID;
+    for (let i = 0; i < clean.length; i++) {
+      const name = clean[i];
+      const [existing] = (await db.folders.where('parentId').equals(parentId).toArray())
+        .filter((f) => !f.deletedAt && f.name.toLowerCase() === name.toLowerCase())
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      parentId = (existing ?? (await createFolder({ name, parentId, emoji: opts.emojis?.[i], createdBy: opts.createdBy ?? 'ai' }))).id;
     }
-  }
-  return parentId;
+    return parentId;
+  });
 }
 
 /** Move a folder (with all subfolders and documents) to the trash. */
@@ -158,6 +160,7 @@ export async function trashFolder(id: ID): Promise<string> {
   const now = Date.now();
   await db.transaction('rw', db.folders, db.docs, async () => {
     const folders = await getAllFolders();
+    if (!folders.some((f) => f.id === id)) return; // gone, or in the Bin already
     const ids = [id, ...descendantFolderIds(id, folders)];
     await db.folders.where('id').anyOf(ids).modify({ deletedAt: now, deletedBatch: batch });
     await db.docs
@@ -213,12 +216,12 @@ export async function restoreFolders(ids: ID[]): Promise<void> {
   });
 }
 
-/** Permanently delete a trashed folder subtree and its documents. */
-export async function deleteFolderForever(id: ID): Promise<void> {
-  await db.transaction('rw', [db.folders, db.docs, db.versions, db.chats], async () => {
+/** Permanently delete a trashed folder subtree and its documents. Resolves with those documents' ids. */
+export async function deleteFolderForever(id: ID): Promise<ID[]> {
+  return db.transaction('rw', [db.folders, db.docs, db.versions, db.chats], async () => {
     const all = await db.folders.toArray();
     const top = all.find((f) => f.id === id);
-    if (!top) return;
+    if (!top) return [];
     // Only what went to the Trash together with this folder goes for good. Subfolders and
     // documents trashed on their own earlier (their own entries in the Trash) or still in use
     // survive, moved to the top level, so they can still be restored or found.
@@ -238,11 +241,12 @@ export async function deleteFolderForever(id: ID): Promise<void> {
       }
     }
     const docs = await db.docs.where('folderId').anyOf([...doomed]).toArray();
-    await purgeDocs(docs.filter(together).map((d) => d.id));
+    const gone = await purgeDocs(docs.filter(together).map((d) => d.id));
     const keep = docs.filter((d) => !together(d)).map((d) => d.id);
     if (keep.length) await db.docs.where('id').anyOf(keep).modify({ folderId: ROOT_ID });
     for (const fid of rescued) await db.folders.update(fid, { parentId: ROOT_ID });
     await db.folders.bulkDelete([...doomed]);
+    return gone;
   });
 }
 
@@ -253,6 +257,7 @@ function derived(content: string) {
   return { wordCount, readingMinutes: readingMinutes(wordCount) };
 }
 
+/** Add a document. If its folder is gone or in the Bin, it goes to the top level instead of out of sight. */
 export async function createDoc(input: Partial<Doc> & { title: string }): Promise<Doc> {
   const now = Date.now();
   const content = input.content ?? '';
@@ -281,7 +286,10 @@ export async function createDoc(input: Partial<Doc> & { title: string }): Promis
     deletedAt: null,
     ...derived(content),
   };
-  await db.docs.add(doc);
+  await db.transaction('rw', db.docs, db.folders, async () => {
+    doc.folderId = await liveFolderId(doc.folderId);
+    await db.docs.add(doc);
+  });
   return doc;
 }
 
@@ -296,62 +304,78 @@ export async function markDocOpened(id: ID): Promise<void> {
 }
 
 export async function toggleFavorite(id: ID): Promise<void> {
-  const d = await db.docs.get(id);
-  if (d) await db.docs.update(id, { favorite: !d.favorite });
+  await db.transaction('rw', db.docs, async () => {
+    const d = await db.docs.get(id);
+    if (d) await db.docs.update(id, { favorite: !d.favorite });
+  });
 }
 
 export async function togglePinned(id: ID): Promise<void> {
-  const d = await db.docs.get(id);
-  if (d) await db.docs.update(id, { pinned: !d.pinned });
+  await db.transaction('rw', db.docs, async () => {
+    const d = await db.docs.get(id);
+    if (d) await db.docs.update(id, { pinned: !d.pinned });
+  });
 }
 
+/** File documents in a folder. That doesn't change what they say, so their "updated" time stays. */
 export async function moveDocs(ids: ID[], folderId: ID): Promise<void> {
-  if (folderId !== ROOT_ID) {
-    const f = await db.folders.get(folderId);
-    if (!f || f.deletedAt) throw new Error('Destination folder not found');
-  }
-  await db.docs.where('id').anyOf(ids).modify({ folderId, updatedAt: Date.now() });
+  await db.transaction('rw', db.folders, db.docs, async () => {
+    if ((await liveFolderId(folderId)) !== folderId) throw new Error('Destination folder not found');
+    await db.docs.where('id').anyOf(ids).modify({ folderId });
+  });
 }
 
+/** Move documents to the Bin as one batch. Ones already there keep the batch they went with. */
 export async function trashDocs(ids: ID[]): Promise<string> {
   const batch = uid('b_');
-  await db.docs.where('id').anyOf(ids).modify({ deletedAt: Date.now(), deletedBatch: batch });
+  await db.docs
+    .where('id')
+    .anyOf(ids)
+    .filter((d) => !d.deletedAt)
+    .modify({ deletedAt: Date.now(), deletedBatch: batch });
   return batch;
 }
 
 export async function restoreDocs(ids: ID[]): Promise<void> {
-  const live = new Set((await getAllFolders()).map((f) => f.id));
-  await db.transaction('rw', db.docs, async () => {
-    for (const id of ids) {
-      const d = await db.docs.get(id);
-      if (!d) continue;
-      await db.docs.update(id, {
-        deletedAt: null,
-        deletedBatch: null,
-        folderId: d.folderId === ROOT_ID || live.has(d.folderId) ? d.folderId : ROOT_ID,
-      });
+  await db.transaction('rw', db.docs, db.folders, async () => {
+    for (const d of await db.docs.bulkGet(ids)) {
+      if (d) await db.docs.update(d.id, { deletedAt: null, deletedBatch: null, folderId: await liveFolderId(d.folderId) });
     }
   });
 }
 
-async function purgeDocs(ids: ID[]): Promise<void> {
-  if (!ids.length) return;
+async function purgeDocs(ids: ID[]): Promise<ID[]> {
+  if (!ids.length) return ids;
   await db.versions.where('docId').anyOf(ids).delete();
   await db.chats.where('docId').anyOf(ids).delete();
   await db.docs.bulkDelete(ids);
+  return ids;
 }
 
-export async function deleteDocsForever(ids: ID[]): Promise<void> {
-  await db.transaction('rw', [db.docs, db.versions, db.chats], () => purgeDocs(ids));
+export async function deleteDocsForever(ids: ID[]): Promise<ID[]> {
+  return db.transaction('rw', [db.docs, db.versions, db.chats], () => purgeDocs(ids));
 }
 
-export async function emptyTrash(): Promise<void> {
-  await db.transaction('rw', [db.folders, db.docs, db.versions, db.chats], async () => {
-    const docIds = (await db.docs.filter((d) => !!d.deletedAt).toArray()).map((d) => d.id);
-    await purgeDocs(docIds);
-    const folderIds = (await db.folders.filter((f) => !!f.deletedAt).toArray()).map((f) => f.id);
+/** Delete everything in the Bin for good. Resolves with the ids of the documents that went. */
+export async function emptyTrash(): Promise<ID[]> {
+  return db.transaction('rw', [db.folders, db.docs, db.versions, db.chats], async () => {
+    const gone = await purgeDocs(await db.docs.filter((d) => !!d.deletedAt).primaryKeys());
+    const folderIds = await db.folders.filter((f) => !!f.deletedAt).primaryKeys();
+    // Anything in use that still sits in one of those folders moves to the top level.
+    await db.docs.where('folderId').anyOf(folderIds).modify({ folderId: ROOT_ID });
+    await db.folders
+      .where('parentId')
+      .anyOf(folderIds)
+      .filter((f) => !f.deletedAt)
+      .modify({ parentId: ROOT_ID, updatedAt: Date.now() });
     await db.folders.bulkDelete(folderIds);
+    return gone;
   });
+}
+
+/** Which of these documents exist (those in the Bin included). */
+export async function existingDocIds(ids: ID[]): Promise<Set<ID>> {
+  return new Set(await db.docs.where('id').anyOf(ids).primaryKeys());
 }
 
 export async function duplicateDoc(id: ID): Promise<Doc | undefined> {

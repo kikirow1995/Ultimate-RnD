@@ -5,7 +5,7 @@
  *
  *   node tests/e2e/qa-l-scale.e2e.mjs
  */
-import { Checks, expect, launch } from './harness.mjs';
+import { Checks, expect, launch, wanted } from './harness.mjs';
 import { clearDb, devServer, openLab, sleep, waitToast, watchLongTasks } from './qa-l-lib.mjs';
 
 const checks = new Checks('qa-l-scale');
@@ -52,6 +52,7 @@ for (const [device, theme] of [
   ['phone', 'light'],
 ]) {
   const tag = `${device}-${theme}`;
+  if (!wanted(tag)) continue;
   const app = await openLab(browser, server.url, { device, theme, seed: false });
   const { page } = app;
   await build(app);
@@ -172,7 +173,7 @@ for (const [device, theme] of [
 }
 
 /* ───────────── The organiser on 1,500 loose documents ───────────── */
-{
+if (wanted('organiser')) {
   const NEW = [
     ['N1', 'Energy', '⚡', 'amber', 'root'],
     ['N2', 'Health', '🩺', 'green', 'root'],

@@ -5,7 +5,7 @@ import { Wordmark } from '@/components/Brand';
 import { QuickResearchBox } from '@/features/research/QuickResearchBox';
 import { useNow } from '@/lib/hooks';
 import { greeting } from '@/lib/utils';
-import type { Job } from '@/types';
+import type { JobSummary } from '@/types';
 import { stagger } from '../ui';
 import '../home.css';
 
@@ -28,7 +28,7 @@ export function TopBar() {
 }
 
 /** Greeting, what's happening right now, and the research box, over a slow aurora. */
-export function Hero({ active, unseen }: { active: Job[]; unseen: Job[] }) {
+export function Hero({ active, unseen }: { active: JobSummary[]; unseen: JobSummary[] }) {
   const now = useNow(60_000);
   const date = new Date(now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -55,7 +55,7 @@ export function Hero({ active, unseen }: { active: Job[]; unseen: Job[] }) {
 }
 
 /** Small live pills: runs in progress, documents that just finished. */
-function NowLine({ active, unseen }: { active: Job[]; unseen: Job[] }) {
+function NowLine({ active, unseen }: { active: JobSummary[]; unseen: JobSummary[] }) {
   const running = active.filter((j) => j.status !== 'interrupted');
   if (!running.length && !unseen.length) return null;
   const fresh = unseen.length === 1 && unseen[0].docId ? paths.doc(unseen[0].docId) : paths.activity;

@@ -14,7 +14,7 @@ export function ExportMenu() {
   const req = useSheets((s) => s.exporter);
   const shown = useSticky(req);
   const docId = shown?.docId;
-  const title = useLiveQuery(async () => (docId ? ((await db.docs.get(docId))?.title ?? null) : null), [docId]);
+  const title = useLiveQuery(async () => (docId ? ((await db.docList.get(docId))?.title ?? null) : null), [docId]);
   if (!shown) return null;
   const run = (format: ExportFormat) => void exportDocAs(shown.docId, format);
   const items: MenuItem[] = [

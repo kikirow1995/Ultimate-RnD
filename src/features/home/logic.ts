@@ -3,7 +3,7 @@
  * so the page looks intentional with 0, 1, 5 or 500 documents.
  */
 import { buildFolderTree, type FolderNode } from '@/db/hooks';
-import { ROOT_ID, type Doc, type Folder, type Job } from '@/types';
+import { ROOT_ID, type DocSummary, type Folder, type JobSummary } from '@/types';
 
 /** "Continue reading" means opened and somewhere between these (fractions read). */
 export const READING_RANGE = { min: 0.03, max: 0.97 } as const;
@@ -17,27 +17,27 @@ export const TIDY_THRESHOLD = 5;
 
 const DAY = 86_400_000;
 
-export function isPartlyRead(doc: Doc): boolean {
+export function isPartlyRead(doc: DocSummary): boolean {
   const p = doc.readProgress ?? 0;
   return !!doc.lastOpenedAt && p >= READING_RANGE.min && p <= READING_RANGE.max;
 }
 
 export interface HomeDocSections {
-  continueReading: Doc[];
-  pinned: Doc[];
-  favourites: Doc[];
-  recent: Doc[];
+  continueReading: DocSummary[];
+  pinned: DocSummary[];
+  favourites: DocSummary[];
+  recent: DocSummary[];
   /** A small library: no pinned or favourite rails, `recent` lists every other document. */
   small: boolean;
 }
 
-const lastTouched = (d: Doc) => Math.max(d.lastOpenedAt ?? 0, d.updatedAt);
+const lastTouched = (d: DocSummary) => Math.max(d.lastOpenedAt ?? 0, d.updatedAt);
 
 /**
  * Splits the library into home's sections. Each document appears once: in the first of
  * continue reading, pinned, favourites, recent that wants it.
  */
-export function homeDocSections(docs: Doc[]): HomeDocSections {
+export function homeDocSections(docs: DocSummary[]): HomeDocSections {
   const live = docs.filter((d) => !d.deletedAt);
   const continueReading = live
     .filter(isPartlyRead)
@@ -50,7 +50,7 @@ export function homeDocSections(docs: Doc[]): HomeDocSections {
     return { continueReading, pinned: [], favourites: [], recent: newest.filter((d) => !shown.has(d.id)), small: true };
   }
 
-  const take = (keep: (d: Doc) => boolean) => {
+  const take = (keep: (d: DocSummary) => boolean) => {
     const out = live
       .filter((d) => keep(d) && !shown.has(d.id))
       .sort((a, b) => lastTouched(b) - lastTouched(a))
@@ -65,7 +65,7 @@ export function homeDocSections(docs: Doc[]): HomeDocSections {
 }
 
 /** Documents sitting loose at the top of the library. */
-export const unfiledDocs = (docs: Doc[]): Doc[] => docs.filter((d) => !d.deletedAt && d.folderId === ROOT_ID);
+export const unfiledDocs = (docs: DocSummary[]): DocSummary[] => docs.filter((d) => !d.deletedAt && d.folderId === ROOT_ID);
 
 export interface LibraryStats {
   documents: number;
@@ -73,7 +73,7 @@ export interface LibraryStats {
   sources: number;
 }
 
-export function libraryStats(docs: Doc[], now = Date.now()): LibraryStats {
+export function libraryStats(docs: DocSummary[], now = Date.now()): LibraryStats {
   let documents = 0;
   let addedThisWeek = 0;
   let sources = 0;
@@ -81,13 +81,13 @@ export function libraryStats(docs: Doc[], now = Date.now()): LibraryStats {
     if (d.deletedAt) continue;
     documents++;
     if (now - d.createdAt < 7 * DAY) addedThisWeek++;
-    sources += d.sources.length;
+    sources += d.sourceCount ?? 0;
   }
   return { documents, addedThisWeek, sources };
 }
 
 /** "34% read · 6 min left" for a partly read document. */
-export function readingLabel(doc: Doc): string {
+export function readingLabel(doc: DocSummary): string {
   const p = Math.min(1, Math.max(0, doc.readProgress ?? 0));
   const pct = `${Math.round(p * 100)}% read`;
   if (!doc.readingMinutes) return pct;
@@ -105,7 +105,7 @@ export interface FolderSummary {
 }
 
 /** Top-level folders, most recently active first. */
-export function topFolders(folders: Folder[], docs: Doc[]): FolderSummary[] {
+export function topFolders(folders: Folder[], docs: DocSummary[]): FolderSummary[] {
   const live = folders.filter((f) => !f.deletedAt);
   const liveDocs = docs.filter((d) => !d.deletedAt);
   const tree = buildFolderTree(live, liveDocs);
@@ -158,5 +158,5 @@ export function fullRows(count: number, columns: number, maxRows = 2): number {
 }
 
 /** Finished runs (newest first) for the activity list. */
-export const finishedJobs = (jobs: Job[], limit: number): Job[] =>
+export const finishedJobs = (jobs: JobSummary[], limit: number): JobSummary[] =>
   jobs.filter((j) => j.status === 'done' || j.status === 'error' || j.status === 'cancelled').slice(0, limit);

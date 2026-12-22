@@ -6,7 +6,7 @@
  * are removed. The preview and applyOrganizePlan run the same function, so they agree.
  */
 import { cleanFolderName, shortFolderName } from '@/lib/folderName';
-import { ROOT_ID, type Doc, type Folder, type FolderColor, type ID, type OrganizePlan } from '@/types';
+import { ROOT_ID, type DocSummary, type Folder, type FolderColor, type ID, type OrganizePlan } from '@/types';
 
 /** Plan references to folders the plan creates start with this. */
 export const NEW_REF_PREFIX = 'new:';
@@ -51,11 +51,11 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export interface LibraryState {
   folders: Folder[];
   byId: Map<ID, Folder>;
-  docs: Doc[];
-  docById: Map<ID, Doc>;
+  docs: DocSummary[];
+  docById: Map<ID, DocSummary>;
 }
 
-export function libraryState(folders: Folder[], docs: Doc[]): LibraryState {
+export function libraryState(folders: Folder[], docs: DocSummary[]): LibraryState {
   const live = folders.filter((f) => !f.deletedAt && f.id !== ROOT_ID);
   const liveDocs = docs.filter((d) => !d.deletedAt);
   return { folders: live, byId: new Map(live.map((f) => [f.id, f])), docs: liveDocs, docById: new Map(liveDocs.map((d) => [d.id, d])) };
@@ -372,7 +372,7 @@ function parentsFirst(folders: NewFolder[]): NewFolder[] {
 }
 
 /** Validate a plan against the library: see the module comment. Idempotent. */
-export function normalizeOrganizePlan(plan: OrganizePlan, folders: Folder[], docs: Doc[]): { plan: OrganizePlan; warnings: string[] } {
+export function normalizeOrganizePlan(plan: OrganizePlan, folders: Folder[], docs: DocSummary[]): { plan: OrganizePlan; warnings: string[] } {
   return normalizePlan(plan, folders, docs);
 }
 
@@ -383,7 +383,7 @@ export function normalizeOrganizePlan(plan: OrganizePlan, folders: Folder[], doc
 export function normalizePlan(
   plan: OrganizePlan,
   folders: Folder[],
-  docs: Doc[],
+  docs: DocSummary[],
   opts: { removeEmptied?: ReadonlySet<ID> } = {},
 ): { plan: OrganizePlan; warnings: string[] } {
   const lib = libraryState(folders, docs);

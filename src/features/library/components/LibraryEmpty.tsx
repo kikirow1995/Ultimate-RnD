@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, FlaskConical, FolderPlus, FolderTree, NotebookPen, Sparkles, Upload, WifiOff, type LucideIcon } from 'lucide-react';
 import { go, paths } from '@/app/paths';
-import { FolderGlyph } from '@/components/Brand';
+import { FolderGlyph, folderColorVar } from '@/components/Brand';
 import { Button } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import type { Folder, ID } from '@/types';
@@ -82,7 +82,7 @@ export function EmptyFolder({ folder, folderId, canDrop }: { folder: Folder; fol
   return (
     <div className="flex flex-col items-center rounded-[24px] border border-dashed border-line-strong px-6 py-12 text-center animate-fade-up sm:py-16">
       <div className="relative mb-5">
-        <div className="absolute inset-0 scale-150 rounded-full opacity-30 blur-2xl" style={{ background: `var(--folder-${folder.color ?? 'slate'})` }} aria-hidden />
+        <div className="absolute inset-0 scale-150 rounded-full opacity-30 blur-2xl" style={{ background: folderColorVar(folder.color) }} aria-hidden />
         <FolderGlyph color={folder.color} emoji={folder.emoji} size={76} className="relative" />
       </div>
       <h3 className="text-[18px] font-semibold tracking-tight text-fg">Nothing in {folder.name} yet</h3>

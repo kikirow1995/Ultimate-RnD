@@ -15,8 +15,9 @@ export interface DocxConversion {
 }
 
 const PARTS = ['word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/_rels/document.xml.rels', 'docProps/core.xml'];
-/** Guard against zip bombs: no single part may inflate beyond this. */
+/** Guard against zip bombs: what one part, and all of them together, may unpack to. */
 const MAX_PART_BYTES = 80 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 120 * 1024 * 1024;
 
 export class DocxError extends Error {
   constructor(message: string) {
@@ -285,11 +286,21 @@ function bodyItems(el: Element): Element[] {
 /** Convert a .docx file (bytes) to Markdown. Throws DocxError when the file can't be read. */
 export function docxToMarkdown(data: Uint8Array): DocxConversion {
   let files: Record<string, Uint8Array>;
+  let total = 0;
+  let tooBig = false;
   try {
-    files = unzipSync(data, { filter: (f) => PARTS.includes(f.name) && f.originalSize <= MAX_PART_BYTES });
+    files = unzipSync(data, {
+      filter: (f) => {
+        if (!PARTS.includes(f.name)) return false;
+        total += f.originalSize;
+        tooBig ||= f.originalSize > MAX_PART_BYTES || total > MAX_TOTAL_BYTES;
+        return !tooBig;
+      },
+    });
   } catch {
     throw new DocxError('This Word file couldn’t be opened. It may be damaged or password-protected.');
   }
+  if (tooBig) throw new DocxError('This Word file is too large once unpacked. Save it as smaller documents and import those.');
   const text = (name: string) => (files[name] ? new TextDecoder().decode(files[name]) : undefined);
   const doc = parseXml(text('word/document.xml'));
   const body = doc ? child(doc.documentElement, 'body') : undefined;

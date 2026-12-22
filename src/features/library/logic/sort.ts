@@ -1,5 +1,5 @@
 /** Ordering for library views (settings.librarySort). Pure, so it is unit tested. */
-import type { Doc, Folder, ID } from '@/types';
+import type { DocSummary, Folder, ID } from '@/types';
 
 export type LibrarySort = 'updated' | 'created' | 'name';
 
@@ -17,7 +17,7 @@ export const compareNames = (a: string, b: string): number => collator.compare(a
  * Sort documents. Pinned documents come first (like pinned notes) unless `pinnedFirst`
  * is false; ties fall back to the title so the order is stable between renders.
  */
-export function sortDocs(docs: readonly Doc[], sort: LibrarySort, opts: { pinnedFirst?: boolean } = {}): Doc[] {
+export function sortDocs(docs: readonly DocSummary[], sort: LibrarySort, opts: { pinnedFirst?: boolean } = {}): DocSummary[] {
   const pinnedFirst = opts.pinnedFirst ?? true;
   return [...docs].sort((a, b) => {
     if (pinnedFirst && !!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;

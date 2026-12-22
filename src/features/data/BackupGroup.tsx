@@ -84,7 +84,8 @@ export function BackupGroup() {
         downloadBlob(blob, name);
         toast({ tone: 'success', title: 'Backup saved', description: `${name} · ${formatBytes(blob.size)}. Keep it somewhere safe, like cloud storage.` });
       }
-    } catch {
+    } catch (err) {
+      console.error('[data] backup failed', err);
       toast({ tone: 'danger', title: 'Couldn’t make a backup', description: 'Your device may be low on memory or storage. Close other apps and try again.' });
     } finally {
       setExporting(false);

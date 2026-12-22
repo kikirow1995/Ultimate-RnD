@@ -93,8 +93,7 @@ describe('home sections', () => {
 
 describe('numbers', () => {
   it('counts documents, new ones and sources', () => {
-    const src = { id: 's', url: 'https://example.com', title: 'Example' } as Doc['sources'][number];
-    const docs = [doc({ createdAt: NOW - DAY, sources: [src, src] }), doc({ createdAt: NOW - 10 * DAY, sources: [src] }), doc({ deletedAt: NOW, sources: [src] })];
+    const docs = [doc({ createdAt: NOW - DAY, sourceCount: 2 }), doc({ createdAt: NOW - 10 * DAY, sourceCount: 1 }), doc({ deletedAt: NOW, sourceCount: 1 })];
     expect(libraryStats(docs, NOW)).toEqual({ documents: 2, addedThisWeek: 1, sources: 3 });
   });
 

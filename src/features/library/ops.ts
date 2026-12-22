@@ -4,9 +4,11 @@
  */
 import { db } from '@/db/db';
 import {
+  canMoveFolder,
   descendantFolderIds,
   duplicateDoc,
   getAllFolders,
+  liveFolderId,
   moveDocs,
   moveFolder,
   restoreBatch,
@@ -14,26 +16,31 @@ import {
   trashFolder,
   updateDoc,
 } from '@/db/repo';
+import { STORAGE_COPY, storageProblem } from '@/db/errors';
 import { undoOrganize } from '@/db/organize';
 import { go, paths } from '@/app/paths';
 import { confirmDialog, promptDialog, toast, useUI } from '@/stores/ui';
 import { canShare, downloadDoc, shareDoc as shareStoredDoc, type ExportFormat } from '@/features/doc/lib/exporting';
 import { addSampleDocument } from '@/lib/sample';
-import { ROOT_ID, type Doc, type Folder, type ID } from '@/types';
+import { ROOT_ID, type Doc, type DocSummary, type Folder, type ID } from '@/types';
 import { describeItems } from './logic/selection';
-import { normalizeTag, removeTagFrom, renameTagIn } from './logic/tags';
+import { normalizeTag, removeTagFrom, renameTagIn, revertTags } from './logic/tags';
 
 export interface Items {
   docIds: ID[];
   folderIds: ID[];
 }
 
-const errorText = (err: unknown) => (err instanceof Error && err.message ? err.message : 'Please try again.');
-
-function fail(title: string, err: unknown) {
+export function fail(title: string, err: unknown) {
   console.error(`[library] ${title}`, err);
-  toast({ title, description: errorText(err), tone: 'danger' });
+  const storage = storageProblem(err);
+  toast({ title, description: storage ? STORAGE_COPY[storage].message : err instanceof Error && err.message ? err.message : 'Please try again.', tone: 'danger' });
 }
+
+/** Everything that moves or bins several things at once happens in one go, or not at all. */
+const libraryChange = <T>(run: () => Promise<T>): Promise<T> => db.transaction('rw', [db.folders, db.docs, db.docList], run);
+
+const liveDocs = async (ids: ID[]): Promise<DocSummary[]> => (await db.docList.bulkGet(ids)).filter((d): d is DocSummary => !!d && !d.deletedAt);
 
 async function folderName(id: ID): Promise<string> {
   if (id === ROOT_ID) return 'Library';
@@ -53,22 +60,36 @@ function quoted(title: string) {
 
 /* ───────────── Move ───────────── */
 
-interface Placement {
+/** Where things were before a move, and where it put them. */
+interface Move {
+  to: ID;
   docs: { id: ID; folderId: ID }[];
   folders: { id: ID; parentId: ID }[];
 }
 
-async function restorePlacement(p: Placement) {
+/** Put things back where they were, leaving alone anything moved again or deleted since. */
+async function undoMove(move: Move) {
   try {
-    const live = new Set((await getAllFolders()).map((f) => f.id));
-    const byFolder = new Map<ID, ID[]>();
-    for (const d of p.docs) {
-      const target = d.folderId === ROOT_ID || live.has(d.folderId) ? d.folderId : ROOT_ID;
-      byFolder.set(target, [...(byFolder.get(target) ?? []), d.id]);
-    }
-    for (const [folderId, ids] of byFolder) await moveDocs(ids, folderId);
-    for (const f of p.folders) await moveFolder(f.id, f.parentId === ROOT_ID || live.has(f.parentId) ? f.parentId : ROOT_ID);
-    toast({ title: 'Moved back', tone: 'neutral' });
+    const back = await libraryChange(async () => {
+      let count = 0;
+      const still = new Set((await liveDocs(move.docs.map((d) => d.id))).filter((d) => d.folderId === move.to).map((d) => d.id));
+      for (const d of move.docs) {
+        if (!still.has(d.id)) continue;
+        await moveDocs([d.id], await liveFolderId(d.folderId));
+        count++;
+      }
+      for (const f of move.folders) {
+        const folders = await getAllFolders();
+        const parentId = await liveFolderId(f.parentId);
+        if (folders.find((x) => x.id === f.id)?.parentId !== move.to || !canMoveFolder(f.id, parentId, folders)) continue;
+        await moveFolder(f.id, parentId);
+        count++;
+      }
+      return count;
+    });
+    const all = move.docs.length + move.folders.length;
+    if (!back) toast({ title: 'Nothing to move back', description: 'It has been moved or deleted since.' });
+    else toast({ title: 'Moved back', description: back < all ? `${back} of ${all} items. The others have been moved or deleted since.` : undefined });
   } catch (err) {
     fail('Couldn’t undo the move', err);
   }
@@ -80,35 +101,34 @@ async function restorePlacement(p: Placement) {
  */
 export async function moveItems(items: Items, targetId: ID): Promise<boolean> {
   try {
-    const all = await getAllFolders();
-    const folderIds = topLevelFolders(items.folderIds, all).filter((id) => {
-      const f = all.find((x) => x.id === id);
-      return f && f.parentId !== targetId && id !== targetId;
+    const moved = await libraryChange(async () => {
+      const all = await getAllFolders();
+      const byId = new Map(all.map((f) => [f.id, f]));
+      const folders = topLevelFolders(items.folderIds, all)
+        .map((id) => byId.get(id))
+        .filter((f): f is Folder => !!f && f.parentId !== targetId);
+      if (items.folderIds.includes(targetId) || folders.some((f) => !canMoveFolder(f.id, targetId, all))) return 'inside-itself' as const;
+      const docs = (await liveDocs(items.docIds)).filter((d) => d.folderId !== targetId);
+      if (docs.length) await moveDocs(docs.map((d) => d.id), targetId);
+      for (const f of folders) await moveFolder(f.id, targetId);
+      return { docs, folders };
     });
-    const blocked = folderIds.some((id) => targetId !== ROOT_ID && descendantFolderIds(id, all).includes(targetId));
-    if (blocked || items.folderIds.includes(targetId)) {
+    if (moved === 'inside-itself') {
       toast({ title: 'A folder can’t go inside itself', tone: 'warning' });
       return false;
     }
-    const docs = (await db.docs.bulkGet(items.docIds)).filter((d): d is Doc => !!d && !d.deletedAt && d.folderId !== targetId);
-    if (!docs.length && !folderIds.length) {
+    const { docs, folders } = moved;
+    const count = docs.length + folders.length;
+    if (!count) {
       toast({ title: `Already in ${await folderName(targetId)}` });
       return false;
     }
-    const before: Placement = {
-      docs: docs.map((d) => ({ id: d.id, folderId: d.folderId })),
-      folders: folderIds.map((id) => ({ id, parentId: all.find((f) => f.id === id)!.parentId })),
-    };
-    if (docs.length) await moveDocs(docs.map((d) => d.id), targetId);
-    for (const id of folderIds) await moveFolder(id, targetId);
-    const name = await folderName(targetId);
-    const count = docs.length + folderIds.length;
-    const what =
-      count === 1 ? quoted(docs[0]?.title ?? all.find((f) => f.id === folderIds[0])?.name ?? '') : describeItems(docs.length, folderIds.length);
+    const undo: Move = { to: targetId, docs: docs.map((d) => ({ id: d.id, folderId: d.folderId })), folders: folders.map((f) => ({ id: f.id, parentId: f.parentId })) };
+    const what = count === 1 ? quoted(docs[0]?.title ?? folders[0].name) : describeItems(docs.length, folders.length);
     toast({
-      title: `Moved ${what} to ${name}`,
+      title: `Moved ${what} to ${await folderName(targetId)}`,
       tone: 'success',
-      action: { label: 'Undo', onClick: () => void restorePlacement(before) },
+      action: { label: 'Undo', onClick: () => void undoMove(undo) },
     });
     return true;
   } catch (err) {
@@ -132,11 +152,11 @@ export async function trashItems(items: Items, opts: { confirm?: boolean } = {})
       covered.add(id);
       for (const d of descendantFolderIds(id, all)) covered.add(d);
     }
-    const docs = (await db.docs.bulkGet(items.docIds)).filter((d): d is Doc => !!d && !d.deletedAt && !covered.has(d.folderId));
+    const docs = (await liveDocs(items.docIds)).filter((d) => !covered.has(d.folderId));
     if (!docs.length && !folderIds.length) return false;
 
     if (folderIds.length && opts.confirm !== false) {
-      const inside = await db.docs
+      const inside = await db.docList
         .where('folderId')
         .anyOf([...covered])
         .filter((d) => !d.deletedAt)
@@ -155,9 +175,12 @@ export async function trashItems(items: Items, opts: { confirm?: boolean } = {})
       }
     }
 
-    const batches: string[] = [];
-    for (const id of folderIds) batches.push(await trashFolder(id));
-    if (docs.length) batches.push(await trashDocs(docs.map((d) => d.id)));
+    const batches = await libraryChange(async () => {
+      const out: string[] = [];
+      for (const id of folderIds) out.push(await trashFolder(id));
+      if (docs.length) out.push(await trashDocs(docs.map((d) => d.id)));
+      return out;
+    });
     const count = docs.length + folderIds.length;
     const what =
       count === 1 ? quoted(docs[0]?.title ?? all.find((f) => f.id === folderIds[0])?.name ?? '') : describeItems(docs.length, folderIds.length);
@@ -166,7 +189,9 @@ export async function trashItems(items: Items, opts: { confirm?: boolean } = {})
       action: {
         label: 'Undo',
         onClick: () =>
-          void Promise.all(batches.map((b) => restoreBatch(b)))
+          void libraryChange(async () => {
+            for (const b of batches) await restoreBatch(b);
+          })
             .then(() => toast({ title: 'Restored', tone: 'success' }))
             .catch((err) => fail('Couldn’t restore', err)),
       },
@@ -184,7 +209,7 @@ export async function trashItems(items: Items, opts: { confirm?: boolean } = {})
 export async function setFavorite(docIds: ID[], value: boolean): Promise<void> {
   if (!docIds.length) return;
   try {
-    await Promise.all(docIds.map((id) => updateDoc(id, { favorite: value }, { touch: false })));
+    await db.docs.where('id').anyOf(docIds).modify({ favorite: value });
     const what = docIds.length === 1 ? 'Document' : `${docIds.length} documents`;
     toast({ title: value ? `${what} added to Favourites` : `${what} removed from Favourites`, tone: value ? 'success' : 'neutral' });
   } catch (err) {
@@ -277,10 +302,27 @@ export async function undoOrganisation(snapshotId: ID, label?: string): Promise<
 
 /* ───────────── Tags ───────────── */
 
-async function setTags(changes: { id: ID; tags: string[] }[]): Promise<void> {
-  await db.transaction('rw', db.docs, async () => {
-    for (const c of changes) await updateDoc(c.id, { tags: c.tags }, { touch: false });
+type TagChange = { id: ID; before: string[]; after: string[] };
+
+/** Change the tags documents have right now (not when a screen last read them). Resolves with what changed. */
+async function changeTags(ids: ID[], change: (tags: string[], id: ID) => string[]): Promise<TagChange[]> {
+  return db.transaction('rw', [db.docs, db.docList], async () => {
+    const changes: TagChange[] = [];
+    for (const d of await liveDocs(ids)) {
+      const before = d.tags ?? [];
+      const after = change(before, d.id);
+      if (after.join('\n') === before.join('\n')) continue;
+      await updateDoc(d.id, { tags: after }, { touch: false });
+      changes.push({ id: d.id, before, after });
+    }
+    return changes;
   });
+}
+
+/** Take a tag change back, keeping tags added or removed since. */
+async function undoTags(changes: TagChange[]): Promise<void> {
+  const byId = new Map(changes.map((c) => [c.id, c]));
+  await changeTags([...byId.keys()], (tags, id) => revertTags(tags, byId.get(id)!));
 }
 
 /** Ask for a tag and add it to these documents (Undo puts their tags back as they were). */
@@ -297,13 +339,11 @@ export async function addTag(docIds: ID[]): Promise<boolean> {
   const tag = normalizeTag(raw ?? '');
   if (!tag) return false;
   try {
-    const docs = (await db.docs.bulkGet(docIds)).filter((d): d is Doc => !!d && !d.deletedAt);
-    const before = docs.filter((d) => !(d.tags ?? []).includes(tag)).map((d) => ({ id: d.id, tags: [...(d.tags ?? [])] }));
-    await setTags(before.map((d) => ({ id: d.id, tags: [...d.tags, tag] })));
+    const changes = await changeTags(docIds, (tags) => (tags.includes(tag) ? tags : [...tags, tag]));
     toast({
-      title: `Tagged ${docs.length === 1 ? 'document' : `${docs.length} documents`} #${tag}`,
+      title: `Tagged ${docIds.length === 1 ? 'document' : `${docIds.length} documents`} #${tag}`,
       tone: 'success',
-      ...(before.length ? { action: { label: 'Undo', onClick: () => void setTags(before).catch((err) => fail('Couldn’t undo', err)) } } : {}),
+      ...(changes.length ? { action: { label: 'Undo', onClick: () => void undoTags(changes).catch((err) => fail('Couldn’t undo', err)) } } : {}),
     });
     return true;
   } catch (err) {
@@ -315,9 +355,8 @@ export async function addTag(docIds: ID[]): Promise<boolean> {
 /** Rename a tag on every document that has it (merging into an existing tag is fine). */
 export async function renameTag(from: string, to: string, docs: Pick<Doc, 'id' | 'tags'>[], navigate: (to: string, opts?: { replace?: boolean }) => void = go): Promise<boolean> {
   if (!to || to === from) return false;
-  const before = docs.map((d) => ({ id: d.id, tags: [...(d.tags ?? [])] }));
   try {
-    await setTags(before.map((d) => ({ id: d.id, tags: renameTagIn(d.tags, from, to) })));
+    const changes = await changeTags(docs.map((d) => d.id), (tags) => renameTagIn(tags, from, to));
     navigate(paths.tag(to), { replace: true });
     toast({
       title: `Renamed #${from} to #${to}`,
@@ -325,7 +364,7 @@ export async function renameTag(from: string, to: string, docs: Pick<Doc, 'id' |
       action: {
         label: 'Undo',
         onClick: () =>
-          void setTags(before).then(
+          void undoTags(changes).then(
             () => navigate(paths.tag(from), { replace: true }),
             (err) => fail('Couldn’t undo', err),
           ),
@@ -340,12 +379,11 @@ export async function renameTag(from: string, to: string, docs: Pick<Doc, 'id' |
 
 /** Take a tag off every document that has it. */
 export async function removeTag(tag: string, docs: Pick<Doc, 'id' | 'tags'>[]): Promise<boolean> {
-  const before = docs.map((d) => ({ id: d.id, tags: [...(d.tags ?? [])] }));
   try {
-    await setTags(before.map((d) => ({ id: d.id, tags: removeTagFrom(d.tags, tag) })));
+    const changes = await changeTags(docs.map((d) => d.id), (tags) => removeTagFrom(tags, tag));
     toast({
-      title: `Removed #${tag} from ${before.length === 1 ? '1 document' : `${before.length} documents`}`,
-      action: { label: 'Undo', onClick: () => void setTags(before).catch((err) => fail('Couldn’t undo', err)) },
+      title: `Removed #${tag} from ${changes.length === 1 ? '1 document' : `${changes.length} documents`}`,
+      action: { label: 'Undo', onClick: () => void undoTags(changes).catch((err) => fail('Couldn’t undo', err)) },
     });
     return true;
   } catch (err) {

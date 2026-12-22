@@ -32,7 +32,8 @@ function assertClean(api) {
     expect(!['any', 'tool'].includes(b.tool_choice?.type), `${callKind(r)} call forced tool_choice`);
     expect(b.messages?.at(-1)?.role === 'user', `${callKind(r)} call ends with an assistant turn (prefill)`);
     expect(b.stream === true, `${callKind(r)} call is not streamed`);
-    expect(b.cache_control?.type === 'ephemeral', `${callKind(r)} call has no top-level cache_control`);
+    // Only research turns resend their own history; caching a one-shot call would cost more and never be read.
+    expect((b.cache_control?.type === 'ephemeral') === (callKind(r) === 'research'), `${callKind(r)} call: cache_control ${JSON.stringify(b.cache_control)}`);
   }
 }
 
@@ -151,10 +152,10 @@ await checks.step('desktop: every composer control reaches the requests (custom 
   await page.getByRole('button', { name: /^Models/ }).click();
   await page.getByRole('switch', { name: /Use one model for all roles/ }).click();
   await pickModel(page, 'Lead planner', 'Claude Fable 5.2');
-  await pickModel(page, 'Research agents', 'Claude Sonnet 5.5');
-  await pickModel(page, 'Writer', 'Claude Opus 5.5');
+  await pickModel(page, 'Research agents', 'Claude Sonnet 5.6');
+  await pickModel(page, 'Writer', 'Claude Opus 5.6');
   await pickModel(page, 'Utility', 'Claude Haiku 5.5');
-  await page.getByRole('radiogroup', { name: 'Effort for Claude Sonnet 5.5' }).getByRole('radio', { name: 'Max' }).click();
+  await page.getByRole('radiogroup', { name: 'Effort for Claude Sonnet 5.6' }).getByRole('radio', { name: 'Max' }).click();
   await setSearches(page, 5);
   await setSwitch(page, 'Search the web', true);
   await setSwitch(page, 'Read full pages', true);
@@ -188,7 +189,7 @@ await checks.step('desktop: every composer control reaches the requests (custom 
   const research = callsOf(api, 'research');
   expect(research.length === 4, `expected 4 research calls, got ${research.length}`);
   for (const r of research) {
-    expect(r.body.model === 'claude-sonnet-5-5', `research used ${r.body.model}`);
+    expect(r.body.model === 'claude-sonnet-5-6', `research used ${r.body.model}`);
     expect(tool(r, 'web_search')?.type === 'web_search_20260318' && tool(r, 'web_search')?.max_uses === 5, `web_search tool ${JSON.stringify(tool(r, 'web_search'))}`);
     expect(tool(r, 'web_fetch')?.type === 'web_fetch_20260318' && tool(r, 'web_fetch')?.max_uses === 3, `web_fetch tool ${JSON.stringify(tool(r, 'web_fetch'))}`);
     expect(r.body.output_config?.effort === 'max', `research effort ${r.body.output_config?.effort}`);
@@ -196,13 +197,13 @@ await checks.step('desktop: every composer control reaches the requests (custom 
     expect(hasFallbacks(r), 'research call should opt into fallbacks');
   }
   const write = callsOf(api, 'write');
-  expect(write.length === 1 && write[0].body.model === 'claude-opus-5-5', `writer calls ${write.map((w) => w.body.model)}`);
+  expect(write.length === 1 && write[0].body.model === 'claude-opus-5-6', `writer calls ${write.map((w) => w.body.model)}`);
   expect(write[0].body.output_config?.effort === 'max', 'writer effort');
   expect(userText(write[0]).includes('Focus on the UK.'), 'instructions missing from writer prompt');
   expect(sys(write[0]).includes('Template for this document: Comparison'), 'template missing from writer system prompt');
   expect(!write[0].body.tools, 'writer should not get web tools');
   const fc = callsOf(api, 'factcheck');
-  expect(fc.length === 1 && fc[0].body.model === 'claude-opus-5-5', `fact-check calls: ${fc.map((x) => x.body.model)}`);
+  expect(fc.length === 1 && fc[0].body.model === 'claude-opus-5-6', `fact-check calls: ${fc.map((x) => x.body.model)}`);
   const fin = callsOf(api, 'finalize');
   expect(fin.length >= 1 && fin.every((f) => f.body.model === 'claude-haiku-5-5'), `finalize used ${fin.map((f) => f.body.model)}`);
   expect(fin[0].body.output_config?.effort === 'medium', `finalize effort ${fin[0].body.output_config?.effort} (expected capped to medium)`);
@@ -306,9 +307,9 @@ await checks.step('desktop light: 12 agents, fetch off, Low effort, auto-file, m
   }
   expect(!userText(callsOf(api, 'plan')[0]).includes('full pages'), 'planner told agents they can read full pages');
   for (const r of messageCalls(api)) {
-    expect(r.body.model === 'claude-opus-5-5', `${callKind(r)} used ${r.body.model}`);
+    expect(r.body.model === 'claude-opus-5-6', `${callKind(r)} used ${r.body.model}`);
     expect(r.body.output_config?.effort === 'low', `${callKind(r)} effort ${r.body.output_config?.effort}`);
-    expect(hasFallbacks(r), `${callKind(r)}: Opus 5.5 should opt into fallbacks`);
+    expect(hasFallbacks(r), `${callKind(r)}: Opus 5.6 should opt into fallbacks`);
   }
   expect(handler.state.maxInFlight <= 4, `maxParallel 4 exceeded: ${handler.state.maxInFlight} requests in flight`);
   expect(handler.state.maxInFlight >= 3, `requests never ran in parallel (max ${handler.state.maxInFlight})`);

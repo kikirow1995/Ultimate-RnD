@@ -5,7 +5,7 @@ import { go, paths } from '@/app/paths';
 import { Button, Page, PageHeader, Skeleton } from '@/components/ui';
 import { useFavoriteDocs, usePinnedDocs } from '@/db/hooks';
 import { useSettings } from '@/stores/settings';
-import type { Doc } from '@/types';
+import type { DocSummary } from '@/types';
 import { DOC_GRID, DocCollection, Section } from './components/Collections';
 import { ViewToggle } from './components/ViewToggle';
 import { useGridKeyboard } from './hooks/useGridKeyboard';
@@ -20,7 +20,7 @@ export function FavoritesPage() {
   const sort = useSettings((s) => s.librarySort);
   const view = useSettings((s) => s.libraryView);
   const onGridKey = useGridKeyboard();
-  const folderLabel = useCallback((d: Doc) => (index ? pathLabel(d.folderId, index.byId) : undefined), [index]);
+  const folderLabel = useCallback((d: DocSummary) => (index ? pathLabel(d.folderId, index.byId) : undefined), [index]);
 
   const loading = favourites === undefined || pinned === undefined;
   const pinnedSorted = useMemo(() => sortDocs(pinned ?? [], sort, { pinnedFirst: false }), [pinned, sort]);

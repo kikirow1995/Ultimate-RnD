@@ -1,5 +1,5 @@
 /** Group trashed items by the operation that deleted them, so a batch restores as one. */
-import type { Doc, Folder, ID } from '@/types';
+import type { DocSummary, Folder, ID } from '@/types';
 
 export interface TrashGroup {
   key: string;
@@ -9,7 +9,7 @@ export interface TrashGroup {
   /** Folders deleted directly (not inside another folder of the same batch). */
   folders: Folder[];
   /** Documents deleted directly (not inside a folder of the same batch). */
-  docs: Doc[];
+  docs: DocSummary[];
   /** Every document in the batch, including those inside its folders. */
   docCount: number;
   /** Every folder in the batch, including subfolders. */
@@ -18,8 +18,8 @@ export interface TrashGroup {
   docsInside: Map<ID, number>;
 }
 
-export function groupTrash(folders: readonly Folder[], docs: readonly Doc[]): TrashGroup[] {
-  const groups = new Map<string, { folders: Folder[]; docs: Doc[]; batch: string | null }>();
+export function groupTrash(folders: readonly Folder[], docs: readonly DocSummary[]): TrashGroup[] {
+  const groups = new Map<string, { folders: Folder[]; docs: DocSummary[]; batch: string | null }>();
   const keyOf = (x: { id: ID; deletedBatch?: string | null }) => x.deletedBatch ?? `single:${x.id}`;
   for (const f of folders) {
     const k = keyOf(f);

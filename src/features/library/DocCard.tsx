@@ -5,7 +5,7 @@ import { go, paths } from '@/app/paths';
 import { DocCover } from '@/components/Brand';
 import type { MenuItem } from '@/components/ui';
 import { cn, PATH_SEPARATOR, timeAgo } from '@/lib/utils';
-import type { Doc } from '@/types';
+import type { DocSummary } from '@/types';
 import { docMenuItems } from './actions';
 import { setFavorite } from './ops';
 import { LazyMenu } from './components/LazyMenu';
@@ -15,7 +15,7 @@ import { useCanDrag, useDragSource } from './hooks/useDragDrop';
 import type { DragPayload } from './logic/dnd';
 
 export interface DocCardProps {
-  doc: Doc;
+  doc: DocSummary;
   /** grid: cover card; list: dense row; compact: small horizontal card (home rails, search). */
   variant?: 'grid' | 'list' | 'compact';
   /** Show the folder path (e.g. in search results and favourites). */
@@ -36,21 +36,21 @@ export interface DocCardProps {
   enterDelay?: number;
 }
 
-function meta(doc: Doc): string[] {
+function meta(doc: DocSummary): string[] {
   const out = [timeAgo(doc.updatedAt)];
-  if (doc.content) out.push(`${doc.readingMinutes ?? 1} min read`);
-  if (doc.sources.length) out.push(`${doc.sources.length} ${doc.sources.length === 1 ? 'source' : 'sources'}`);
+  if (doc.wordCount) out.push(`${doc.readingMinutes ?? 1} min read`);
+  if (doc.sourceCount) out.push(`${doc.sourceCount} ${doc.sourceCount === 1 ? 'source' : 'sources'}`);
   return out;
 }
 
 /** Grid footer facts: when, how long and how many sources. Icons keep them short enough to fit. */
-function GridMeta({ doc, brief }: { doc: Doc; brief: boolean }) {
+function GridMeta({ doc, brief }: { doc: DocSummary; brief: boolean }) {
   const minutes = doc.readingMinutes ?? 1;
-  const sources = doc.sources.length;
+  const sources = doc.sourceCount;
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span className="truncate">{timeAgo(doc.updatedAt)}</span>
-      {!brief && doc.content ? (
+      {!brief && doc.wordCount ? (
         <span className="inline-flex shrink-0 items-center gap-1" title={`${minutes} min read`}>
           <Clock3 size={12} aria-hidden />
           {minutes} min<span className="sr-only"> read</span>
@@ -67,7 +67,7 @@ function GridMeta({ doc, brief }: { doc: Doc; brief: boolean }) {
   );
 }
 
-function StatusBadge({ doc, className }: { doc: Doc; className?: string }) {
+function StatusBadge({ doc, className }: { doc: DocSummary; className?: string }) {
   if (doc.status === 'generating')
     return (
       <span className={cn('inline-flex h-6 items-center gap-1.5 rounded-full bg-black/45 px-2.5 text-[11.5px] font-semibold text-white backdrop-blur-md', className)}>
@@ -85,7 +85,7 @@ function StatusBadge({ doc, className }: { doc: Doc; className?: string }) {
   return null;
 }
 
-function KindIcon({ doc }: { doc: Doc }) {
+function KindIcon({ doc }: { doc: DocSummary }) {
   if (doc.kind === 'note') return <NotebookPen size={12.5} className="shrink-0 text-fg-faint" aria-label="Note" />;
   if (doc.kind === 'imported') return <FileDown size={12.5} className="shrink-0 text-fg-faint" aria-label="Imported" />;
   return null;
@@ -100,7 +100,7 @@ function ProgressHairline({ value, className }: { value: number; className?: str
   );
 }
 
-function StarButton({ doc, overlay, className }: { doc: Doc; overlay?: boolean; className?: string }) {
+function StarButton({ doc, overlay, className }: { doc: DocSummary; overlay?: boolean; className?: string }) {
   return (
     <button
       type="button"
@@ -382,7 +382,7 @@ function TagChip({ tag, inert }: { tag: string; inert?: boolean }) {
   );
 }
 
-const sameDoc = (a: Doc, b: Doc) =>
+const sameDoc = (a: DocSummary, b: DocSummary) =>
   a === b ||
   (a.id === b.id &&
     a.title === b.title &&
@@ -398,9 +398,9 @@ const sameDoc = (a: Doc, b: Doc) =>
     a.updatedAt === b.updatedAt &&
     a.readProgress === b.readProgress &&
     a.readingMinutes === b.readingMinutes &&
-    a.sources.length === b.sources.length &&
+    a.sourceCount === b.sourceCount &&
     a.tags.join('\u0000') === b.tags.join('\u0000') &&
-    !!a.content === !!b.content);
+    !a.wordCount === !b.wordCount);
 
 /** Memoised: library pages render hundreds of cards and Dexie returns fresh objects on every change. */
 export const DocCard = memo(DocCardImpl, (prev, next) => {

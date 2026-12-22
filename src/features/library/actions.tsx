@@ -23,7 +23,7 @@ import {
 import type { MenuItem } from '@/components/ui';
 import { togglePinned } from '@/db/repo';
 import { paths } from '@/app/paths';
-import type { Doc, Folder } from '@/types';
+import type { DocSummary, Folder } from '@/types';
 import { addTag, canShare, duplicate, goDeeper, newResearchIn, renameDoc, setFavorite, shareDoc, trashItems } from './ops';
 import { openExport, openFolderEditor, openImporter, openMoveSheet, openOrganizer } from './sheets';
 
@@ -38,7 +38,7 @@ export interface DocMenuContext {
 }
 
 /** Context-menu items for a document (open, favourite, pin, move, duplicate, export, trash...). */
-export function docMenuItems(doc: Doc, ctx: DocMenuContext): MenuItem[] {
+export function docMenuItems(doc: DocSummary, ctx: DocMenuContext): MenuItem[] {
   const items: MenuItem[] = [];
   if (!ctx.hideOpen) {
     items.push({ label: 'Open', icon: BookOpen, onSelect: () => (ctx.onOpen ? ctx.onOpen() : ctx.navigate(paths.doc(doc.id))) });

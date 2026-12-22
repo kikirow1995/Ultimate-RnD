@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { GitMerge, Replace, type LucideIcon } from 'lucide-react';
 import { Button, Sheet } from '@/components/ui';
+import { STORAGE_COPY, storageProblem } from '@/db/errors';
 import { radioGroupKeys, radioTabIndex } from '@/lib/radioKeys';
 import { cn, formatDate } from '@/lib/utils';
 import { confirmDialog, toast } from '@/stores/ui';
@@ -16,7 +17,7 @@ const MODES: { id: Mode; icon: LucideIcon; title: string; body: string }[] = [
     id: 'merge',
     icon: GitMerge,
     title: 'Merge with my library',
-    body: 'Adds what’s missing and updates anything that’s newer in the backup. Nothing is deleted.',
+    body: 'Adds what’s missing and keeps the newer copy of anything in both. Nothing here is deleted. Things you deleted for good come back if the backup has them.',
   },
   {
     id: 'replace',
@@ -67,10 +68,12 @@ export function RestoreSheet({ backup, fileName, onClose }: { backup: InspectedB
       });
       onClose();
     } catch (err) {
+      console.error('[data] restore failed', err);
+      const storage = storageProblem(err);
       toast({
         tone: 'danger',
         title: 'Couldn’t restore this backup',
-        description: err instanceof Error && err.name === 'BackupError' ? err.message : 'Nothing was changed. Your device’s storage may be full. Free some space and try again.',
+        description: err instanceof Error && err.name === 'BackupError' ? err.message : `Nothing was changed. ${storage ? STORAGE_COPY[storage].message : 'Please try again.'}`,
       });
     } finally {
       setBusy(false);

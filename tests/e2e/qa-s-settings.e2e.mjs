@@ -163,11 +163,11 @@ try {
     await researchPicker.click();
     const list = page.getByRole('listbox', { name: /Research agents: choose a model/ });
     await list.waitFor();
-    await list.getByRole('option', { name: /Claude Sonnet 5\.5/ }).click();
+    await list.getByRole('option', { name: /Claude Sonnet 5\.6/ }).click();
     await list.waitFor({ state: 'hidden' });
     let s = await state(page);
-    expect(s.defaults.models.research === 'claude-sonnet-5-5', `research model saved: ${s.defaults.models.research}`);
-    expect(s.defaults.models.lead !== 'claude-sonnet-5-5', 'other roles unchanged');
+    expect(s.defaults.models.research === 'claude-sonnet-5-6', `research model saved: ${s.defaults.models.research}`);
+    expect(s.defaults.models.lead !== 'claude-sonnet-5-6', 'other roles unchanged');
 
     // Effort
     const effort = page.getByRole('radiogroup', { name: /^Effort for/ });
@@ -209,7 +209,7 @@ try {
     const expectSaved = (st, where) => {
       const d = st.defaults;
       const want = {
-        'models.research': [d.models.research, 'claude-sonnet-5-5'],
+        'models.research': [d.models.research, 'claude-sonnet-5-6'],
         effort: [d.effort, 'max'],
         depth: [d.depth, 'deep'],
         agents: [d.agents, 7],
@@ -251,7 +251,7 @@ try {
     await nav(page, '/');
     const box = page.locator('main');
     await box.getByText('7 agents').first().waitFor({ timeout: 10_000 });
-    expect(await box.getByText('Sonnet 5.5').count(), 'Home shows the research model');
+    expect(await box.getByText('Sonnet 5.6').count(), 'Home shows the research model');
     expect(await box.getByText('Max effort').count(), 'Home shows the effort');
     await app.shotTo('settings-desktop-light-home-team');
     await nav(page, '/new');

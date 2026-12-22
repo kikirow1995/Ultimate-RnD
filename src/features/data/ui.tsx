@@ -1,12 +1,13 @@
 /** Layout pieces for Settings → Data, matching the settings cards (title above, hairline rows). */
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { SectionHeading } from '@/features/settings/ui';
 import { cn } from '@/lib/utils';
 
 export function Group({ title, footer, children, className }: { title: ReactNode; footer?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn('min-w-0', className)}>
-      <h3 className="mb-2 px-1 text-[13px] font-semibold tracking-[-0.005em] text-fg-muted">{title}</h3>
+      <SectionHeading className="mb-2 px-1 text-[13px] font-semibold tracking-[-0.005em] text-fg-muted">{title}</SectionHeading>
       <div className="card divide-y divide-line overflow-hidden">{children}</div>
       {footer && <div className="mt-2 px-1 text-[12.5px] leading-relaxed text-fg-subtle">{footer}</div>}
     </section>

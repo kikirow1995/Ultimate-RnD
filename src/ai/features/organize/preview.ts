@@ -1,5 +1,5 @@
 /** The folder tree an organisation plan produces, for the organiser's review screen. */
-import { ROOT_ID, type Doc, type Folder, type ID, type OrganizePlan } from '@/types';
+import { ROOT_ID, type DocSummary, type Folder, type ID, type OrganizePlan } from '@/types';
 import { currentFolder, currentParent, libraryState, normalizeOrganizePlan } from './normalize';
 
 /** A folder tree node in the "after" preview. */
@@ -34,7 +34,7 @@ function sortTree(node: PreviewNode, seen = new Set<PreviewNode>()): void {
 }
 
 /** What the whole library would look like after applying the plan (normalised first). */
-export function previewOrganizePlan(plan: OrganizePlan, folders: Folder[], docs: Doc[]): { root: PreviewNode; stats: PreviewStats } {
+export function previewOrganizePlan(plan: OrganizePlan, folders: Folder[], docs: DocSummary[]): { root: PreviewNode; stats: PreviewStats } {
   const { plan: p } = normalizeOrganizePlan(plan, folders, docs);
   const lib = libraryState(folders, docs);
   const renames = new Map(p.folderRenames.map((r) => [r.folderId, r]));

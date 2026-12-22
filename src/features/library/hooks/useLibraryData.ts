@@ -4,11 +4,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/db/db';
 import { useAllDocs, useFolders } from '@/db/hooks';
 import { buildLibraryIndex, type LibraryIndex } from '../logic/tree';
-import type { Doc, Folder, ID } from '@/types';
+import type { DocSummary, Folder, ID } from '@/types';
 
 export interface LibraryData {
   folders: Folder[];
-  docs: Doc[];
+  docs: DocSummary[];
   index: LibraryIndex;
 }
 
@@ -25,23 +25,11 @@ export function useFolderIndex(): LibraryIndex | undefined {
   return useMemo(() => (folders ? buildLibraryIndex(folders, []) : undefined), [folders]);
 }
 
-/**
- * Live documents per folder id, read from the folderId index only (no document bodies),
- * so always-visible views like the sidebar stay light.
- */
+/** Live documents directly in each folder. */
 export function useDirectDocCounts(): Map<ID, number> | undefined {
-  return useLiveQuery(
-    () =>
-      db.transaction('r', db.docs, async () => {
-        const trashed = new Set(await db.docs.where('deletedAt').above(0).primaryKeys());
-        const counts = new Map<ID, number>();
-        await db.docs.orderBy('folderId').eachKey((key, cursor) => {
-          if (trashed.has(cursor.primaryKey)) return;
-          const id = String(key);
-          counts.set(id, (counts.get(id) ?? 0) + 1);
-        });
-        return counts;
-      }),
-    [],
-  );
+  return useLiveQuery(async () => {
+    const counts = new Map<ID, number>();
+    for (const d of await db.docList.toArray()) if (!d.deletedAt) counts.set(d.folderId, (counts.get(d.folderId) ?? 0) + 1);
+    return counts;
+  }, []);
 }

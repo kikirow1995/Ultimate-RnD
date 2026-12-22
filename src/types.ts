@@ -103,11 +103,17 @@ export interface Doc {
   /** 0..1 how far the user has scrolled. */
   readProgress?: number;
   createdAt: number;
+  /** When its text last changed. */
   updatedAt: number;
+  /** When its folder, tags, notes, stars or place in the Bin last changed (kept by db/bookkeeping). */
+  changedAt?: number;
   lastOpenedAt?: number;
   deletedAt?: number | null;
   deletedBatch?: string | null;
 }
+
+/** A document as lists show it, without its long text (see db/bookkeeping.ts). */
+export type DocSummary = Omit<Doc, 'content' | 'sources' | 'notes' | 'takeaways' | 'meta'> & { sourceCount?: number };
 
 export interface DocVersion {
   id: ID;
@@ -272,6 +278,17 @@ export interface Job {
   /** How many times the runner resumed this job after an interruption. */
   resumeCount?: number;
 }
+
+/** A run as lists show it, without plan, findings, sources and log. A whole Job will do in its place. */
+export type JobSummary = Omit<Job, 'agents' | 'sources' | 'log' | 'draft' | 'plan'> & {
+  /** Of the searches, only how many. */
+  agents: (Pick<AgentState, 'id' | 'status'> & { searches: { length: number } })[];
+  sourceCount?: number;
+  /** Length of the draft so far. */
+  draftChars?: number;
+  /** Finished and not opened yet (indexed, so present or absent rather than true or false). */
+  unseen?: 1;
+};
 
 /* ───────────────────────────── Usage & cost ───────────────────────────── */
 

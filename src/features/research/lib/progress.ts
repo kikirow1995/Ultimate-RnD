@@ -2,7 +2,7 @@
  * Pure helpers that turn a Job record (plus a little live state) into what the research UI
  * shows: phase, overall progress, timing and a human status line. No React, no I/O.
  */
-import type { AgentState, Job, JobPhase, JobStatus } from '@/types';
+import type { AgentState, Job, JobPhase, JobStatus, JobSummary } from '@/types';
 import { DEPTH_PRESETS } from '@/stores/settings';
 
 export const ACTIVE_STATUSES: readonly JobStatus[] = ['queued', 'planning', 'researching', 'writing', 'reviewing', 'finalizing'];
@@ -53,7 +53,9 @@ const PHASE_WEIGHT: Record<JobPhase, number> = { plan: 0.08, research: 0.52, wri
 /** Rough characters per word in Research Markdown (prose plus block JSON). */
 const CHARS_PER_WORD = 6.2;
 
-export type ProgressInput = Pick<Job, 'status' | 'phase' | 'agents' | 'kind' | 'draft'> & {
+export type ProgressInput = Pick<Job, 'status' | 'phase' | 'kind' | 'draft'> & {
+  agents: Pick<JobSummary['agents'][number], 'status' | 'searches'>[];
+  draftChars?: number;
   request: Pick<Job['request'], 'agents' | 'depth' | 'searchesPerAgent' | 'webSearch'>;
 };
 
@@ -68,7 +70,7 @@ export function currentPhaseIndex(job: Pick<Job, 'status' | 'phase'>): number {
 }
 
 /** 0..1 for one agent. Running agents advance with the searches they have made. */
-export function agentProgress(a: Pick<AgentState, 'status' | 'searches'>, searchesPerAgent: number, webSearch = true): number {
+export function agentProgress(a: ProgressInput['agents'][number], searchesPerAgent: number, webSearch = true): number {
   switch (a.status) {
     case 'done':
     case 'error':
@@ -121,7 +123,7 @@ export function estimateProgress(job: ProgressInput, liveDraftChars?: number): n
   let within = 0.5;
   if (phase === 'plan') within = job.status === 'queued' ? 0 : 0.45;
   else if (phase === 'research') within = researchFraction(job);
-  else if (phase === 'write') within = writeFraction(liveDraftChars ?? job.draft?.length ?? 0, job.request.depth, job.kind);
+  else if (phase === 'write') within = writeFraction(liveDraftChars ?? job.draft?.length ?? job.draftChars ?? 0, job.request.depth, job.kind);
   p += PHASE_WEIGHT[phase] * within;
   return Math.min(0.99, Math.max(0, p));
 }
@@ -134,7 +136,7 @@ export interface AgentCounts {
   failed: number;
 }
 
-export function agentCounts(job: Pick<Job, 'agents'> & { request: Pick<Job['request'], 'agents'> }): AgentCounts {
+export function agentCounts(job: { agents: Pick<AgentState, 'status'>[] } & { request: Pick<Job['request'], 'agents'> }): AgentCounts {
   const c: AgentCounts = { total: Math.max(job.agents.length, job.request.agents), done: 0, running: 0, waiting: 0, failed: 0 };
   for (const a of job.agents) {
     if (a.status === 'done') c.done++;
@@ -172,7 +174,7 @@ export function remainingMs(elapsed: number, progress: number): number | undefin
 }
 
 /** A short line describing what is happening, used when no live detail is available. */
-export function fallbackDetail(job: Pick<Job, 'status' | 'agents' | 'kind'> & { request: Pick<Job['request'], 'agents' | 'factCheck'> }): string {
+export function fallbackDetail(job: Pick<Job, 'status' | 'kind'> & { agents: Pick<AgentState, 'status'>[] } & { request: Pick<Job['request'], 'agents' | 'factCheck'> }): string {
   const c = agentCounts(job);
   switch (job.status) {
     case 'queued':

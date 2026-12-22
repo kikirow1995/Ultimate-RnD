@@ -34,7 +34,7 @@ import { statsFor } from '../logic/tree';
 import { undoOrganisation } from '../ops';
 import { closeSheet, useSheets, type OrganizerRequest } from '../sheets';
 import { isAbortLike, toProblem, type AiProblem } from './aiProblem';
-import { Review, NothingToChange, type ReviewView } from './organizer/Review';
+import { Review, NothingToChange, describeMetadata, type ReviewView } from './organizer/Review';
 import { Setup, type ScopeKind, type ScopeOption } from './organizer/Setup';
 import { Working } from './organizer/Working';
 import { useSticky } from './useSticky';
@@ -238,19 +238,22 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
 
   const changes = preview ? planChangeCount(preview.plan) : 0;
   const anyChanges = review ? planChangeCount(review.plan) > 0 : false;
+  // What Claude wrote about the documents is worth keeping even when nothing needs to move.
+  const canApply = changes > 0 || (saveMetadata && metadataCounts.docs > 0);
 
   const apply = async () => {
-    if (!preview || !changes) return;
+    if (!preview || !canApply) return;
     setApplying(true);
     try {
-      const snapshotId = await applyOrganizePlan(preview.plan, label, { metadata: saveMetadata ? review?.metadata : [] });
+      const done = changes ? label : 'Saved what Claude wrote';
+      const snapshotId = await applyOrganizePlan(preview.plan, done, { metadata: saveMetadata ? review?.metadata : [] });
       closeOrganizer();
       toast({
-        title: label,
-        description: describePlanStats(preview.stats),
+        title: done,
+        description: changes ? describePlanStats(preview.stats) : describeMetadata(metadataCounts),
         tone: 'success',
         duration: 10000,
-        action: { label: 'Undo', onClick: () => void undoOrganisation(snapshotId, label) },
+        action: { label: 'Undo', onClick: () => void undoOrganisation(snapshotId, done) },
       });
     } catch (err) {
       console.error('[library] apply plan failed', err);
@@ -286,9 +289,18 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
           Back
         </Button>
         {anyChanges ? (
-          <Button variant="primary" onClick={() => void apply()} loading={applying} disabled={!preview || !changes}>
+          <Button variant="primary" onClick={() => void apply()} loading={applying} disabled={!preview || !canApply}>
             Apply changes
           </Button>
+        ) : metadataCounts.docs ? (
+          <>
+            <Button variant="ghost" onClick={onClose} disabled={applying}>
+              Don’t save
+            </Button>
+            <Button variant="primary" onClick={() => void apply()} loading={applying}>
+              Save them
+            </Button>
+          </>
         ) : (
           <Button variant="primary" onClick={onClose}>
             Done
@@ -333,7 +345,7 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
       ) : !preview || !lookups ? (
         <p className="py-16 text-center text-[14px] text-fg-muted">This plan couldn’t be previewed. Go back and try again.</p>
       ) : !anyChanges ? (
-        <NothingToChange summary={preview.plan.summary} />
+        <NothingToChange summary={preview.plan.summary} metadata={metadataCounts} />
       ) : (
         <Review
           plan={preview.plan}

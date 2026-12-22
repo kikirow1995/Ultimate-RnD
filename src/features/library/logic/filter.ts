@@ -1,5 +1,5 @@
 /** Quick filters shown at the top of the library. */
-import { ROOT_ID, type Doc, type ID } from '@/types';
+import { ROOT_ID, type DocSummary, type ID } from '@/types';
 
 export type QuickFilter = 'all' | 'favorites' | 'notes' | 'imported' | 'unfiled';
 
@@ -12,12 +12,12 @@ export const QUICK_FILTERS: { id: QuickFilter; label: string }[] = [
 ];
 
 /** A document is unfiled when it sits at the top level, or its folder no longer exists. */
-export function isUnfiled(doc: Pick<Doc, 'folderId'>, liveFolderIds: ReadonlySet<ID>): boolean {
+export function isUnfiled(doc: Pick<DocSummary, 'folderId'>, liveFolderIds: ReadonlySet<ID>): boolean {
   return doc.folderId === ROOT_ID || !liveFolderIds.has(doc.folderId);
 }
 
 /** Documents matching a quick filter, across the whole library ('all' returns everything). */
-export function applyQuickFilter(docs: readonly Doc[], filter: QuickFilter, liveFolderIds: ReadonlySet<ID>): Doc[] {
+export function applyQuickFilter(docs: readonly DocSummary[], filter: QuickFilter, liveFolderIds: ReadonlySet<ID>): DocSummary[] {
   switch (filter) {
     case 'all':
       return [...docs];
@@ -33,7 +33,7 @@ export function applyQuickFilter(docs: readonly Doc[], filter: QuickFilter, live
 }
 
 /** Number of documents per quick filter (for chip counts). */
-export function quickFilterCounts(docs: readonly Doc[], liveFolderIds: ReadonlySet<ID>): Record<QuickFilter, number> {
+export function quickFilterCounts(docs: readonly DocSummary[], liveFolderIds: ReadonlySet<ID>): Record<QuickFilter, number> {
   const counts: Record<QuickFilter, number> = { all: docs.length, favorites: 0, notes: 0, imported: 0, unfiled: 0 };
   for (const d of docs) {
     if (d.favorite) counts.favorites++;
@@ -45,7 +45,7 @@ export function quickFilterCounts(docs: readonly Doc[], liveFolderIds: ReadonlyS
 }
 
 /** Most recently opened documents, newest first. */
-export function recentlyOpened(docs: readonly Doc[], limit = 10): Doc[] {
+export function recentlyOpened(docs: readonly DocSummary[], limit = 10): DocSummary[] {
   return docs
     .filter((d) => !!d.lastOpenedAt)
     .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))

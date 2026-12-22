@@ -155,7 +155,7 @@ export class JobContext {
     this.checkpoint();
     const before = { ...this.job };
     try {
-      const outcome = await db.transaction('rw', [db.docs, db.versions, db.jobs], async (): Promise<{ stop: StopReason } | { written: T | null }> => {
+      const outcome = await db.transaction('rw', [db.docs, db.folders, db.versions, db.jobs], async (): Promise<{ stop: StopReason } | { written: T | null }> => {
         const stored = await db.jobs.get(this.id);
         if (!stored) return { stop: 'deleted' };
         if (stored.status === 'cancelled') return { stop: 'cancelled' };

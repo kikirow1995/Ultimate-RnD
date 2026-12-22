@@ -40,14 +40,15 @@ interface ReviewProps {
   onSaveMetadata: (v: boolean) => void;
 }
 
-function metadataDescription(m: ReviewProps['metadata']): string {
+/** "Summaries for 12 documents, tags for 9 and titles for 2 untitled." */
+export function describeMetadata(m: ReviewProps['metadata']): string {
   const parts = [
     m.summaries && `summaries for ${m.summaries} ${m.summaries === 1 ? 'document' : 'documents'}`,
     m.tags && `tags for ${m.tags}`,
     m.titles && `titles for ${m.titles} untitled`,
   ].filter(Boolean);
   const text = parts.join(', ').replace(/, ([^,]*)$/, ' and $1');
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}. Undo takes them back too.`;
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
 function Stat({ n, label }: { n: number; label: string }) {
@@ -59,7 +60,7 @@ function Stat({ n, label }: { n: number; label: string }) {
   );
 }
 
-export function NothingToChange({ summary }: { summary?: string }) {
+export function NothingToChange({ summary, metadata }: { summary?: string; metadata: ReviewProps['metadata'] }) {
   return (
     <div className="flex flex-col items-center px-4 py-12 text-center animate-fade-up">
       <div className="grid size-16 place-items-center rounded-[22px] bg-success-soft text-success">
@@ -69,6 +70,14 @@ export function NothingToChange({ summary }: { summary?: string }) {
       <p className="mt-1.5 max-w-[360px] text-[14px] leading-relaxed text-fg-muted">
         {summary || 'Claude didn’t find anything worth changing. Try different instructions if you had something in mind.'}
       </p>
+      {metadata.docs > 0 && (
+        <div className="mt-6 w-full max-w-[420px] rounded-[18px] border border-line bg-surface-2/50 p-4 text-left">
+          <p className="flex items-center gap-1.5 text-[13.5px] font-medium text-fg">
+            <Sparkles size={15} className="text-accent-ink" aria-hidden /> Claude also wrote something for you
+          </p>
+          <p className="mt-1 text-[13px] leading-snug text-fg-muted">{describeMetadata(metadata)} Save them to make your documents easier to find.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -158,7 +167,7 @@ export function Review(p: ReviewProps) {
           checked={p.saveMetadata}
           onChange={p.onSaveMetadata}
           label="Keep what Claude wrote about your documents"
-          description={metadataDescription(p.metadata)}
+          description={`${describeMetadata(p.metadata)} Undo takes them back too.`}
         />
       )}
     </div>

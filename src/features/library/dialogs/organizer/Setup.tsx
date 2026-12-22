@@ -198,7 +198,7 @@ function RecentOrganisations() {
   const undo = async (s: OrganizeSnapshot) => {
     const ok = await confirmDialog({
       title: 'Undo this organisation?',
-      message: 'Folders and document locations go back to how they were. Documents added since then stay where they are.',
+      message: 'Folders, where documents are, and any summaries and tags saved with it go back to how they were. Documents added since then stay where they are.',
       confirmLabel: 'Undo',
     });
     if (!ok) return;

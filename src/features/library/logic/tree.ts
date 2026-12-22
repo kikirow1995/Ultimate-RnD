@@ -4,7 +4,7 @@
  * thousands of documents stay fast.
  */
 import { PATH_SEPARATOR } from '@/lib/utils';
-import { ROOT_ID, type Doc, type Folder, type ID } from '@/types';
+import { ROOT_ID, type DocSummary, type Folder, type ID } from '@/types';
 import { compareNames } from './sort';
 
 export interface FolderStats {
@@ -22,7 +22,7 @@ export interface LibraryIndex {
   byId: Map<ID, Folder>;
   /** Children by parent id (ROOT_ID for the top level), sorted by name. Orphans count as top level. */
   children: Map<ID, Folder[]>;
-  docsByFolder: Map<ID, Doc[]>;
+  docsByFolder: Map<ID, DocSummary[]>;
   stats: Map<ID, FolderStats>;
   liveFolderIds: Set<ID>;
   /** Latest activity per folder id (for sorting by "updated"). */
@@ -31,7 +31,7 @@ export interface LibraryIndex {
 
 const EMPTY_STATS: FolderStats = { docCount: 0, totalDocs: 0, subfolderCount: 0, lastActivity: 0 };
 
-export function buildLibraryIndex(folders: readonly Folder[], docs: readonly Doc[]): LibraryIndex {
+export function buildLibraryIndex(folders: readonly Folder[], docs: readonly DocSummary[]): LibraryIndex {
   const byId = new Map(folders.map((f) => [f.id, f]));
   const liveFolderIds = new Set(byId.keys());
   const children = new Map<ID, Folder[]>();
@@ -68,7 +68,7 @@ export function buildLibraryIndex(folders: readonly Folder[], docs: readonly Doc
   }
   for (const list of children.values()) list.sort((a, b) => compareNames(a.name, b.name));
 
-  const docsByFolder = new Map<ID, Doc[]>();
+  const docsByFolder = new Map<ID, DocSummary[]>();
   for (const d of docs) {
     const fid = liveFolderIds.has(d.folderId) ? d.folderId : ROOT_ID;
     const list = docsByFolder.get(fid);

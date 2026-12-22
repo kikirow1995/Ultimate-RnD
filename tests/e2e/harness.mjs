@@ -174,12 +174,17 @@ export async function openApp(browser, baseUrl, opts = {}) {
 }
 
 /** A tiny check runner: named steps, a summary, and a non-zero exit code on failure. */
+/** QA_ONLY="phone|organiser" runs only the parts whose name contains one of these: splits a slow suite. */
+const ONLY = (process.env.QA_ONLY ?? '').split('|').map((s) => s.trim()).filter(Boolean);
+export const wanted = (name) => !ONLY.length || ONLY.some((o) => name.includes(o));
+
 export class Checks {
   constructor(name) {
     this.name = name;
     this.results = [];
   }
   async step(label, fn) {
+    if (!wanted(label)) return;
     const started = Date.now();
     try {
       await fn();

@@ -2,7 +2,7 @@
  * Sorting research runs into the Activity page's sections: running now, needs attention,
  * and finished runs grouped by day.
  */
-import type { Job } from '@/types';
+import type { JobSummary } from '@/types';
 import { timeAgo } from '@/lib/utils';
 import { isActiveStatus } from './progress';
 
@@ -15,7 +15,7 @@ export const JOB_FILTERS: { id: JobFilter; label: string }[] = [
   { id: 'failed', label: 'Failed' },
 ];
 
-export function matchesFilter(job: Pick<Job, 'status'>, filter: JobFilter): boolean {
+export function matchesFilter(job: Pick<JobSummary, 'status'>, filter: JobFilter): boolean {
   switch (filter) {
     case 'all':
       return true;
@@ -29,23 +29,23 @@ export function matchesFilter(job: Pick<Job, 'status'>, filter: JobFilter): bool
 }
 
 /** Paused runs, and failures the user has not looked at yet. */
-export function needsAttention(job: Pick<Job, 'status' | 'seen'>): boolean {
+export function needsAttention(job: Pick<JobSummary, 'status' | 'seen'>): boolean {
   return job.status === 'interrupted' || (job.status === 'error' && !job.seen);
 }
 
 /** Records "Clear finished" removes (never running or resumable runs). */
-export function isClearable(job: Pick<Job, 'status'>): boolean {
+export function isClearable(job: Pick<JobSummary, 'status'>): boolean {
   return job.status === 'done' || job.status === 'error' || job.status === 'cancelled';
 }
 
-export const finishedTime = (job: Pick<Job, 'finishedAt' | 'updatedAt' | 'createdAt'>): number =>
+export const finishedTime = (job: Pick<JobSummary, 'finishedAt' | 'updatedAt' | 'createdAt'>): number =>
   job.finishedAt ?? job.updatedAt ?? job.createdAt;
 
 /**
  * The time shown for a run in lists. Paused runs show when they started: the moment they
  * were marked paused is just when the app was next opened.
  */
-export function whenLabel(job: Pick<Job, 'status' | 'startedAt' | 'finishedAt' | 'updatedAt' | 'createdAt'>, now = Date.now()): string {
+export function whenLabel(job: Pick<JobSummary, 'status' | 'startedAt' | 'finishedAt' | 'updatedAt' | 'createdAt'>, now = Date.now()): string {
   if (job.status !== 'interrupted') return timeAgo(finishedTime(job), now);
   const t = timeAgo(job.startedAt ?? job.createdAt, now);
   return `Started ${t === 'Yesterday' ? 'yesterday' : t}`;
@@ -81,13 +81,13 @@ export function groupByDay<T>(items: T[], timeOf: (item: T) => number, now: numb
 }
 
 export interface ActivitySections {
-  running: Job[];
-  attention: Job[];
-  finished: DayGroup<Job>[];
+  running: JobSummary[];
+  attention: JobSummary[];
+  finished: DayGroup<JobSummary>[];
   counts: Record<JobFilter, number>;
 }
 
-export function activitySections(jobs: Job[], filter: JobFilter, now: number): ActivitySections {
+export function activitySections(jobs: JobSummary[], filter: JobFilter, now: number): ActivitySections {
   const counts = Object.fromEntries(JOB_FILTERS.map((f) => [f.id, jobs.filter((j) => matchesFilter(j, f.id)).length])) as Record<JobFilter, number>;
   const visible = jobs.filter((j) => matchesFilter(j, filter));
   const running = visible.filter((j) => isActiveStatus(j.status)).sort((a, b) => b.createdAt - a.createdAt);

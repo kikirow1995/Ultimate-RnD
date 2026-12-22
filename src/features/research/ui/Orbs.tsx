@@ -52,7 +52,7 @@ export function PlainOrb({
 }
 
 /** Overlapping orbs for a job's agents (up to `max`, then "+N"). */
-export function OrbStack({ job, max = 5, size = 20, className }: { job: Pick<Job, 'agents'> & { request: Pick<Job['request'], 'agents'> }; max?: number; size?: number; className?: string }) {
+export function OrbStack({ job, max = 5, size = 20, className }: { job: { agents: { status: AgentStatus }[] } & { request: Pick<Job['request'], 'agents'> }; max?: number; size?: number; className?: string }) {
   const total = Math.max(job.agents.length, job.request.agents);
   const shown = Math.min(total, max);
   return (

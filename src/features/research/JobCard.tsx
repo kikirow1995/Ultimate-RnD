@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { ChevronRight } from 'lucide-react';
 import { paths } from '@/app/paths';
-import type { Job } from '@/types';
+import type { JobSummary } from '@/types';
 import { DocCover } from '@/components/Brand';
 import { ProgressBar, ProgressRing } from '@/components/ui';
 import { cn, formatUsd, hashHue } from '@/lib/utils';
@@ -13,14 +13,14 @@ import { STATUS_LABEL } from './lib/progress';
 import { whenLabel } from './lib/group';
 import { formatClock } from './lib/estimate';
 
-const unseen = (job: Job) => job.status === 'done' && !job.seen;
+const unseen = (job: JobSummary) => job.status === 'done' && !job.seen;
 
-function Thumb({ job, className }: { job: Job; className: string }) {
+function Thumb({ job, className }: { job: JobSummary; className: string }) {
   return <DocCover hue={hashHue(job.title)} seed={job.title} emoji={job.emoji ?? '🔭'} variant="thumb" className={cn('shrink-0', className)} />;
 }
 
 /** The whole card is the link; actions sit above it so they stay clickable. */
-function Overlay({ job, label }: { job: Job; label: string }) {
+function Overlay({ job, label }: { job: JobSummary; label: string }) {
   return (
     <Link
       href={paths.job(job.id)}
@@ -41,7 +41,7 @@ export function JobCard({
   className,
   actions,
 }: {
-  job: Job;
+  job: JobSummary;
   variant?: 'card' | 'row' | 'mini';
   className?: string;
   /** Extra buttons (e.g. Resume), shown above the card's link. */
@@ -76,7 +76,7 @@ export function JobCard({
   if (variant === 'row') {
     const meta = live
       ? [detail, formatClock(timing.elapsed)]
-      : [whenLabel(job), job.sources.length ? `${job.sources.length} sources` : '', job.usage.costUsd ? formatUsd(job.usage.costUsd) : ''];
+      : [whenLabel(job), job.sourceCount ? `${job.sourceCount} ${job.sourceCount === 1 ? 'source' : 'sources'}` : '', job.usage.costUsd ? formatUsd(job.usage.costUsd) : ''];
     return (
       <article className={cn('group relative flex items-center gap-3 rounded-[16px] px-2.5 py-2.5 transition-colors hover:bg-surface-2/70', className)}>
         <Overlay job={job} label={`${job.title}: ${status}`} />

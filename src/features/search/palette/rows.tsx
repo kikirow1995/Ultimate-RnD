@@ -9,7 +9,7 @@ import type { PaletteItem } from './model';
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 export const MOD_KEY = IS_MAC ? '⌘' : 'Ctrl';
 
-const countLabel = (n: number | undefined) => (n ? `${n} ${n === 1 ? 'doc' : 'docs'}` : 'Empty');
+const countLabel = (n: number | undefined) => (n ? `${n.toLocaleString('en-GB')} ${n === 1 ? 'document' : 'documents'}` : 'Empty');
 
 function Tile({ children, tone = 'plain' }: { children: ReactNode; tone?: 'plain' | 'accent' }) {
   return (

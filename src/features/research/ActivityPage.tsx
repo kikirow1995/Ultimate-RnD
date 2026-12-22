@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Activity, BookOpenText, CircleCheck, Play, RotateCcw, Sparkles, Trash2, type LucideIcon } from 'lucide-react';
-import type { Job } from '@/types';
+import type { JobSummary } from '@/types';
 import { Button, Chip, EmptyState, IconButton, Page, PageHeader, Skeleton } from '@/components/ui';
 import { useJobs } from '@/db/hooks';
 import { go, paths } from '@/app/paths';
@@ -30,7 +30,7 @@ function Section({ title, count, children }: { title: string; count?: number; ch
   );
 }
 
-function AttentionActions({ job }: { job: Job }) {
+function AttentionActions({ job }: { job: JobSummary }) {
   const [busy, setBusy] = useState(false);
   const resume = async () => {
     setBusy(true);
@@ -48,7 +48,7 @@ function AttentionActions({ job }: { job: Job }) {
   );
 }
 
-function OpenDoc({ job }: { job: Job }) {
+function OpenDoc({ job }: { job: JobSummary }) {
   if (job.status !== 'done' || !job.docId) return null;
   const docId = job.docId;
   return (

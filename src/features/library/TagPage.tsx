@@ -9,7 +9,7 @@ import { useMediaQuery } from '@/lib/hooks';
 import { confirmDialog, promptDialog } from '@/stores/ui';
 import { useSettings } from '@/stores/settings';
 import { cn, timeAgo } from '@/lib/utils';
-import type { Doc } from '@/types';
+import type { DocSummary } from '@/types';
 import { DOC_GRID, DocCollection, Section } from './components/Collections';
 import { ViewToggle } from './components/ViewToggle';
 import { useGridKeyboard } from './hooks/useGridKeyboard';
@@ -28,7 +28,7 @@ export function TagPage({ tag }: { tag: string }) {
   const onGridKey = useGridKeyboard();
   const sorted = useMemo(() => (docs ? sortDocs(docs, sort, { pinnedFirst: false }) : []), [docs, sort]);
   const related = useMemo(() => (docs ? relatedTags(docs, tag, 10) : []), [docs, tag]);
-  const folderLabel = useCallback((d: Doc) => (index ? pathLabel(d.folderId, index.byId) : undefined), [index]);
+  const folderLabel = useCallback((d: DocSummary) => (index ? pathLabel(d.folderId, index.byId) : undefined), [index]);
   const count = docs?.length ?? 0;
   const latest = docs?.reduce((m, d) => Math.max(m, d.updatedAt), 0) ?? 0;
 

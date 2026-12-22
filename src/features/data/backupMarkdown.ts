@@ -30,6 +30,9 @@ function uniqueNamer() {
   };
 }
 
+/** Longer paths can't be unpacked everywhere, so folders below this share the directory above them. */
+const MAX_DIRECTORY = 1000;
+
 /** Directory path ("Library/Work/Clients/") for every live folder. Duplicate sibling names get a suffix. */
 export function folderDirectories(folders: Folder[], root = 'Library'): Map<ID, string> {
   const live = folders.filter((f) => !f.deletedAt);
@@ -37,20 +40,18 @@ export function folderDirectories(folders: Folder[], root = 'Library'): Map<ID, 
   const byParent = new Map<ID, Folder[]>();
   for (const f of live) {
     const parent = f.parentId !== ROOT_ID && ids.has(f.parentId) ? f.parentId : ROOT_ID;
-    byParent.set(parent, [...(byParent.get(parent) ?? []), f]);
+    if (byParent.has(parent)) byParent.get(parent)!.push(f);
+    else byParent.set(parent, [f]);
   }
   const out = new Map<ID, string>([[ROOT_ID, `${root}/`]]);
-  const walk = (parent: ID, dir: string, seen: Set<ID>) => {
+  // (A Map can be added to while it is being read: this goes down level by level.)
+  for (const [parent, dir] of out) {
     const name = uniqueNamer();
     const children = (byParent.get(parent) ?? []).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     for (const f of children) {
-      if (seen.has(f.id)) continue;
-      const path = `${dir}${name(safeFileName(f.name, 'Folder'))}/`;
-      out.set(f.id, path);
-      walk(f.id, path, new Set(seen).add(f.id));
+      if (!out.has(f.id)) out.set(f.id, dir.length > MAX_DIRECTORY ? dir : `${dir}${name(safeFileName(f.name, 'Folder'))}/`);
     }
-  };
-  walk(ROOT_ID, `${root}/`, new Set());
+  }
   return out;
 }
 

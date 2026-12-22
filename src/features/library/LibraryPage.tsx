@@ -7,7 +7,7 @@ import { Button, Chip, Page, PageHeader, Skeleton } from '@/components/ui';
 import { useMediaQuery } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 import { useSettings } from '@/stores/settings';
-import { ROOT_ID, type Doc, type Folder, type ID } from '@/types';
+import { ROOT_ID, type DocSummary, type Folder, type ID } from '@/types';
 import { DocCard } from './DocCard';
 import { Breadcrumbs } from './components/Breadcrumbs';
 import { DOC_GRID, DocCollection, FOLDER_GRID, FolderCollection, Section } from './components/Collections';
@@ -92,7 +92,7 @@ function LibraryView({ id, data }: { id: ID; data: LibraryData }) {
   const wiring = useItemWiring(selection, docFolder, canHover);
   const recents = useMemo(() => (isRoot && filter === 'all' ? recentlyOpened(allDocs, 10) : []), [isRoot, filter, allDocs]);
   const counts = useMemo(() => quickFilterCounts(allDocs, index.liveFolderIds), [allDocs, index]);
-  const folderLabel = useCallback((d: Doc) => pathLabel(d.folderId, index.byId), [index]);
+  const folderLabel = useCallback((d: DocSummary) => pathLabel(d.folderId, index.byId), [index]);
 
   const trash = useCallback(
     (items: Items) =>

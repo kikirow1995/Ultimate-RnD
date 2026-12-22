@@ -28,7 +28,7 @@ function useActiveFolder(): { id: ID | null; viaDoc: boolean } {
   const [location] = useLocation();
   const folderMatch = /^\/library\/([^/]+)/.exec(location);
   const docId = /^\/doc\/([^/]+)/.exec(location)?.[1];
-  const docFolder = useLiveQuery(async () => (docId ? ((await db.docs.get(decodeURIComponent(docId)))?.folderId ?? null) : null), [docId]);
+  const docFolder = useLiveQuery(async () => (docId ? ((await db.docList.get(decodeURIComponent(docId)))?.folderId ?? null) : null), [docId]);
   if (folderMatch) return { id: decodeURIComponent(folderMatch[1]), viaDoc: false };
   if (docId && docFolder && docFolder !== ROOT_ID) return { id: docFolder, viaDoc: true };
   return { id: null, viaDoc: false };
@@ -273,7 +273,7 @@ const TreeItem = memo(function TreeItem({
         >
           <FolderGlyph color={folder.color} emoji={folder.emoji} size={22} className={cn('transition-transform duration-200', accepting && 'scale-115 -rotate-6')} />
           <span className="min-w-0 flex-1 truncate">{folder.name}</span>
-          {count > 0 && <span className="text-[11.5px] font-normal text-fg-faint tabular group-hover/row:hidden">{count}</span>}
+          {count > 0 && <span className="text-[11.5px] font-normal text-fg-faint tabular group-hover/row:hidden">{count.toLocaleString('en-GB')}</span>}
         </Link>
         <button
           type="button"

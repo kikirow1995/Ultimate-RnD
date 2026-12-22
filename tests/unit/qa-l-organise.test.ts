@@ -151,8 +151,19 @@ describe('summaries written while planning', () => {
     const id = await applyOrganizePlan(plan({ docMoves: [{ docId: 'd2', folderRef: 'w' }] }), 'Organised', { metadata: [change] });
     expect(await db.docs.get('n1')).toMatchObject(change.patch);
     await undoOrganize(id);
-    expect(await db.docs.get('n1')).toEqual(original);
+    // (Taking tags back is a change of its own, so only its time differs.)
+    expect(await db.docs.get('n1')).toEqual({ ...original, changedAt: expect.any(Number) });
     expect((await db.docs.get('d2'))?.folderId).toBe(ROOT_ID);
+  });
+
+  it('can be saved when nothing needs to move, and undone', async () => {
+    await seed([folder('w', 'Work')], [untitled(), doc('d2', 'w')]);
+    const change = { id: 'n1', patch: { summary: 'Budget for the offsite.' }, before: { summary: undefined } };
+    const id = await applyOrganizePlan(plan({}), 'Saved what Claude wrote', { metadata: [change] });
+    expect((await db.docs.get('n1'))?.summary).toBe('Budget for the offsite.');
+    await undoOrganize(id);
+    expect((await db.docs.get('n1'))?.summary).toBeUndefined();
+    await expect(applyOrganizePlan(plan({}), 'Nothing', { metadata: [{ ...change, patch: {} }] })).rejects.toThrow(/Nothing left to change/);
   });
 
   it('never overwrite edits made since Claude read the document, and Undo keeps later edits', async () => {

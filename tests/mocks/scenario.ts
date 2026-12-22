@@ -38,7 +38,7 @@ export interface ScenarioOptions {
 const defaultValidKey = (key: string | undefined) => !!key && key.startsWith('sk-ant-') && !key.includes('invalid');
 
 const ROLE_PATTERNS: [MockRole, RegExp][] = [
-  ['chat', /\bchat\b|conversation|answer (the )?(user'?s? )?questions?|questions? about (this|the|a) (research )?document/i],
+  ['chat', /\bchat\b|conversation|research assistant inside|answer (the )?(user'?s? )?questions?|questions? about (this|the|a) (research )?document/i],
   ['reviewer', /fact[- ]?check|\breview(er|ing)?\b/i],
   ['writer', /research markdown|\bwrit(e|er|ing)\b/i],
   ['planner', /\bplan(ner|ning)?\b|lead researcher/i],

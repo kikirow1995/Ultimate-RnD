@@ -5,7 +5,7 @@
  *
  *   node tests/e2e/qa-l-browse.e2e.mjs
  */
-import { Checks, expect, launch } from './harness.mjs';
+import { Checks, expect, launch, wanted } from './harness.mjs';
 import { clearDb, devServer, horizontalOverflow, openLab, putFolders, sleep } from './qa-l-lib.mjs';
 
 const checks = new Checks('qa-l-browse');
@@ -38,6 +38,7 @@ for (const [device, theme] of [
   ['phone', 'light'],
 ]) {
   const tag = `${device}-${theme}`;
+  if (!wanted(tag)) continue;
   const app = await openLab(browser, server.url, { device, theme, seed: false });
   const { page } = app;
 

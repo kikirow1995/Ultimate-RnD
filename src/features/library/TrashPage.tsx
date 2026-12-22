@@ -7,20 +7,17 @@ import { FolderGlyph } from '@/components/Brand';
 import { Button, Page, PageHeader, Skeleton } from '@/components/ui';
 import { deleteDocsForever, deleteFolderForever, emptyTrash, restoreBatch, restoreDocs, restoreFolders } from '@/db/repo';
 import { useTrash } from '@/db/hooks';
+import { clearDraft } from '@/features/doc/edit/useDraft';
 import { confirmDialog, toast } from '@/stores/ui';
 import { cn, formatDate, timeAgo, truncate } from '@/lib/utils';
-import { ROOT_ID, type Doc, type Folder, type ID } from '@/types';
+import { ROOT_ID, type DocSummary, type Folder, type ID } from '@/types';
 import { useFolderIndex } from './hooks/useLibraryData';
 import { describeItems } from './logic/selection';
 import { groupTrash, type TrashGroup } from './logic/trash';
 import { pathLabel } from './logic/tree';
+import { fail } from './ops';
 
 const SHOWN = 6;
-
-function fail(title: string, err: unknown) {
-  console.error(`[library] ${title}`, err);
-  toast({ title, description: err instanceof Error ? err.message : 'Please try again.', tone: 'danger' });
-}
 
 /** "“Acme Corp” and 12 documents inside", "3 documents", "“Report”" */
 function groupLabel(g: TrashGroup): string {
@@ -49,6 +46,15 @@ async function restoreGroup(g: TrashGroup) {
   }
 }
 
+async function deleteDocs(ids: ID[]) {
+  try {
+    (await deleteDocsForever(ids)).forEach(clearDraft);
+    toast({ title: 'Deleted forever' });
+  } catch (err) {
+    fail('Couldn’t delete', err);
+  }
+}
+
 async function deleteGroup(g: TrashGroup) {
   const ok = await confirmDialog({
     title: 'Delete forever?',
@@ -58,8 +64,8 @@ async function deleteGroup(g: TrashGroup) {
   });
   if (!ok) return;
   try {
-    for (const f of g.folders) await deleteFolderForever(f.id);
-    if (g.docs.length) await deleteDocsForever(g.docs.map((d) => d.id));
+    for (const f of g.folders) (await deleteFolderForever(f.id)).forEach(clearDraft);
+    if (g.docs.length) (await deleteDocsForever(g.docs.map((d) => d.id))).forEach(clearDraft);
     toast({ title: 'Deleted forever' });
   } catch (err) {
     fail('Couldn’t delete', err);
@@ -84,7 +90,7 @@ export function TrashPage() {
     if (!ok) return;
     setEmptying(true);
     try {
-      await emptyTrash();
+      (await emptyTrash()).forEach(clearDraft);
       toast({ title: 'Bin emptied' });
     } catch (err) {
       fail('Couldn’t empty the Bin', err);
@@ -135,7 +141,7 @@ export function TrashPage() {
 function GroupCard({ group: g, origin, delay }: { group: TrashGroup; origin: (folderId: ID) => string | undefined; delay: number }) {
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const items: ({ kind: 'folder'; folder: Folder } | { kind: 'doc'; doc: Doc })[] = [
+  const items: ({ kind: 'folder'; folder: Folder } | { kind: 'doc'; doc: DocSummary })[] = [
     ...g.folders.map((folder) => ({ kind: 'folder' as const, folder })),
     ...g.docs.map((doc) => ({ kind: 'doc' as const, doc })),
   ];
@@ -185,7 +191,7 @@ function GroupCard({ group: g, origin, delay }: { group: TrashGroup; origin: (fo
                 message: `“${truncate(it.doc.title, 48)}” will be gone for good. This can’t be undone.`,
                 confirmLabel: 'Delete forever',
                 danger: true,
-              }).then((ok) => (ok ? deleteDocsForever([it.doc.id]).then(() => toast({ title: 'Deleted forever' }), (err) => fail('Couldn’t delete', err)) : undefined))
+              }).then((ok) => (ok ? deleteDocs([it.doc.id]) : undefined))
             : deleteGroup(g)
         }
       />
@@ -243,7 +249,7 @@ function GroupCard({ group: g, origin, delay }: { group: TrashGroup; origin: (fo
 }
 
 /** Where a deleted document came from, or where it will go back to. */
-function docOrigin(doc: Doc, origin: (folderId: ID) => string | undefined): string {
+function docOrigin(doc: DocSummary, origin: (folderId: ID) => string | undefined): string {
   if (doc.folderId === ROOT_ID) return 'From Library';
   const from = origin(doc.folderId);
   return from ? `From ${from}` : 'Restores to Library';

@@ -37,6 +37,7 @@ function writeDraft(docId: ID, text: Pick<Draft, 'title' | 'content'>): void {
   }
 }
 
+/** Forget the draft: it was saved or discarded, or its document deleted for good. */
 export function clearDraft(docId: ID): void {
   try {
     localStorage.removeItem(key(docId));

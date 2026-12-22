@@ -136,7 +136,7 @@ await checks.step('go deeper: sections appended, sources merged and renumbered, 
   expect(!/\[\d+\]/.test(pu.split('<existing_document>')[1].split('</existing_document>')[0]), 'planner saw citation numbers from the document');
   const write = callsOf(app.api, 'write').at(-1);
   const wu = lastUserText(write);
-  expect(wu.includes('Full text (citation numbers removed') && wu.includes('Write ONLY the new sections'), 'writer was not told to append');
+  expect(wu.includes('Full text (citation numbers removed') && wu.includes('Write just the new sections'), 'writer was not told to append');
   expect(handler.plan.writer?.shared && handler.plan.writer.fresh.length === 2, `writer sources: ${JSON.stringify(handler.plan.writer?.list)}`);
 
   await app.releaseStream('deeper');
