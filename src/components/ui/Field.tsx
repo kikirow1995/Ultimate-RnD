@@ -220,8 +220,9 @@ export function Segmented<T extends string>({
             title={o.title}
             onClick={() => onChange(o.value)}
             className={cn(
-              'inline-flex items-center justify-center gap-1.5 rounded-[10px] font-medium transition-all duration-150',
-              size === 'sm' ? 'h-7 px-2.5 text-[12.5px]' : 'h-9 px-3.5 text-[13.5px]',
+              'inline-flex items-center justify-center gap-1.5 rounded-[10px] font-medium whitespace-nowrap transition-all duration-150',
+              // Less room at the sides on the narrowest phones, so labels stay on one line.
+              size === 'sm' ? 'h-7 px-2.5 text-[12.5px]' : 'h-9 px-1.5 text-[13.5px] min-[360px]:px-3.5',
               fullWidth && 'flex-1',
               active ? 'bg-surface text-fg shadow-[0_1px_3px_rgba(0,0,0,0.25)] ring-1 ring-line' : 'text-fg-subtle hover:text-fg',
             )}

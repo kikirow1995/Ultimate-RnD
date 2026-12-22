@@ -110,7 +110,7 @@ export const AssistantBubble = memo(
         )}
         {message.sources && <WebSources list={message.sources} />}
         {text && (
-          <div className="mt-1.5 -ml-2 flex gap-0.5">
+          <div className="-mx-2 mt-1.5 flex flex-wrap gap-x-0.5 gap-y-1">
             <Button size="xs" variant="ghost" icon={Copy} onClick={() => void copyWithToast(text, 'Answer copied')}>
               Copy
             </Button>
