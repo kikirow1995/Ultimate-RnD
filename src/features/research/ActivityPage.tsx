@@ -6,6 +6,7 @@ import { useJobs } from '@/db/hooks';
 import { go, paths } from '@/app/paths';
 import { confirmDialog, toast } from '@/stores/ui';
 import { useNow } from '@/lib/hooks';
+import { cn } from '@/lib/utils';
 import { JobCard } from './JobCard';
 import { InterruptedJobsBanner } from './InterruptedJobsBanner';
 import { deleteJobs, markJobSeen, resumeJobs } from './actions';
@@ -15,7 +16,7 @@ const FILTER_EMPTY: Record<JobFilter, { icon: LucideIcon; title: string; descrip
   all: { icon: Activity, title: 'No research yet', description: 'Runs you start show up here, with live progress.' },
   running: { icon: Activity, title: 'Nothing running right now', description: 'Start a new research run and watch the team work here.' },
   done: { icon: CircleCheck, title: 'No finished research yet', description: 'Finished runs land here, with a link to their document.' },
-  failed: { icon: CircleCheck, title: 'No failed runs', description: 'Everything you started finished. Nice.' },
+  unfinished: { icon: CircleCheck, title: 'Nothing left unfinished', description: 'Everything you started has finished. Nice.' },
 };
 
 function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
@@ -99,7 +100,9 @@ export function ActivityPage() {
               {JOB_FILTERS.map((f) => (
                 <Chip key={f.id} selected={filter === f.id} onClick={() => setFilter(f.id)}>
                   {f.label}
-                  {sections && sections.counts[f.id] > 0 && <span className="ml-0.5 opacity-60 tabular">{sections.counts[f.id]}</span>}
+                  {sections && sections.counts[f.id] > 0 && (
+                    <span className={cn('ml-0.5 tabular', filter === f.id ? 'opacity-85' : 'text-fg-subtle')}>{sections.counts[f.id]}</span>
+                  )}
                 </Chip>
               ))}
             </div>

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createClient, describeError, NoApiKeyError, RefusalError } from '@/ai/client';
 import { PipelineError } from '@/ai/research/errors';
 import { classifyJobError, type JobErrorKind } from '@/features/research/lib/errors';
-import { apiErrors, createMockFetch, networkError, type MockResponse } from '../mocks/anthropic';
+import { apiErrors, createMockFetch, errorResponse, networkError, type MockResponse } from '../mocks/anthropic';
 
 const KEY = 'sk-ant-test-0123456789abcdefghijklmnop';
 
@@ -81,6 +81,24 @@ describe('classifyJobError on the messages the app really stores', () => {
     for (const raw of ['QuotaExceededError', 'The quota has been exceeded.', 'Encountered full disk: out of storage space']) {
       expect(classifyJobError(raw).kind, raw).toBe('storage');
     }
+  });
+
+  it('offers first what is most likely to help', async () => {
+    const fixFor = async (res: MockResponse) => classifyJobError(describeError(await sdkError(res)).message).fix;
+    expect(await fixFor(apiErrors.auth())).toBe('settings');
+    expect(await fixFor(apiErrors.creditBalance())).toBe('settings');
+    expect(await fixFor(apiErrors.permission())).toBe('model');
+    expect(await fixFor(apiErrors.notFound('claude-opus-5-5'))).toBe('model');
+    expect(await fixFor(errorResponse(400, 'invalid_request_error', 'This model requires 30-day data retention.'))).toBe('model');
+    expect(await fixFor(apiErrors.overloaded())).toBe('retry');
+    // The same words would most likely be declined again.
+    expect(classifyJobError(describeError(new RefusalError('cyber', 'claude-opus-5-5')).message).fix).toBe('edit');
+  });
+
+  it('names the setting when reading web pages is turned off for the organisation', async () => {
+    const res = errorResponse(400, 'invalid_request_error', 'URL fetching is disabled', { errorCode: 'organization_url_fetch_disabled' });
+    const { message } = describeError(await sdkError(res));
+    expect(classifyJobError(message), message).toMatchObject({ kind: 'reading_off', needsSettings: false, fix: 'edit' });
   });
 
   it('server errors stay generic and never ask for Settings', async () => {

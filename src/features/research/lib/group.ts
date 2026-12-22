@@ -6,13 +6,14 @@ import type { JobSummary } from '@/types';
 import { timeAgo } from '@/lib/utils';
 import { isActiveStatus } from './progress';
 
-export type JobFilter = 'all' | 'running' | 'done' | 'failed';
+/** 'unfinished': failed, stopped and paused runs. */
+export type JobFilter = 'all' | 'running' | 'done' | 'unfinished';
 
 export const JOB_FILTERS: { id: JobFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'running', label: 'Running' },
   { id: 'done', label: 'Done' },
-  { id: 'failed', label: 'Failed' },
+  { id: 'unfinished', label: 'Unfinished' },
 ];
 
 export function matchesFilter(job: Pick<JobSummary, 'status'>, filter: JobFilter): boolean {
@@ -20,11 +21,11 @@ export function matchesFilter(job: Pick<JobSummary, 'status'>, filter: JobFilter
     case 'all':
       return true;
     case 'running':
-      return isActiveStatus(job.status) || job.status === 'interrupted';
+      return isActiveStatus(job.status);
     case 'done':
       return job.status === 'done';
-    case 'failed':
-      return job.status === 'error' || job.status === 'cancelled';
+    case 'unfinished':
+      return job.status === 'error' || job.status === 'cancelled' || job.status === 'interrupted';
   }
 }
 

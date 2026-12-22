@@ -37,6 +37,32 @@ describe('research announcements', () => {
     expect(toasts().map((t) => t.tone)).toEqual(['success', 'danger']);
   });
 
+  it('keeps quiet when the result has just appeared on the run’s own page', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    location.hash = '#/job/a';
+    announceDone(job('a', 'Heat pumps'));
+    announceError(job('a', 'Heat pumps'), { kind: 'network', title: 'x', message: 'Check your connection.', retryable: true });
+    expect(toasts()).toHaveLength(0);
+
+    // Another run, another page, further down the page or a hidden window: the toast is needed.
+    announceDone(job('b', 'Tidal power'));
+    expect(toasts().map((t) => t.description)).toEqual(['Tidal power']);
+    useUI.setState({ toasts: [] });
+    visibility.mockReturnValue('hidden');
+    announceError(job('a', 'Heat pumps'), { kind: 'network', title: 'x', message: 'Check your connection.', retryable: true });
+    expect(toasts()).toHaveLength(1);
+    useUI.setState({ toasts: [] });
+    visibility.mockReturnValue('visible');
+    vi.stubGlobal('scrollY', 900);
+    announceDone(job('c', 'Grid batteries'));
+    location.hash = '#/job/d';
+    announceDone(job('d', 'Solar'));
+    expect(toasts()).toHaveLength(1);
+    vi.unstubAllGlobals();
+    visibility.mockRestore();
+    location.hash = '';
+  });
+
   it('takes the resume toast away only when no resumed run is left', () => {
     const cancel = vi.fn();
     announceResume(job('a', 'Heat pumps'), cancel);

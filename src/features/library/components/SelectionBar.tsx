@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
 import { FolderInput, MoreHorizontal, Sparkles, Star, StarOff, Tag, Trash2, X, type LucideIcon } from 'lucide-react';
 import { Menu } from '@/components/ui';
 import { useMediaQuery } from '@/lib/hooks';
@@ -63,7 +63,7 @@ export function SelectionBar({
   onTrash: () => void;
   canOrganize: boolean;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   // Phones have room for four actions: Favourite and Tag share a "More" menu when Organise is there too.
   const compact = !useMediaQuery('(min-width: 640px)') && canOrganize;
   return (

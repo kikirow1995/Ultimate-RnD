@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentState, Job } from '@/types';
 import { DEFAULT_ROLE_MODELS } from '@/lib/models';
 import { activitySections, dayKey, groupByDay, isClearable, matchesFilter, needsAttention, whenLabel } from '@/features/research/lib/group';
-import { activityLine, agentViews, displayStatus, thinkingTail } from '@/features/research/mission/agentView';
+import { activityLine, agentError, agentViews, displayStatus, thinkingTail } from '@/features/research/mission/agentView';
 
 const NOW = new Date(2026, 11, 18, 15, 0).getTime();
 const DAY = 86_400_000;
@@ -38,10 +38,11 @@ const agentState = (patch: Partial<AgentState> = {}): AgentState => ({ id: 'a1',
 
 describe('filters', () => {
   it('sorts statuses into filters', () => {
-    expect(matchesFilter({ status: 'interrupted' }, 'running')).toBe(true);
     expect(matchesFilter({ status: 'writing' }, 'running')).toBe(true);
-    expect(matchesFilter({ status: 'cancelled' }, 'failed')).toBe(true);
-    expect(matchesFilter({ status: 'done' }, 'failed')).toBe(false);
+    expect(matchesFilter({ status: 'interrupted' }, 'running')).toBe(false);
+    for (const status of ['interrupted', 'error', 'cancelled'] as const) expect(matchesFilter({ status }, 'unfinished'), status).toBe(true);
+    expect(matchesFilter({ status: 'done' }, 'unfinished')).toBe(false);
+    expect(matchesFilter({ status: 'writing' }, 'unfinished')).toBe(false);
     expect(matchesFilter({ status: 'error' }, 'all')).toBe(true);
   });
 
@@ -90,10 +91,11 @@ describe('grouping by day', () => {
       ['Today', ['done-today']],
       ['Earlier', ['done-old']],
     ]);
-    expect(all.counts).toEqual({ all: 5, running: 2, done: 2, failed: 1 });
-    const failed = activitySections(jobs, 'failed', NOW);
-    expect(failed.running).toEqual([]);
-    expect(failed.attention.map((j) => j.id)).toEqual(['failed']);
+    expect(all.counts).toEqual({ all: 5, running: 1, done: 2, unfinished: 2 });
+    const unfinished = activitySections(jobs, 'unfinished', NOW);
+    expect(unfinished.running).toEqual([]);
+    expect(unfinished.attention.map((j) => j.id).sort()).toEqual(['failed', 'paused']);
+    expect(unfinished.finished).toEqual([]);
   });
 });
 
@@ -141,6 +143,22 @@ describe('agent cards', () => {
     expect(activityLine(agentState({ searches: [{ query: 'toyota battery', at: 1 }] }), 'running', undefined)).toBe('Searching: “toyota battery”');
     expect(activityLine(agentState({ sourceUrls: ['a', 'b'] }), 'done', undefined)).toBe('Finished with 2 sources');
     expect(activityLine(agentState({ error: 'Rate limited' }), 'error', undefined)).toBe('Rate limited');
+  });
+
+  it('says that a working agent is waiting while the device is offline', () => {
+    const live = { activity: 'Reading: “Solid electrolytes”' };
+    expect(activityLine(agentState(), 'running', live, true)).toBe('Waiting for a connection');
+    expect(activityLine(agentState({ sourceUrls: ['a'] }), 'done', undefined, true)).toBe('Finished with 1 source');
+  });
+
+  it('leaves out advice to try again, which one agent can’t do', () => {
+    expect(agentError('Anthropic’s servers are overloaded right now. Try again in a minute.')).toBe('Anthropic’s servers are overloaded right now.');
+    expect(agentError('The answer stopped part-way. Try again.')).toBe('The answer stopped part-way.');
+    expect(agentError('Too many requests at once. Wait a moment, or lower parallel requests in Settings.')).toBe('Too many requests at once.');
+    // Advice that says more than "again" stays, and so does a message that is nothing but advice.
+    for (const kept of ['Check your internet connection and try again.', 'Reconnect to the internet and try again.', 'Try again.', 'Claude declined to research this topic.']) {
+      expect(agentError(kept)).toBe(kept);
+    }
   });
 
   it('keeps the end of long reasoning, from a word boundary', () => {

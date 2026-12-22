@@ -1,21 +1,24 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
-import { motion, useReducedMotion } from 'motion/react';
-import { BookOpenText, CirclePause, Coins, FileText, FolderOpen, Globe, KeyRound, Play, RotateCcw, SquarePen, Timer, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { motion, useReducedMotionConfig } from 'motion/react';
+import { BookOpenText, Brain, CirclePause, Coins, FileText, FolderOpen, Globe, KeyRound, Play, RotateCcw, SquarePen, Timer, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { Job } from '@/types';
 import { Button } from '@/components/ui';
 import { useDoc, useFolderPath } from '@/db/hooks';
 import { paths } from '@/app/paths';
+import { useModelInfo } from '@/lib/modelsLive';
 import { cn, formatUsd } from '@/lib/utils';
 import { approxWords } from '../lib/progress';
 import { formatTook } from '../lib/estimate';
 import { classifyJobError } from '../lib/errors';
+import { modelInPhase } from '../lib/request';
+import { ModelSheet } from '../pickers';
 
 /* ───────────── Celebration ───────────── */
 
 /** One soft burst of particles. Nothing at all with reduced motion. */
 export function Celebration() {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   const particles = useMemo(() => {
     let seed = 7;
     const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -94,12 +97,12 @@ function Panel({ tone, icon: Icon, title, children, actions }: { tone: 'danger' 
 
 function Stat({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
   return (
-    <div className="rounded-[16px] bg-surface-2/80 px-3 py-3 ring-1 ring-line">
-      <dt className="flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-fg-subtle">
-        <Icon size={13} aria-hidden />
+    <div className="min-w-0 rounded-[14px] bg-surface-2/80 px-1 py-2.5 ring-1 ring-line sm:rounded-[16px] sm:px-3 sm:py-3">
+      <dt className="flex items-center justify-center gap-1.5 text-[11px] leading-tight font-medium text-fg-subtle sm:text-[11.5px]">
+        <Icon size={13} className="max-sm:hidden" aria-hidden />
         {label}
       </dt>
-      <dd className="mt-0.5 text-[18px] font-semibold text-fg tabular">{value}</dd>
+      <dd className="mt-0.5 truncate text-[15px] font-semibold text-fg tabular sm:text-[18px]">{value}</dd>
     </div>
   );
 }
@@ -108,16 +111,18 @@ export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elaps
   const doc = useDoc(job.docId);
   const path = useFolderPath(doc ? doc.folderId : undefined);
   const missing = doc === null || !!doc?.deletedAt;
-  const words = doc?.wordCount ?? approxWords(job.draft?.length ?? 0);
-  const deepen = job.kind === 'deepen';
+  // A follow-up whose document was deleted meanwhile is filed as a document of its own.
+  const deepen = job.kind === 'deepen' && job.docId === job.request.append?.docId;
+  const words = deepen && job.added ? job.added.words : (doc?.wordCount ?? approxWords(job.draft?.length ?? 0));
   return (
     <section className="relative isolate animate-fade-up overflow-hidden rounded-[28px] border border-success/25 bg-surface px-5 pt-7 pb-6 text-center shadow-card sm:px-8">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-48 bg-[radial-gradient(60%_100%_at_50%_0%,color-mix(in_oklab,var(--success)_16%,transparent),transparent)]" />
       {celebrate && <Celebration />}
-      <span className="relative z-10 mx-auto grid size-16 place-items-center rounded-[20px] bg-surface-2 text-[34px] shadow-card ring-1 ring-line" aria-hidden>
+      {/* On a phone the cover right above says it already, and "Open document" should be on the first screen. */}
+      <span className="relative z-10 mx-auto mb-4 grid size-16 place-items-center rounded-[20px] bg-surface-2 text-[34px] shadow-card ring-1 ring-line max-sm:hidden" aria-hidden>
         {job.emoji ?? '📄'}
       </span>
-      <h2 className="mt-4 font-display text-[28px] leading-tight font-medium tracking-[-0.02em] text-fg sm:text-[32px]">
+      <h2 className="font-display text-[28px] leading-tight font-medium tracking-[-0.02em] text-fg sm:text-[32px]">
         {deepen ? 'New sections added' : 'Your document is ready'}
       </h2>
       {missing ? (
@@ -125,7 +130,7 @@ export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elaps
       ) : (
         <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-1.5 text-[14px] text-fg-muted">
           <FolderOpen size={15} className="text-fg-subtle" aria-hidden />
-          Filed in
+          {deepen ? (doc ? `Added to “${doc.title}” in` : 'Added in') : 'Filed in'}
           {doc && path ? (
             <Link href={paths.library(doc.folderId)} className="font-semibold text-fg underline-offset-4 hover:underline">
               {path.length ? path.map((f) => f.name).join(' › ') : 'Library'}
@@ -135,14 +140,14 @@ export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elaps
           )}
         </p>
       )}
-      <dl className="mx-auto mt-5 grid max-w-[560px] grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat icon={Globe} label="Sources" value={job.sources.length} />
-        <Stat icon={FileText} label="Words" value={words ? words.toLocaleString('en-GB') : '—'} />
+      <dl className="mx-auto mt-5 grid max-w-[560px] grid-cols-4 gap-1.5 sm:gap-2">
+        <Stat icon={Globe} label={deepen && job.added ? 'New sources' : 'Sources'} value={deepen && job.added ? job.added.sources : job.sources.length} />
+        <Stat icon={FileText} label={deepen && job.added ? 'New words' : 'Words'} value={words ? words.toLocaleString('en-GB') : '—'} />
         <Stat icon={Timer} label="Took" value={formatTook(elapsed)} />
         <Stat icon={Coins} label="Cost" value={formatUsd(job.usage.costUsd)} />
       </dl>
       {!missing && (
-        <Button variant="primary" size="lg" icon={BookOpenText} onClick={onOpen} className="mt-6 w-full sm:w-auto sm:min-w-[260px]" disabled={!job.docId}>
+        <Button variant="primary" size="lg" icon={BookOpenText} onClick={onOpen} className="mt-5 w-full sm:mt-6 sm:w-auto sm:min-w-[260px]" disabled={!job.docId}>
           Open document
         </Button>
       )}
@@ -152,32 +157,85 @@ export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elaps
 
 /* ───────────── Failed, paused, stopped ───────────── */
 
-export function ErrorPanel({ job, onRetry, onStartOver, onSettings }: { job: Job; onRetry: () => void; onStartOver: () => void; onSettings: () => void }) {
-  const info = classifyJobError(job.error);
+/** Why the run failed, with what is most likely to fix it offered first. */
+export function ErrorPanel({
+  job,
+  onRetry,
+  onStartOver,
+  onSettings,
+  onEdit,
+  onUseModel,
+}: {
+  job: Job;
+  onRetry: () => void;
+  onStartOver: () => void;
+  onSettings: () => void;
+  onEdit: () => void;
+  onUseModel: (modelId: string) => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  const { kind, title, hint, needsSettings, fix } = classifyJobError(job.error);
+  const kept = job.agents.some((a) => a.status === 'done');
+  const stoppedOn = useModelInfo(modelInPhase(job));
+  const settings = (
+    <Button key="settings" variant={fix === 'settings' ? 'primary' : 'secondary'} icon={KeyRound} onClick={onSettings}>
+      Open settings
+    </Button>
+  );
+  const model = (
+    <Button key="model" variant={fix === 'model' ? 'primary' : 'secondary'} icon={Brain} aria-haspopup="dialog" onClick={() => setPicking(true)}>
+      Use another model
+    </Button>
+  );
+  const edit = (
+    <Button key="edit" variant="primary" icon={SquarePen} onClick={onEdit}>
+      Edit and run again
+    </Button>
+  );
+  const retry = (
+    <Button key="retry" variant={fix === 'retry' ? 'primary' : fix === 'settings' ? 'secondary' : 'ghost'} icon={RotateCcw} onClick={onRetry}>
+      Try again
+    </Button>
+  );
+  const startOver = (
+    <Button key="over" variant="ghost" onClick={onStartOver}>
+      Start over
+    </Button>
+  );
   return (
     <Panel
       tone="danger"
       icon={TriangleAlert}
-      title={info.title}
+      title={title}
       actions={
-        <>
-          {info.needsSettings && (
-            <Button variant="primary" icon={KeyRound} onClick={onSettings}>
-              Open settings
-            </Button>
-          )}
-          <Button variant={info.needsSettings ? 'secondary' : 'primary'} icon={RotateCcw} onClick={onRetry}>
-            Try again
-          </Button>
-          <Button variant="ghost" onClick={onStartOver}>
-            Start over
-          </Button>
-        </>
+        fix === 'settings'
+          ? [settings, retry, startOver]
+          : fix === 'model'
+            ? [model, needsSettings && settings, retry]
+            : fix === 'edit'
+              ? [edit, kind === 'refusal' && model, retry]
+              : [retry, startOver]
       }
     >
-      <p>{info.hint}</p>
-      {job.error && <p className="mt-2 rounded-[12px] bg-surface/70 px-3 py-2 text-[13px] text-fg-muted ring-1 ring-line">{job.error}</p>}
-      {job.agents.some((a) => a.status === 'done') && <p className="mt-2 text-[13px] text-fg-subtle">Try again keeps the work the agents already finished.</p>}
+      {/* The stored message says what to do for every failure the app knows; the hint fills in for the rest. */}
+      {job.error && <p>{job.error}</p>}
+      {(!job.error || kind === 'other') && <p>{hint}</p>}
+      {kept && (
+        <p className="mt-2 text-[13px] text-fg-subtle">
+          {fix === 'model' || kind === 'refusal' ? 'Trying again or using another model keeps' : 'Trying again keeps'} the work the agents already finished.
+        </p>
+      )}
+      <ModelSheet
+        open={picking}
+        without={stoppedOn.id}
+        title="Carry on with another model"
+        description={`This run stopped on ${stoppedOn.name}.${kept ? ' It picks up from there, with the finished work kept.' : ''}`}
+        onClose={() => setPicking(false)}
+        onPick={(id) => {
+          setPicking(false);
+          onUseModel(id);
+        }}
+      />
     </Panel>
   );
 }

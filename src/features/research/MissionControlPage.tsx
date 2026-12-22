@@ -7,8 +7,9 @@ import { go, paths } from '@/app/paths';
 import { useRuntime } from '@/stores/runtime';
 import { useSettings } from '@/stores/settings';
 import { confirmDialog, toast, useUI } from '@/stores/ui';
-import { useNow, usePrevious } from '@/lib/hooks';
-import { cancelJob, deleteJobs, markJobSeen, resumeJobs, retryJob } from './actions';
+import { useNow, useOnline, usePrevious } from '@/lib/hooks';
+import { cancelJob, deleteJobs, markJobSeen, resumeJobs, resumeWithModel, retryJob } from './actions';
+import { prefillFromRequest } from './lib/request';
 import { estimateProgress, fallbackDetail, isActiveStatus, jobTiming, remainingMs } from './lib/progress';
 import { MissionHero, MissionTopBar } from './mission/MissionHeader';
 import { AgentsSection } from './mission/AgentCards';
@@ -76,13 +77,15 @@ function Mission({ job }: { job: Job }) {
   // Bucketed so the page re-renders a few times a second at most while the draft streams.
   const draftChars = useRuntime((s) => Math.floor((s.jobs[job.id]?.draft.length ?? 0) / 300) * 300);
   const showThinking = useSettings((s) => s.showThinking);
+  const offline = !useOnline() && live;
   const [agentId, setAgentId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const prevStatus = usePrevious(job.status);
   const [celebrate, setCelebrate] = useState(() => job.status === 'done' && !job.seen);
 
   const progress = estimateProgress(job, draftChars || undefined);
-  const detail = (live && liveDetail) || fallbackDetail(job);
+  // While the agents work, the numbers next to it say the same: both come from the saved run.
+  const detail = (live && job.status !== 'researching' && liveDetail) || fallbackDetail(job);
   const remaining = live ? remainingMs(timing.elapsed, progress) : undefined;
   const writingOrLater = job.status === 'writing' || job.status === 'reviewing' || job.status === 'finalizing';
   const hasDraft = !!job.draft || draftChars > 0;
@@ -113,8 +116,7 @@ function Mission({ job }: { job: Job }) {
       if (id) go(paths.job(id));
     });
   const editAndRun = () => {
-    const r = job.request;
-    useUI.getState().setComposerPrefill({ topic: r.topic, instructions: r.instructions, templateId: r.templateId, depth: r.depth, destination: r.destination, appendToDocId: r.append?.docId });
+    useUI.getState().setComposerPrefill(prefillFromRequest(job.request));
     go(paths.newResearch);
   };
   const stop = async () => {
@@ -171,10 +173,19 @@ function Mission({ job }: { job: Job }) {
     <div className="min-h-dvh">
       <MissionTopBar job={job} onBack={back} action={action} menu={menu} />
       <div className="mx-auto flex max-w-[1180px] flex-col gap-6 px-4 pt-1 pb-tabbar sm:px-6 lg:px-8">
-        <MissionHero job={job} timing={timing} progress={progress} detail={detail} remaining={remaining} />
+        <MissionHero job={job} timing={timing} progress={progress} detail={detail} remaining={remaining} offline={offline} />
 
         {job.status === 'done' && <DonePanel job={job} elapsed={timing.elapsed} celebrate={celebrate} onOpen={openDoc} />}
-        {job.status === 'error' && <ErrorPanel job={job} onRetry={resume} onStartOver={startOver} onSettings={() => go(paths.settings('account'))} />}
+        {job.status === 'error' && (
+          <ErrorPanel
+            job={job}
+            onRetry={resume}
+            onStartOver={startOver}
+            onSettings={() => go(paths.settings('account'))}
+            onEdit={editAndRun}
+            onUseModel={(id) => void run(() => resumeWithModel(job, id))}
+          />
+        )}
         {job.status === 'interrupted' && <InterruptedPanel onResume={resume} onStartOver={startOver} />}
         {job.status === 'cancelled' && <CancelledPanel deepen={job.kind === 'deepen'} onRunAgain={startOver} onEdit={editAndRun} />}
 
@@ -182,7 +193,7 @@ function Mission({ job }: { job: Job }) {
           <div className="flex min-w-0 flex-col gap-6">
             {(writingOrLater || (live && hasDraft)) && <DraftPreview job={job} active={job.status === 'writing'} showThinking={showThinking} />}
             <PlanCard job={job} live={live} showThinking={showThinking} />
-            <AgentsSection job={job} jobLive={live} showThinking={showThinking} onOpen={setAgentId} />
+            <AgentsSection job={job} jobLive={live} offline={offline} showThinking={showThinking} onOpen={setAgentId} />
           </div>
           <aside className="flex min-w-0 flex-col gap-6" aria-label="Sources and details">
             <SourcesPanel sources={job.sources} live={live} />

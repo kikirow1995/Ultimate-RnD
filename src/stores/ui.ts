@@ -3,7 +3,7 @@
  * "prefill" handed to the research composer from anywhere in the app.
  */
 import { create } from 'zustand';
-import type { Depth, Destination, ID } from '@/types';
+import type { Depth, Destination, ID, ResearchTeam } from '@/types';
 import { uid } from '@/lib/utils';
 
 export type ToastTone = 'neutral' | 'success' | 'warning' | 'danger' | 'accent';
@@ -51,6 +51,10 @@ export interface ComposerPrefill {
   depth?: Depth;
   destination?: Destination;
   appendToDocId?: ID;
+  /** Who does the work (an earlier run's team, say). Without it the saved defaults apply. */
+  team?: ResearchTeam;
+  /** Open with the model picker in view: the model it would use isn't available. */
+  focus?: 'models';
 }
 
 interface UIStore {

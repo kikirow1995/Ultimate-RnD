@@ -82,8 +82,8 @@ function ModelOption({ m, selected, onPick }: { m: PickerModel; selected: boolea
   );
 }
 
-function ModelList({ value, onPick, label }: { value: string; onPick: (id: string) => void; label: string }) {
-  const choices = useModelChoices();
+function ModelList({ value, without, onPick, label }: { value?: string; without?: string; onPick: (id: string) => void; label: string }) {
+  const choices = useModelChoices().filter((c) => c.id !== without);
   const ref = useRef<HTMLDivElement>(null);
   const featured = choices.filter((c) => c.featured);
   const more = choices.filter((c) => !c.featured);
@@ -92,7 +92,7 @@ function ModelList({ value, onPick, label }: { value: string; onPick: (id: strin
     const t = setTimeout(() => {
       const el = ref.current;
       if (!el) return;
-      (el.querySelector<HTMLElement>('[aria-selected="true"]') ?? el.querySelector<HTMLElement>('[data-model-option]'))?.focus({ preventScroll: false });
+      (el.querySelector<HTMLElement>('[aria-selected="true"]') ?? el.querySelector<HTMLElement>('[data-model-option]:not([aria-disabled])'))?.focus({ preventScroll: false });
     }, 40);
     return () => clearTimeout(t);
   }, []);
@@ -223,6 +223,30 @@ export function ModelSelect({
   );
 }
 
+/** The list of models on its own, for picking another one to carry on with. */
+export function ModelSheet({
+  open,
+  without,
+  title,
+  description,
+  onPick,
+  onClose,
+}: {
+  open: boolean;
+  /** The model to leave out: the one being replaced. */
+  without: string;
+  title: string;
+  description?: string;
+  onPick: (modelId: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet open={open} onClose={onClose} title={title} description={description} size="md" bodyClassName="px-3 pb-[max(16px,var(--safe-bottom))]">
+      {open && <ModelList without={without} onPick={onPick} label={title} />}
+    </Sheet>
+  );
+}
+
 /* ───────────── EffortPicker ───────────── */
 
 function EffortMeter({ level, selected }: { level: number; selected: boolean }) {
@@ -284,7 +308,7 @@ export function EffortPicker({
         role="radiogroup"
         aria-label={`Effort for ${info.name}`}
         onKeyDown={onKeyDown}
-        className="grid gap-1.5"
+        className="grid gap-1 min-[360px]:gap-1.5"
         style={{ gridTemplateColumns: `repeat(${levels.length}, minmax(0, 1fr))` }}
       >
         {levels.map((e) => {
@@ -299,7 +323,7 @@ export function EffortPicker({
               title={EFFORT_INFO[e].help}
               onClick={() => onChange(e)}
               className={cn(
-                'flex min-h-[60px] min-w-0 flex-col items-center gap-1.5 rounded-[12px] border px-1 pt-2.5 pb-2 transition-[border-color,background,color,box-shadow]',
+                'flex min-h-[60px] min-w-0 flex-col items-center gap-1.5 rounded-[12px] border px-0.5 pt-2.5 pb-2 transition-[border-color,background,color,box-shadow]',
                 selected
                   ? 'border-accent/55 bg-accent-soft text-fg shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_10%,transparent)]'
                   : 'border-line bg-surface-2 text-fg-subtle hover:border-line-strong hover:text-fg-muted',
@@ -307,7 +331,7 @@ export function EffortPicker({
             >
               <EffortMeter level={EFFORT_ORDER.indexOf(e)} selected={selected} />
               {/* "Extra high" takes two lines where five tiles share a phone's width. */}
-              <span className="max-w-full text-center text-[11px] leading-[1.15] font-semibold sm:text-[12px]">{EFFORT_INFO[e].label}</span>
+              <span className="max-w-full text-center text-[10.5px] leading-[1.15] font-semibold min-[360px]:text-[11px] sm:text-[12px]">{EFFORT_INFO[e].label}</span>
             </button>
           );
         })}

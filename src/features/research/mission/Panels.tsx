@@ -201,7 +201,7 @@ export function SourcesPanel({ sources, live }: { sources: Source[]; live: boole
         </div>
       </div>
       {sources.length ? (
-        <ul className="mt-3 flex flex-col" aria-live={live ? 'polite' : undefined} aria-relevant="additions">
+        <ul className="mt-3 flex flex-col">
           {shown.map((s) => (
             <li key={s.url} className={cn(!initial.current?.has(s.url) && 'animate-fade-up')}>
               <SourceRow source={s} compact />

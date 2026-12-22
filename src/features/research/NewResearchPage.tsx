@@ -28,6 +28,8 @@ const close = () => {
 
 /** The research composer (/new). Reads and clears useUI().composerPrefill on mount. */
 export function NewResearchPage() {
+  // Read before the prefill is used up.
+  const [focusModels] = useState(() => useUI.getState().composerPrefill?.focus === 'models');
   const [state, dispatch] = useComposer();
   const folders = useFolders();
   const researchModel = useModelInfo(state.models.research);
@@ -41,11 +43,11 @@ export function NewResearchPage() {
 
   useEffect(() => {
     mounted.current = true;
-    if (window.matchMedia('(min-width: 1024px)').matches) topicRef.current?.focus({ preventScroll: true });
+    if (!focusModels && window.matchMedia('(min-width: 1024px)').matches) topicRef.current?.focus({ preventScroll: true });
     return () => {
       mounted.current = false;
     };
-  }, []);
+  }, [focusModels]);
 
   // A "go deeper" target that has since been deleted falls back to a new document.
   useEffect(() => {
@@ -135,7 +137,7 @@ export function NewResearchPage() {
           <InstructionsField value={state.instructions} onChange={(instructions) => dispatch({ type: 'patch', patch: { instructions } })} />
           {!deepen && <TemplatePicker value={state.templateId} onChange={(templateId) => dispatch({ type: 'patch', patch: { templateId } })} />}
           <DepthPicker value={state.depth} onChange={(d) => dispatch({ type: 'depth', value: d })} />
-          <TeamSection state={state} dispatch={dispatch} />
+          <TeamSection state={state} dispatch={dispatch} focusModels={focusModels} />
           {!deepen && (
             <DestinationPicker
               value={state.destination}

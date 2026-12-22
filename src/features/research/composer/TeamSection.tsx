@@ -1,5 +1,5 @@
-import { useId, useState, type Dispatch, type ReactNode } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
 import { BookOpenText, Brain, ChevronDown, Gauge, Globe, ShieldCheck, TriangleAlert, Users, type LucideIcon } from 'lucide-react';
 import type { RoleModels } from '@/types';
 import { Slider, Stepper, Switch } from '@/components/ui';
@@ -54,7 +54,7 @@ function Row({
 
 /** A breathing row of orbs, one per research agent. */
 function TeamOrbs({ count }: { count: number }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   return (
     <div className="flex min-h-[34px] flex-wrap items-center gap-1.5" aria-hidden>
       <AnimatePresence initial={false}>
@@ -81,15 +81,20 @@ function TeamOrbs({ count }: { count: number }) {
   );
 }
 
-function ModelsRow({ models, dispatch }: { models: RoleModels; dispatch: Dispatch<ComposerAction> }) {
+function ModelsRow({ models, dispatch, focus }: { models: RoleModels; dispatch: Dispatch<ComposerAction>; focus: boolean }) {
   const choices = useModelChoices();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(focus);
   const [single, setSingle] = useState(() => allSameModel(models));
+  const row = useRef<HTMLDivElement>(null);
   const nameOf = (id: string) => choices.find((c) => c.id === id)?.name ?? id;
   const blocked = [...new Set(ROLES.map((r) => models[r]))].filter((id) => choices.find((c) => c.id === id)?.available === false);
 
+  useEffect(() => {
+    if (focus) row.current?.scrollIntoView({ block: 'center' });
+  }, [focus]);
+
   return (
-    <div className="px-4 py-4 sm:px-5">
+    <div ref={row} className="px-4 py-4 sm:px-5">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3.5 text-left">
         <IconTile icon={Brain} />
         <span className="min-w-0 flex-1">
@@ -147,8 +152,8 @@ function ModelsRow({ models, dispatch }: { models: RoleModels; dispatch: Dispatc
   );
 }
 
-/** "Your research team": how many agents, which models, effort and tools. */
-export function TeamSection({ state, dispatch }: { state: ComposerState; dispatch: Dispatch<ComposerAction> }) {
+/** "Your research team": how many agents, which models, effort and tools. `focusModels` opens the models, in view. */
+export function TeamSection({ state, dispatch, focusModels = false }: { state: ComposerState; dispatch: Dispatch<ComposerAction>; focusModels?: boolean }) {
   const totalSearches = state.agents * state.searchesPerAgent;
   const ids = useId();
   return (
@@ -165,7 +170,7 @@ export function TeamSection({ state, dispatch }: { state: ComposerState; dispatc
         >
           <TeamOrbs count={state.agents} />
         </Row>
-        <ModelsRow models={state.models} dispatch={dispatch} />
+        <ModelsRow models={state.models} dispatch={dispatch} focus={focusModels} />
         <Row icon={Gauge} title="Effort" description="How long the agents think before they act.">
           <EffortPicker value={state.effort} onChange={(e) => dispatch({ type: 'patch', patch: { effort: e } })} modelId={state.models.research} />
         </Row>

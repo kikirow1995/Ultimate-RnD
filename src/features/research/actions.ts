@@ -5,13 +5,15 @@
  * jobs - home, sidebar - stay light. Anything that needs a user gesture (notification
  * permission) happens synchronously before the first await.
  */
-import type { ID, ResearchRequest } from '@/types';
+import type { ID, Job, ResearchRequest } from '@/types';
 import { db } from '@/db/db';
 import { go, paths } from '@/app/paths';
 import { getApiKey } from '@/stores/apiKey';
 import { getSettings } from '@/stores/settings';
 import { toast } from '@/stores/ui';
+import { liveModelInfo } from '@/lib/modelsLive';
 import { haptic, requestNotificationPermission } from '@/pwa/system';
+import { swapModel } from './lib/request';
 
 const loadJobs = () => import('@/ai/jobs');
 const loadClient = () => import('@/ai/client');
@@ -79,6 +81,23 @@ export function launchResearch(request: ResearchRequest): Promise<LaunchResult> 
       return { ok: false, reason: 'error' };
     }
   })();
+}
+
+/** Carry on with a failed run on another model, keeping finished agents' work. */
+export async function resumeWithModel(job: Job, modelId: string): Promise<boolean> {
+  if (!getApiKey()) {
+    needKeyToast('carry on');
+    return false;
+  }
+  try {
+    const jobs = await loadJobs();
+    await jobs.resumeJob(job.id, swapModel(job, modelId));
+    toast({ title: `Carrying on with ${liveModelInfo(modelId).name}`, tone: 'accent' });
+    return true;
+  } catch (err) {
+    await reportError(err, 'Couldn’t resume the research');
+    return false;
+  }
 }
 
 /** Continue paused or failed runs, keeping finished agents' work. */

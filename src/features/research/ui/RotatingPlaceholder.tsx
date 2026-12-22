@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
 import { TEMPLATES } from '@/lib/templates';
 import { cn } from '@/lib/utils';
 
@@ -25,7 +25,7 @@ export function RotatingPlaceholder({
   className?: string;
   interval?: number;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   const [index, setIndex] = useState(0);
   const key = examples.join('\n');
 
@@ -43,7 +43,7 @@ export function RotatingPlaceholder({
         {visible && (
           <motion.span
             key={index}
-            className="block"
+            className="line-clamp-2"
             initial={reduce ? false : { opacity: 0, y: 10, filter: 'blur(4px)' }}
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8, filter: 'blur(4px)' }}

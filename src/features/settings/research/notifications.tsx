@@ -54,7 +54,9 @@ export function useNotificationControl() {
       ? 'This browser can’t show notifications.'
       : blocked
         ? 'Notifications are blocked for this site. Allow them in your browser’s site settings, then come back.'
-        : 'Get a notification when research finishes while the app is in the background.';
+        : isIOS()
+          ? 'Get a notification when research finishes. On iPhone and iPad, keep the app open until then.'
+          : 'Get a notification when research finishes while the app is in the background.';
 
   const toggle = async (on: boolean) => {
     if (!on || perm === 'granted') {

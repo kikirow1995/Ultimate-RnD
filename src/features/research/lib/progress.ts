@@ -87,10 +87,14 @@ export function agentProgress(a: ProgressInput['agents'][number], searchesPerAge
   }
 }
 
-/** 0..1 for the research phase across the whole team. */
+/**
+ * 0..1 for the research phase across the whole team. An agent that failed is behind a run that
+ * goes on without it, but a run that failed still has that agent's work to do.
+ */
 export function researchFraction(job: ProgressInput): number {
   const expected = Math.max(job.agents.length, job.request.agents, 1);
-  const sum = job.agents.reduce((s, a) => s + agentProgress(a, job.request.searchesPerAgent, job.request.webSearch), 0);
+  const failed = job.status === 'error';
+  const sum = job.agents.reduce((s, a) => s + (failed && a.status === 'error' ? 0 : agentProgress(a, job.request.searchesPerAgent, job.request.webSearch)), 0);
   return Math.min(1, sum / expected);
 }
 
@@ -173,8 +177,33 @@ export function remainingMs(elapsed: number, progress: number): number | undefin
   return (elapsed * (1 - progress)) / progress;
 }
 
+/** Where a run that failed had got to. */
+const STOPPED_WHILE: Record<JobPhase, string> = {
+  plan: 'while planning',
+  research: 'while researching',
+  write: 'while writing',
+  review: 'while checking the document',
+  finalize: 'while filing the document',
+};
+
+type DetailInput = Pick<Job, 'status' | 'phase' | 'kind'> & { agents: Pick<AgentState, 'status'>[] } & { request: Pick<Job['request'], 'agents' | 'factCheck'> };
+
+/** Shown for a running run while the device is offline: requests wait and go again once it is back. */
+export const OFFLINE_DETAIL = 'Waiting for a connection';
+
+/**
+ * What a screen reader hears during a run: each new step and each agent that finishes,
+ * not the counters that change every second.
+ */
+export function spokenStatus(job: DetailInput, offline = false): string {
+  if (isActiveStatus(job.status) && offline) return OFFLINE_DETAIL;
+  if (job.status === 'done') return job.kind === 'deepen' ? 'New sections added' : 'Your document is ready';
+  // The panel that explains a failure is announced by itself.
+  return job.status === 'error' ? '' : fallbackDetail(job);
+}
+
 /** A short line describing what is happening, used when no live detail is available. */
-export function fallbackDetail(job: Pick<Job, 'status' | 'kind'> & { agents: Pick<AgentState, 'status'>[] } & { request: Pick<Job['request'], 'agents' | 'factCheck'> }): string {
+export function fallbackDetail(job: DetailInput): string {
   const c = agentCounts(job);
   switch (job.status) {
     case 'queued':
@@ -182,7 +211,8 @@ export function fallbackDetail(job: Pick<Job, 'status' | 'kind'> & { agents: Pic
     case 'planning':
       return 'The lead planner is breaking your topic into a plan';
     case 'researching':
-      return `${c.done} of ${c.total} agents finished`;
+      if (!c.done && !c.failed) return `${c.total} ${c.total === 1 ? 'agent is' : 'agents are'} researching`;
+      return `${c.done} of ${c.total} agents finished${c.failed ? `, ${c.failed} couldn’t` : ''}`;
     case 'writing':
       return job.kind === 'deepen' ? 'Writing the new sections' : 'Writing the document';
     case 'reviewing':
@@ -192,7 +222,7 @@ export function fallbackDetail(job: Pick<Job, 'status' | 'kind'> & { agents: Pic
     case 'done':
       return 'Finished';
     case 'error':
-      return 'Stopped by an error';
+      return `Stopped by an error ${STOPPED_WHILE[job.phase ?? 'plan']}`;
     case 'cancelled':
       return 'You stopped this run';
     case 'interrupted':

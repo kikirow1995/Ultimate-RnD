@@ -87,7 +87,11 @@ export function JobCard({
             <h3 className="text-[14.5px] font-medium text-fg max-sm:line-clamp-2 max-sm:leading-snug sm:truncate">{job.title}</h3>
             {unseen(job) && <NewDot />}
           </div>
-          <p className="truncate text-[12.5px] text-fg-subtle tabular">{meta.filter(Boolean).join(' · ')}</p>
+          <p className="truncate text-[12.5px] text-fg-subtle tabular">
+            {/* Phones have no room for the pill; "done" goes without saying. */}
+            {!live && job.status !== 'done' && <span className="font-medium text-fg-muted sm:hidden">{status} · </span>}
+            {meta.filter(Boolean).join(' · ')}
+          </p>
         </div>
         <span className="hidden sm:contents">
           <StatusPill status={job.status} size="sm" />
@@ -111,9 +115,7 @@ export function JobCard({
         <Thumb job={job} className="size-11 rounded-[13px]" />
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold text-fg">{job.title}</h3>
-          <p className="mt-0.5 truncate text-[12.5px] text-fg-subtle" aria-live={live ? 'polite' : undefined}>
-            {detail}
-          </p>
+          <p className="mt-0.5 truncate text-[12.5px] text-fg-subtle">{detail}</p>
         </div>
         {unseen(job) && <NewDot />}
       </div>

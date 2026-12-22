@@ -124,7 +124,7 @@ await checks.step('go deeper: sections appended, sources merged and renumbered, 
   await app.reached('deeper', 40_000);
   await page.getByText('Going deeper', { exact: true }).first().waitFor();
   await page.getByText('Writing the new sections').first().waitFor();
-  const heroStatus = page.locator('section[aria-labelledby="mission-title"] p[aria-live="polite"]');
+  const heroStatus = page.locator('section[aria-labelledby="mission-title"] [data-detail]');
   await heroStatus.filter({ hasText: /^Writing the new sections/ }).waitFor({ timeout: 5000 });
   await sleep(300);
   await app.snap('deeper-mission-writing-desktop-dark');

@@ -17,9 +17,9 @@ import { acquireWakeLock } from '@/pwa/system';
 import { getApiKey } from '@/stores/apiKey';
 import { runtime } from '@/stores/runtime';
 import { DEPTH_PRESETS, getSettings, useSettings } from '@/stores/settings';
-import type { ID, Job, JobStatus, ResearchRequest } from '@/types';
+import type { ID, Job, JobStatus, ResearchRequest, RoleModels } from '@/types';
 import { announceDone, announceError, announceResume, dismissResumeToast } from './research/announce';
-import { appendLog, JobContext } from './research/context';
+import { appendLog, JobContext, modelName } from './research/context';
 import { isStop, PipelineError, toFriendly, type StopReason } from './research/errors';
 import { findAppendTarget, requireAppendTarget } from './research/existing';
 import { broadcastStop, LOCKED, onStopRequest, whenJobLockFree, withJobLock } from './research/locks';
@@ -91,10 +91,7 @@ function newJob(kind: Job['kind'], request: ResearchRequest, message: string): J
 export async function startResearch(req: ResearchRequest): Promise<ID> {
   if (req.append) return startDeepen(req.append.docId, req);
   if (!getApiKey()) throw new NoApiKeyError();
-  const job = newJob('research', normalizeRequest(req), 'Research queued');
-  await db.jobs.add(job);
-  launch(job.id, 'start');
-  return job.id;
+  return begin(newJob('research', normalizeRequest(req), 'Research queued'));
 }
 
 /**
@@ -108,16 +105,37 @@ export async function startDeepen(docId: ID, req: ResearchRequest): Promise<ID> 
   const request = normalizeRequest({ ...req, append: { docId }, destination: { mode: 'folder', folderId: doc.folderId } });
   const job = newJob('deepen', request, `Follow-up research queued for “${doc.title}”`);
   if (doc.emoji) job.emoji = doc.emoji;
-  await db.jobs.add(job);
-  launch(job.id, 'start');
-  return job.id;
+  return begin(job);
+}
+
+/**
+ * Save a new job and start it. Its lock is taken before the record exists: a tab that opens at
+ * that moment would otherwise find an active job nobody holds and mark it interrupted.
+ */
+function begin(job: Job): Promise<ID> {
+  return new Promise((resolve, reject) => {
+    launch(job.id, 'start', async () => {
+      try {
+        await db.jobs.add(job);
+        resolve(job.id);
+        return true;
+      } catch (err) {
+        reject(err);
+        return false;
+      }
+    });
+  });
 }
 
 /* ───────────────────────── Running ───────────────────────── */
 
-function launch(id: ID, mode: 'start' | 'resume'): void {
+/** Run a job in this tab. `prepare` runs first, with the job's lock held; the run ends there if it returns false. */
+function launch(id: ID, mode: 'start' | 'resume', prepare?: () => Promise<boolean>): void {
   const controller = new AbortController();
-  const done = withJobLock(id, () => execute(id, mode, controller))
+  const done = withJobLock(id, async () => {
+    if (prepare && !(await prepare())) return;
+    await execute(id, mode, controller);
+  })
     .then((outcome) => {
       if (outcome === LOCKED) console.info(`Research ${id} is already running in another tab`);
     })
@@ -212,13 +230,25 @@ export async function cancelJob(id: ID): Promise<void> {
   });
 }
 
-/** Continue an interrupted or failed job, reusing finished agents' findings. */
-export async function resumeJob(id: ID): Promise<void> {
+/** Continue an interrupted or failed job, reusing finished agents' findings, with other `models` if given. */
+export async function resumeJob(id: ID, models?: RoleModels): Promise<void> {
   if (runs.has(id)) return;
   const job = await db.jobs.get(id);
   if (!job || !RESUMABLE.has(job.status) || runs.has(id)) return;
   if (!getApiKey()) throw new NoApiKeyError();
-  launch(id, 'resume');
+  launch(id, 'resume', models && (() => changeModels(id, models)));
+}
+
+async function changeModels(id: ID, models: RoleModels): Promise<boolean> {
+  await db.transaction('rw', db.jobs, async () => {
+    const job = await db.jobs.get(id);
+    if (!job || !RESUMABLE.has(job.status)) return;
+    const added = [...new Set(Object.values(models))].filter((m) => !Object.values(job.request.models).includes(m));
+    job.request = { ...job.request, models };
+    if (added.length) appendLog(job, 'info', `Carrying on with ${added.map(modelName).join(' and ')}`);
+    await db.jobs.put(job);
+  });
+  return true;
 }
 
 /** Start a fresh job with the same request. */

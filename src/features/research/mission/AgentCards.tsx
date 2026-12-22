@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { BookOpen, Globe, Search } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import type { AgentBrief, AgentState, Job } from '@/types';
 import { AgentOrb, initials } from '@/components/Brand';
 import { Badge, Skeleton } from '@/components/ui';
@@ -33,6 +34,7 @@ const AgentCard = memo(function AgentCard({
   brief,
   index,
   jobLive,
+  offline,
   showThinking,
   searchesPerAgent,
   webSearch,
@@ -43,19 +45,27 @@ const AgentCard = memo(function AgentCard({
   brief: AgentBrief | undefined;
   index: number;
   jobLive: boolean;
+  offline: boolean;
   showThinking: boolean;
   searchesPerAgent: number;
   webSearch: boolean;
   onOpen: (agentId: string) => void;
 }) {
-  const live = useRuntime((s) => s.jobs[jobId]?.agents[state.id]);
   const status = displayStatus(state.status, jobLive);
   const meta = AGENT_STATUS[status];
   const name = agentName({ state, brief, index });
   const running = status === 'running';
-  const thinking = showThinking && running && live?.thinking ? thinkingTail(live.thinking) : '';
+  // Only what the card shows: its report streams in too, but that is for the agent's own sheet.
+  const live = useRuntime(
+    useShallow((s) => {
+      const a = running ? s.jobs[jobId]?.agents[state.id] : undefined;
+      return { activity: a?.activity, lastResults: a?.lastResults, thinking: showThinking && a?.thinking ? thinkingTail(a.thinking) : '' };
+    }),
+  );
+  const { thinking } = live;
+  const activity = activityLine(state, status, live, offline);
   const queries = state.searches.slice(-2).reverse();
-  const results = running ? (live?.lastResults ?? []).slice(0, 2) : [];
+  const results = (live.lastResults ?? []).slice(0, 2);
   const progress = agentProgress(state, searchesPerAgent, webSearch);
 
   return (
@@ -68,7 +78,7 @@ const AgentCard = memo(function AgentCard({
       <button
         type="button"
         onClick={() => onOpen(state.id)}
-        className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+        className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
         aria-label={`${name}: ${meta.label}. Open details`}
       />
       <div className="flex items-start gap-3">
@@ -91,11 +101,10 @@ const AgentCard = memo(function AgentCard({
           'mt-3 flex min-w-0 items-center gap-2 rounded-[12px] px-2.5 py-2 text-[12.5px] font-medium',
           running ? 'bg-accent-soft/60 text-fg' : status === 'error' || status === 'declined' ? 'bg-danger-soft/60 text-danger' : 'bg-surface-2 text-fg-muted',
         )}
-        aria-live={running ? 'polite' : undefined}
       >
         {running && <span className="size-1.5 shrink-0 animate-breathe rounded-full bg-accent" aria-hidden />}
-        <span key={running ? live?.activity : status} className="min-w-0 animate-fade-in truncate">
-          {activityLine(state, status, live)}
+        <span key={activity} className="min-w-0 animate-fade-in truncate">
+          {activity}
         </span>
       </p>
 
@@ -156,11 +165,14 @@ function PlaceholderCard({ index }: { index: number }) {
 export function AgentsSection({
   job,
   jobLive,
+  offline,
   showThinking,
   onOpen,
 }: {
   job: Job;
   jobLive: boolean;
+  /** The device is offline: running agents wait for the connection to come back. */
+  offline: boolean;
   showThinking: boolean;
   onOpen: (agentId: string) => void;
 }) {
@@ -188,6 +200,7 @@ export function AgentsSection({
             brief={v.brief}
             index={v.index}
             jobLive={jobLive}
+            offline={offline}
             showThinking={showThinking}
             searchesPerAgent={job.request.searchesPerAgent}
             webSearch={job.request.webSearch}

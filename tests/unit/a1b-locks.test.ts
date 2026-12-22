@@ -58,6 +58,7 @@ function fakeLocks() {
       return () => release(name);
     },
     isHeld: (name: string) => held.has(name),
+    anyHeld: () => held.size > 0,
   };
 }
 
@@ -122,6 +123,28 @@ describe('one job, one tab', () => {
     expect(await withJobLock(id, async () => 'ran')).toBe(LOCKED);
     await waitForJob(id);
     expect(locks.isHeld(`urnd-job:${id}`)).toBe(false);
+  });
+
+  it('takes the lock before the job is saved, so another tab never sees it abandoned', async () => {
+    const heldWhenSaved: boolean[] = [];
+    const onCreate = (id: string) => void heldWhenSaved.push(locks.isHeld(`urnd-job:${id}`));
+    db.jobs.hook('creating', onCreate);
+    try {
+      const id = await startResearch(baseRequest({ agents: 1 }));
+      expect(heldWhenSaved).toEqual([true]);
+      await waitForJob(id);
+    } finally {
+      db.jobs.hook('creating').unsubscribe(onCreate);
+    }
+  });
+
+  it('reports a job that could not be saved, and lets go of its lock', async () => {
+    const add = vi.spyOn(db.jobs, 'add').mockRejectedValueOnce(new Error('no room'));
+    await expect(startResearch(baseRequest({ agents: 1 }))).rejects.toThrow('no room');
+    add.mockRestore();
+    await until(() => !locks.anyHeld());
+    expect(await db.jobs.count()).toBe(0);
+    expect(claude).not.toHaveBeenCalled();
   });
 
   it('leaves a job alone while another tab runs it, and takes over when that tab closes', async () => {

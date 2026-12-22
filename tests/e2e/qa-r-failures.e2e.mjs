@@ -76,13 +76,29 @@ await checks.step('400 credit balance: billing message', async () => {
   await app.close();
 });
 
-await checks.step('404 model not available: explains it and points to Settings', async () => {
-  const handler = qaHandler({ respond: { plan: (req) => apiErrors.notFound(req.body.model) } });
+await checks.step('404 model not available: explains it and carries on with another model', async () => {
+  const handler = qaHandler({ respond: { plan: (req) => (req.body.model === 'claude-opus-5-6' ? apiErrors.notFound(req.body.model) : undefined) } });
   const app = await setup({ device: 'desktop', theme: 'light', handler });
+  const { page } = app;
   const id = await startFromComposer(app, 'Home battery storage in the UK');
-  await waitJob(app, id, ['error', 'done'], 30_000);
+  const failed = await waitJob(app, id, ['error', 'done'], 30_000);
   const { text } = await expectErrorPanel(app, { title: /model/i, settings: true });
   console.log(`    (panel: ${text.slice(0, 220)})`);
+  // The result is right there on the page: no toast on top of it.
+  await sleep(400);
+  expect((await page.getByText('Couldn’t finish “').count()) === 0, 'a toast repeats what the page already says');
+  await errorPanel(page).getByRole('button', { name: 'Use another model' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Carry on with another model' });
+  await sheet.waitFor();
+  const names = await sheet.getByRole('option').allTextContents();
+  expect(names.length >= 2 && !names.some((n) => n.includes('Opus 5.6')), `the model that failed is offered again: ${names}`);
+  await sleep(350);
+  await app.snap('failure-desktop-light-other-model');
+  await sheet.getByRole('option', { name: /Sonnet 5\.6/ }).click();
+  const job = await waitJob(app, id, ['done', 'error'], 60_000, (j) => (j.resumeCount ?? 0) > (failed.resumeCount ?? 0));
+  expect(job.status === 'done', `carrying on with another model ended ${job.status}: ${job.error}`);
+  expect(callsOf(app.api, 'plan').at(-1).body.model === 'claude-sonnet-5-6', 'the plan was not made with the chosen model');
+  expect(Object.values(job.request.models).every((m) => m === 'claude-sonnet-5-6'), `models ${JSON.stringify(job.request.models)}`);
   app.assertNoErrors();
   await app.close();
 });
@@ -92,7 +108,7 @@ await checks.step('529 overloaded: the user is told and the run recovers on its 
   const app = await setup({ device: 'desktop', theme: 'dark', handler });
   const id = await startFromComposer(app, 'Home battery storage in the UK');
   // The hero's live status line (not just the event log further down) says what is happening.
-  const status = app.page.locator('section[aria-labelledby="mission-title"] p[aria-live="polite"]');
+  const status = app.page.locator('section[aria-labelledby="mission-title"] [data-detail]');
   await status.filter({ hasText: /busy/i }).waitFor({ timeout: 10_000 });
   console.log(`    (while waiting: "${(await status.textContent()).trim()}")`);
   await app.page.waitForTimeout(450); // let the page's fade-in settle
@@ -169,6 +185,44 @@ await checks.step('writer refusal: clear message, no document filed', async () =
   const docs = await app.db(() => window.__urnd.db.docs.count());
   expect(docs === 0, `a document was filed after the writer refused (${docs})`);
   await app.snap('failure-desktop-dark-writer-refusal');
+  // The composer opens with the same request, ready to be reworded.
+  await errorPanel(app.page).getByRole('button', { name: 'Edit and run again' }).click();
+  await app.page.waitForURL(/#\/new/);
+  expect((await app.page.locator('#research-topic').inputValue()) === 'How ransomware gangs operate', 'the topic was not carried over');
+  app.assertNoErrors();
+  await app.close();
+});
+
+await checks.step('offline mid-run: says so, asks for nothing, carries on by itself (phone)', async () => {
+  const handler = qaHandler({
+    respond: {
+      research: async (req) => {
+        const res = await handler.base(req);
+        const last = res.chunks.map((c, i) => (c.includes('web_search_tool_result') ? i : -1)).filter((i) => i >= 0).at(-1);
+        return withMarks(res, { [last + 1]: 'hold-research' });
+      },
+    },
+  });
+  const app = await setup({ device: 'phone', theme: 'light', handler, settings: { defaults: { agents: 2 } }, allowErrors: [/Failed to load resource/, /ERR_INTERNET_DISCONNECTED/] });
+  const { page } = app;
+  const id = await startFromComposer(app, 'Home battery storage in the UK');
+  await app.reached('research');
+  const hero = page.locator('section[aria-labelledby="mission-title"]');
+  await hero.locator('[data-detail]', { hasText: '2 agents are researching' }).waitFor({ timeout: 5000 });
+  await app.context.setOffline(true);
+  await hero.locator('[data-detail]', { hasText: 'Waiting for a connection' }).waitFor({ timeout: 5000 });
+  expect((await hero.getByRole('status').textContent()) === 'Waiting for a connection', 'going offline is not announced');
+  await page.getByText('It carries on by itself once you’re back online.').waitFor();
+  expect((await page.getByRole('button', { name: /try again|retry/i }).count()) === 0, 'asks for a retry while it only waits');
+  await app.releaseStream('research'); // the agents finish; the writer has to wait for the connection
+  await sleep(1500);
+  await app.snap('failure-phone-light-offline');
+  const waiting = await app.db((j) => window.__urnd.db.jobs.get(j), id);
+  expect(waiting.status === 'writing', `offline run is ${waiting.status}: ${waiting.error}`);
+  expect(callsOf(app.api, 'write').length === 0, 'the writer was asked while offline');
+  await app.context.setOffline(false);
+  const job = await waitJob(app, id, ['done', 'error'], 60_000);
+  expect(job.status === 'done', `run did not carry on: ${job.status} ${job.error}`);
   app.assertNoErrors();
   await app.close();
 });

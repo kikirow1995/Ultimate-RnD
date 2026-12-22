@@ -30,32 +30,33 @@ export function TopicField({
   const examples = useMemo(() => (deepen ? ['A follow-up question about this document…'] : exampleTopics(templateId)), [deepen, templateId]);
   return (
     <section className="animate-fade-up">
-      <label
-        htmlFor="research-topic"
-        className="block font-display text-[34px] leading-[1.04] font-medium tracking-[-0.025em] text-balance text-fg sm:text-[46px]"
-      >
-        {deepen ? 'What should we dig into next?' : 'What should we research?'}
-      </label>
+      <h1 className="font-display text-[34px] leading-[1.04] font-medium tracking-[-0.025em] text-balance text-fg sm:text-[46px]">
+        <label htmlFor="research-topic" className="block">
+          {deepen ? 'What should we dig into next?' : 'What should we research?'}
+        </label>
+      </h1>
       <div
         className={cn(
           'relative mt-5 rounded-[24px] p-px transition-shadow duration-300',
           error ? 'bg-danger/70' : 'bg-line-strong focus-within:bg-accent-gradient',
-          'focus-within:shadow-[0_18px_50px_-22px_color-mix(in_oklab,var(--accent)_70%,transparent)]',
+          'focus-within:shadow-[0_0_0_1px_var(--focus-ring),0_18px_50px_-22px_color-mix(in_oklab,var(--accent)_70%,transparent)]',
         )}
       >
-        <div className="relative rounded-[23px] bg-surface forced-colors:border">
-          <textarea
-            id="research-topic"
-            ref={inputRef}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            rows={2}
-            maxLength={600}
-            aria-invalid={!!error || undefined}
-            aria-describedby={error ? 'research-topic-error' : 'research-topic-hint'}
-            className={cn('block w-full resize-none bg-transparent px-5 pt-4 pb-1 text-fg outline-none sm:px-6 sm:pt-5', topicType)}
-          />
-          <RotatingPlaceholder examples={examples} visible={!value} className={cn('px-5 pt-4 text-fg-faint sm:px-6 sm:pt-5', topicType)} />
+        <div className="rounded-[23px] bg-surface forced-colors:border">
+          <div className="relative">
+            <textarea
+              id="research-topic"
+              ref={inputRef}
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              rows={2}
+              maxLength={600}
+              aria-invalid={!!error || undefined}
+              aria-describedby={error ? 'research-topic-error' : 'research-topic-hint'}
+              className={cn('block w-full resize-none bg-transparent px-5 pt-4 pb-1 text-fg outline-none sm:px-6 sm:pt-5', topicType)}
+            />
+            <RotatingPlaceholder examples={examples} visible={!value} className={cn('px-5 pt-4 text-fg-faint sm:px-6 sm:pt-5', topicType)} />
+          </div>
           <div id="research-topic-hint" className="flex items-center justify-between gap-3 px-5 pt-1 pb-3.5 text-[12.5px] text-fg-faint sm:px-6">
             <span>{deepen ? 'Ask a follow-up, or name a gap to fill.' : 'A question, a decision, a market, a person, an idea.'}</span>
             <span className="hidden shrink-0 items-center gap-1 sm:flex">

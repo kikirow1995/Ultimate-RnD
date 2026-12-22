@@ -1,6 +1,6 @@
 /** The organiser's "Claude is thinking" step: a calm animation, live progress and tips. */
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
 import { Sparkles } from 'lucide-react';
 import { FolderGlyph } from '@/components/Brand';
 import { ProgressBar } from '@/components/ui';
@@ -31,7 +31,7 @@ function useElapsed(): string {
 }
 
 export function Working({ message, scopeLabel }: { message: string; scopeLabel: string }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   const elapsed = useElapsed();
   const [tip, setTip] = useState(0);
   useEffect(() => {

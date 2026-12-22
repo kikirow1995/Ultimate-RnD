@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotionConfig } from 'motion/react';
 import { Ban, Check } from 'lucide-react';
 import { go, paths } from '@/app/paths';
 import { FOLDER_COLORS, FolderGlyph, folderColorVar } from '@/components/Brand';
@@ -33,7 +33,7 @@ export function FolderEditor() {
 }
 
 function EditorDialog({ open, req, folder, index }: { open: boolean; req: FolderEditorRequest; folder?: Folder; index: LibraryIndex }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   const parentId = folder ? folder.parentId : req.parentId;
   const siblings = useMemo(() => index.children.get(parentId) ?? [], [index, parentId]);
   const [name, setName] = useState(folder?.name ?? '');

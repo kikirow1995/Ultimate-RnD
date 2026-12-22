@@ -14,7 +14,7 @@ export const TEMPLATES: ResearchTemplate[] = [
       'Choose the structure, sections and visuals that best serve this specific topic and the reader. Prefer a clear narrative with evidence.',
     sections: [],
     visuals: [],
-    example: 'How will solid-state batteries change electric cars?',
+    example: 'How will solid-state batteries change EVs?',
   },
   {
     id: 'deep-dive',
@@ -47,7 +47,7 @@ export const TEMPLATES: ResearchTemplate[] = [
       'Identify the realistic options, define decision criteria that matter to the reader, score each option per criterion with evidence, and end with a clear recommendation by use case. Be fair and specific.',
     sections: ['Verdict', 'The contenders', 'Criteria', 'Head-to-head', 'Best for each use case', 'Pros & cons'],
     visuals: ['scorecard', 'radar chart', 'comparison table', 'proscons'],
-    example: 'Notion vs Obsidian vs Logseq for a personal knowledge base',
+    example: 'Notion vs Obsidian vs Logseq for personal notes',
   },
   {
     id: 'buying',
@@ -58,7 +58,7 @@ export const TEMPLATES: ResearchTemplate[] = [
       'Explain what matters when choosing, typical price bands, the top picks for different needs and budgets, common pitfalls, and a final shortlist. Use current models and prices with sources.',
     sections: ['Top picks', 'What matters', 'Price bands', 'Detailed reviews', 'Pitfalls to avoid', 'Shortlist'],
     visuals: ['scorecard', 'bar chart of prices', 'table', 'proscons'],
-    example: 'Best mid-range road bike for commuting and weekend rides',
+    example: 'Best road bike for commuting and weekend rides',
   },
   {
     id: 'literature',
@@ -69,7 +69,7 @@ export const TEMPLATES: ResearchTemplate[] = [
       'Summarise the body of research: key studies with year, method and sample size, main findings, where evidence agrees or conflicts, quality of evidence, gaps and implications. Prefer primary and peer-reviewed sources.',
     sections: ['Summary of evidence', 'Key studies', 'Findings by theme', 'Conflicts & limitations', 'Gaps', 'Implications'],
     visuals: ['table of studies', 'timeline', 'chart of effect sizes where available'],
-    example: 'Does intermittent fasting improve long-term health outcomes?',
+    example: 'Does intermittent fasting improve long-term health?',
   },
   {
     id: 'trend',
@@ -102,7 +102,7 @@ export const TEMPLATES: ResearchTemplate[] = [
       'Profile the organisation: what it does, business model and revenue streams, financial performance over time, leadership, products, competitors, strategy, risks and recent news. Cite filings and reputable reporting.',
     sections: ['Snapshot', 'Business model', 'Financials', 'Products', 'Competition', 'Strategy', 'Risks', 'Recent news'],
     visuals: ['stats', 'line or bar chart of revenue', 'pie of revenue mix', 'timeline', 'scorecard'],
-    example: 'Profile of Rivian: business model, finances and outlook',
+    example: 'Rivian: business model, finances and outlook',
   },
   {
     id: 'plan',

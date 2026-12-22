@@ -49,7 +49,7 @@ export function NoKeySheet({ open, onClose, onConnect }: { open: boolean; onClos
             Claude Console
             <ArrowUpRight size={14} aria-hidden />
           </a>
-          . It is separate from a Claude.ai subscription and billed by usage.
+          . It is separate from a claude.ai subscription and billed by usage.
         </Step>
         <Step n={2}>Paste it in Settings → Claude account. We check it straight away.</Step>
         <Step n={3}>Come back here. Your topic will be waiting.</Step>

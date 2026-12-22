@@ -1,7 +1,7 @@
 import type { JobSummary } from '@/types';
 import { useRuntime } from '@/stores/runtime';
-import { useNow } from '@/lib/hooks';
-import { estimateProgress, fallbackDetail, isActiveStatus, jobTiming, type JobTiming } from '../lib/progress';
+import { useNow, useOnline } from '@/lib/hooks';
+import { estimateProgress, fallbackDetail, isActiveStatus, jobTiming, OFFLINE_DETAIL, type JobTiming } from '../lib/progress';
 
 export interface JobProgress {
   live: boolean;
@@ -17,12 +17,14 @@ export interface JobProgress {
 export function useJobProgress(job: JobSummary): JobProgress {
   const live = isActiveStatus(job.status);
   const draftChars = useRuntime((s) => (live ? Math.floor((s.jobs[job.id]?.draft.length ?? 0) / 500) * 500 : 0));
-  const liveDetail = useRuntime((s) => (live ? (s.jobs[job.id]?.detail ?? '') : ''));
+  // While the team researches, the saved run says it better: how many agents finished, and how many couldn't.
+  const liveDetail = useRuntime((s) => (live && job.status !== 'researching' ? (s.jobs[job.id]?.detail ?? '') : ''));
+  const online = useOnline();
   const now = useNow(live ? 1000 : 60_000);
   return {
     live,
     progress: estimateProgress(job, draftChars || undefined),
-    detail: (live && liveDetail) || fallbackDetail(job),
+    detail: live && !online ? OFFLINE_DETAIL : (live && liveDetail) || fallbackDetail(job),
     timing: jobTiming(job, now),
   };
 }

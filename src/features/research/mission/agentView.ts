@@ -4,7 +4,7 @@
  */
 import type { AgentBrief, AgentState, AgentStatus, Job } from '@/types';
 import type { BadgeTone } from '@/components/ui';
-import type { AgentLive } from '@/stores/runtime';
+import { OFFLINE_DETAIL } from '../lib/progress';
 
 export interface AgentView {
   state: AgentState;
@@ -38,9 +38,21 @@ export const orbStatus = (s: DisplayStatus): AgentStatus => (s === 'paused' ? 'w
 
 export const agentName = (v: AgentView): string => v.brief?.name ?? `Agent ${v.index + 1}`;
 
+/** A closing sentence that only says to wait or try again ("Check your connection and try again." says more). */
+const RETRY_ADVICE = /([.!?…]\s+)(?:Please try|Please wait|Try again|Wait a (?:moment|minute))\b[^.!?]*[.!?]?\s*$/;
+
+/**
+ * An agent's error without its closing advice to try again: agents can't be retried one by one,
+ * and the run's own panel offers that for the whole run.
+ */
+export function agentError(message: string): string {
+  return message.replace(RETRY_ADVICE, '$1').trim();
+}
+
 /** One line about what the agent is doing (or did). */
-export function activityLine(state: AgentState, status: DisplayStatus, live: AgentLive | undefined): string {
+export function activityLine(state: AgentState, status: DisplayStatus, live: { activity?: string } | undefined, offline = false): string {
   if (status === 'running') {
+    if (offline) return OFFLINE_DETAIL;
     if (live?.activity && live.activity !== 'Waiting') return live.activity;
     const q = state.searches.at(-1)?.query;
     return q ? `Searching: “${q}”` : 'Getting started';
@@ -55,7 +67,7 @@ export function activityLine(state: AgentState, status: DisplayStatus, live: Age
       return `Finished with ${n} ${n === 1 ? 'source' : 'sources'}`;
     }
     case 'error':
-      return state.error || 'Ran into a problem';
+      return state.error ? agentError(state.error) : 'Ran into a problem';
     case 'declined':
       return state.error || 'Declined this part of the research';
     case 'cancelled':

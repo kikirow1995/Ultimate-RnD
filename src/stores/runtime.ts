@@ -5,6 +5,9 @@
  *
  * Select narrowly to avoid re-rendering on every token, e.g.
  *   const draft = useRuntime((s) => s.jobs[jobId]?.draft ?? '');
+ *
+ * Agents stream a few hundred pieces of text a second between them, so theirs is gathered and
+ * applied together a few times a second.
  */
 import { create } from 'zustand';
 
@@ -33,6 +36,8 @@ export interface JobLive {
 
 const THINKING_CAP = 1800;
 const TEXT_CAP = 60_000;
+/** How often streamed agent text reaches the store. */
+const FLUSH_MS = 150;
 
 const emptyAgent = (): AgentLive => ({ activity: 'Waiting', thinking: '', text: '', lastResults: [] });
 const emptyJob = (): JobLive => ({ detail: '', agents: {}, draft: '', leadThinking: '', attached: true });
@@ -56,29 +61,68 @@ const tail = (s: string, cap: number) => (s.length > cap ? s.slice(s.length - ca
 export const useRuntime = create<RuntimeStore>()((set) => {
   const upd = (jobId: string, fn: (j: JobLive) => JobLive) =>
     set((s) => ({ jobs: { ...s.jobs, [jobId]: fn(s.jobs[jobId] ?? emptyJob()) } }));
+
+  /** Text that has streamed in since the last flush: job id → agent id → its new text. */
+  const incoming = new Map<string, Map<string, { thinking: string; text: string }>>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const flush = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (!incoming.size) return;
+    const batch = [...incoming];
+    incoming.clear();
+    set((s) => {
+      const jobs = { ...s.jobs };
+      for (const [jobId, agents] of batch) {
+        const job = jobs[jobId] ?? emptyJob();
+        const next = { ...job.agents };
+        for (const [agentId, more] of agents) {
+          const a = next[agentId] ?? emptyAgent();
+          next[agentId] = {
+            ...a,
+            thinking: more.thinking ? tail(a.thinking + more.thinking, THINKING_CAP) : a.thinking,
+            text: more.text ? tail(a.text + more.text, TEXT_CAP) : a.text,
+          };
+        }
+        jobs[jobId] = { ...job, agents: next };
+      }
+      return { jobs };
+    });
+  };
+
   return {
     jobs: {},
     ensure: (jobId) => upd(jobId, (j) => ({ ...j, attached: true })),
     setDetail: (jobId, detail) => upd(jobId, (j) => ({ ...j, detail })),
-    patchAgent: (jobId, agentId, patch) =>
-      upd(jobId, (j) => ({ ...j, agents: { ...j.agents, [agentId]: { ...(j.agents[agentId] ?? emptyAgent()), ...patch } } })),
-    appendAgent: (jobId, agentId, field, delta) =>
-      upd(jobId, (j) => {
-        const a = j.agents[agentId] ?? emptyAgent();
-        const cap = field === 'thinking' ? THINKING_CAP : TEXT_CAP;
-        return { ...j, agents: { ...j.agents, [agentId]: { ...a, [field]: tail(a[field] + delta, cap) } } };
-      }),
+    patchAgent: (jobId, agentId, patch) => {
+      flush(); // what streamed before the change goes in before it
+      upd(jobId, (j) => ({ ...j, agents: { ...j.agents, [agentId]: { ...(j.agents[agentId] ?? emptyAgent()), ...patch } } }));
+    },
+    appendAgent: (jobId, agentId, field, delta) => {
+      let agents = incoming.get(jobId);
+      if (!agents) incoming.set(jobId, (agents = new Map()));
+      let more = agents.get(agentId);
+      if (!more) agents.set(agentId, (more = { thinking: '', text: '' }));
+      more[field] += delta;
+      timer ??= setTimeout(flush, FLUSH_MS);
+    },
     setDraft: (jobId, draft) => upd(jobId, (j) => ({ ...j, draft })),
     appendDraft: (jobId, delta) => upd(jobId, (j) => ({ ...j, draft: j.draft + delta })),
     appendLeadThinking: (jobId, delta) => upd(jobId, (j) => ({ ...j, leadThinking: tail(j.leadThinking + delta, THINKING_CAP) })),
     resetLeadThinking: (jobId) => upd(jobId, (j) => ({ ...j, leadThinking: '' })),
-    detach: (jobId) => upd(jobId, (j) => ({ ...j, attached: false })),
-    clear: (jobId) =>
+    detach: (jobId) => {
+      flush();
+      upd(jobId, (j) => ({ ...j, attached: false }));
+    },
+    clear: (jobId) => {
+      incoming.delete(jobId);
       set((s) => {
         const next = { ...s.jobs };
         delete next[jobId];
         return { jobs: next };
-      }),
+      });
+    },
   };
 });
 

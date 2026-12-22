@@ -5,7 +5,7 @@
  * (tap, or hover with a mouse, to read the details again).
  */
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
 import { Wifi, WifiOff } from 'lucide-react';
 import { useOnline } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
@@ -17,7 +17,7 @@ const BACK_ONLINE_FOR = 2600;
 
 export function OfflinePill({ forceOffline }: { forceOffline?: boolean } = {}) {
   const online = useOnline() && !forceOffline;
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   const [phase, setPhase] = useState<Phase>(online ? 'hidden' : 'offline');
   const [expanded, setExpanded] = useState(true);
   const [hover, setHover] = useState(false);

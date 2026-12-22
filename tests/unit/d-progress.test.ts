@@ -10,6 +10,7 @@ import {
   isFinishedStatus,
   jobTiming,
   remainingMs,
+  spokenStatus,
   wordTarget,
   writeFraction,
 } from '@/features/research/lib/progress';
@@ -103,6 +104,12 @@ describe('progress estimate', () => {
     expect(estimateProgress(half)).toBeCloseTo(0.08 + 0.52 * 0.5);
   });
 
+  it('counts a failed agent as behind a run that goes on, and as work left in a run that failed', () => {
+    const agents = [agent('a', 'done'), agent('b', 'error'), agent('c', 'error'), agent('d', 'error')];
+    expect(estimateProgress(job({ agents }))).toBeCloseTo(0.08 + 0.52, 5);
+    expect(estimateProgress(job({ agents, status: 'error' }))).toBeCloseTo(0.08 + 0.52 / 4, 5);
+  });
+
   it('uses the live draft length while writing', () => {
     const chars = Math.round((wordTarget('standard') / 2) * 6.2);
     expect(estimateProgress(job({ status: 'writing' }), chars)).toBeCloseTo(0.6 + 0.28 * 0.5, 2);
@@ -133,10 +140,26 @@ describe('agent counts and detail lines', () => {
   });
 
   it('describes a run without live data', () => {
+    expect(fallbackDetail(job({ status: 'researching', agents: [agent('a', 'running')] }))).toBe('4 agents are researching');
+    expect(fallbackDetail(job({ status: 'researching', agents: [agent('a', 'running')], request: request({ agents: 1 }) }))).toBe('1 agent is researching');
     expect(fallbackDetail(job({ status: 'researching', agents: [agent('a', 'done')] }))).toBe('1 of 4 agents finished');
+    expect(fallbackDetail(job({ status: 'researching', agents: [agent('a', 'done'), agent('b', 'declined')] }))).toBe('1 of 4 agents finished, 1 couldn’t');
     expect(fallbackDetail(job({ status: 'writing', kind: 'deepen' }))).toBe('Writing the new sections');
     expect(fallbackDetail(job({ status: 'reviewing', request: request({ factCheck: true }) }))).toMatch(/Fact-checking/);
     expect(fallbackDetail(job({ status: 'interrupted' }))).toBe('Paused when the app closed');
+    expect(fallbackDetail(job({ status: 'error', phase: 'write' }))).toBe('Stopped by an error while writing');
+    expect(fallbackDetail(job({ status: 'error', phase: undefined }))).toBe('Stopped by an error while planning');
+  });
+
+  it('tells screen readers about steps, not about counters', () => {
+    const researching = job({ status: 'researching', agents: [agent('a', 'running', 3)] });
+    expect(spokenStatus(researching)).toBe('4 agents are researching');
+    expect(spokenStatus({ ...researching, agents: [agent('a', 'running', 5)] })).toBe('4 agents are researching');
+    expect(spokenStatus(researching, true)).toBe('Waiting for a connection');
+    expect(spokenStatus(job({ status: 'done' }))).toBe('Your document is ready');
+    expect(spokenStatus(job({ status: 'done', kind: 'deepen' }), true)).toBe('New sections added');
+    // The error panel is an alert of its own.
+    expect(spokenStatus(job({ status: 'error' }))).toBe('');
   });
 });
 

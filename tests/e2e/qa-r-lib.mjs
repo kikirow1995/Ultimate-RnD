@@ -228,6 +228,8 @@ function streamShim() {
   const cfg = (window.__qaStream = { delayMs: 0, released: {}, reached: {}, open: 0 });
   window.fetch = async function qaFetch(input, init) {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    // Playwright answers routed requests even when the context is offline; a real network doesn't.
+    if (navigator.onLine === false && url.startsWith('https://api.anthropic.com/')) throw new TypeError('Failed to fetch');
     const res = await orig(input, init);
     const type = res.headers.get('content-type') || '';
     if (!url.startsWith('https://api.anthropic.com/') || !type.includes('text/event-stream')) return res;

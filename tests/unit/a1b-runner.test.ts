@@ -26,6 +26,7 @@ import { normalizePlan } from '@/ai/research/schemas';
 import { db } from '@/db/db';
 import { createDoc } from '@/db/repo';
 import { emptyUsage } from '@/lib/models';
+import { countWords } from '@/lib/utils';
 import { acquireWakeLock, notify } from '@/pwa/system';
 import { useRuntime } from '@/stores/runtime';
 import { getSettings } from '@/stores/settings';
@@ -212,6 +213,20 @@ describe('interrupted jobs', () => {
     expect(isJobRunning('j_earlier')).toBe(false);
   });
 
+  it('carries on with other models when asked to, keeping what is finished', async () => {
+    await db.jobs.put(midResearchJob({ status: 'error', error: 'Your API key can’t use this model.', finishedAt: Date.now() }));
+    const before = (await db.jobs.get('j_earlier'))!.request.models;
+    const models = { ...before, research: 'claude-sonnet-5-6' };
+    await resumeJob('j_earlier', models);
+    const job = (await waitForJob('j_earlier'))!;
+    expect(job.status).toBe('done');
+    expect(job.request.models).toEqual(models);
+    expect(job.log.map((l) => l.message)).toContain('Carrying on with Claude Sonnet 5.6');
+    const research = claude.mock.calls.map(([o]) => o).filter((o) => o.kind === 'research');
+    expect(research.map((o) => o.model)).toEqual(['claude-sonnet-5-6']);
+    expect(claude.mock.calls.map(([o]) => o).find((o) => o.kind === 'write')!.model).toBe(before.writer);
+  });
+
   it('never saves a second document when a job is resumed after its document was saved', async () => {
     const base = midResearchJob();
     const job: Job = {
@@ -302,6 +317,8 @@ describe('go deeper', () => {
     expect(versions[0].content).toBe(doc.content);
     expect(toastTitles()).toContain('New sections added');
     expect(await db.docs.count()).toBe(1);
+    // What the run's page says about it: this run's own share, not the document's totals.
+    expect(job.added).toEqual({ sections: 1, words: countWords('## Policy outlook\n\nNew rules arrive in 2027 [3], building on earlier growth [1].'), sources: 1 });
   });
 
   it('refuses to start when the document is gone', async () => {

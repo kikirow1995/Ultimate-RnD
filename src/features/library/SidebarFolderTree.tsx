@@ -1,7 +1,7 @@
 /** Expandable folder tree for the desktop sidebar (drop target for drag and drop). */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useLocation } from 'wouter';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotionConfig } from 'motion/react';
 import { ChevronRight, CornerLeftUp, FolderPlus, MoreHorizontal } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { go, paths } from '@/app/paths';
@@ -129,7 +129,7 @@ function Tree({
   toggle: (id: ID, open?: boolean) => void;
   showTopLevelTarget: boolean;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionConfig();
   const [focusId, setFocusId] = useState<ID | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const tabbable = rows.some((r) => r.folder.id === focusId) ? focusId : (rows.find((r) => r.folder.id === activeId)?.folder.id ?? rows[0]?.folder.id);

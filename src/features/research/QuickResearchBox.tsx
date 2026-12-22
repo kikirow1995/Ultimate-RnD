@@ -7,11 +7,12 @@ import { getSettings, useSettings } from '@/stores/settings';
 import { useUI } from '@/stores/ui';
 import { radioGroupKeys, radioTabIndex } from '@/lib/radioKeys';
 import { TEMPLATES, TEMPLATE_IDS } from '@/lib/templates';
-import { useModelInfo } from '@/lib/modelsLive';
+import { useModelChoices, useModelInfo } from '@/lib/modelsLive';
 import { cn } from '@/lib/utils';
 import { haptic } from '@/pwa/system';
 import { launchResearch } from './actions';
-import { buildResearchRequest, initialComposerState } from './lib/request';
+import { estimateCost, estimateDuration, formatCostRange, formatMinutesRange } from './lib/estimate';
+import { buildResearchRequest, effectiveEffort, initialComposerState } from './lib/request';
 import { teamSummary } from './lib/summary';
 import { RotatingPlaceholder, exampleTopics, useAutoGrow } from './ui/RotatingPlaceholder';
 import { NoKeySheet } from './ui/NoKeySheet';
@@ -36,6 +37,13 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
   const mounted = useRef(true);
   const examples = useMemo(() => exampleTopics(templateId), [templateId]);
   const team = teamSummary({ agents: defaults.agents, effort: defaults.effort }, researchModel).split(' · ');
+  const maxParallel = useSettings((s) => s.maxParallel);
+  const estimate = useMemo(() => {
+    const input = { ...defaults, effort: effectiveEffort(defaults.effort, researchModel) };
+    return { cost: formatCostRange(estimateCost(input)), time: formatMinutesRange(estimateDuration(input, maxParallel)) };
+  }, [defaults, researchModel, maxParallel]);
+  const choices = useModelChoices();
+  const blocked = Object.values(defaults.models).some((id) => choices.find((c) => c.id === id)?.available === false);
   useAutoGrow(ref, topic, 220);
 
   useEffect(() => {
@@ -46,8 +54,8 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
     };
   }, [autoFocus]);
 
-  const customise = () => {
-    useUI.getState().setComposerPrefill({ topic: topic.trim() || undefined, templateId });
+  const customise = (focus?: 'models') => {
+    useUI.getState().setComposerPrefill({ topic: topic.trim() || undefined, templateId, focus });
     go(paths.newResearch);
   };
 
@@ -62,6 +70,11 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
     }
     if (!getApiKey()) {
       setNoKey(true);
+      return;
+    }
+    // A run on a model this key can't use would only fail: choose another one first.
+    if (blocked) {
+      customise('models');
       return;
     }
     setStarting(true);
@@ -86,6 +99,7 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
     <div
       className={cn(
         'rounded-[26px] bg-line-strong p-px shadow-card transition-shadow duration-300 focus-within:bg-accent-gradient focus-within:shadow-[0_22px_60px_-24px_color-mix(in_oklab,var(--accent)_75%,transparent)]',
+        'has-[textarea:focus]:shadow-[0_0_0_1px_var(--focus-ring),0_22px_60px_-24px_color-mix(in_oklab,var(--accent)_75%,transparent)]',
         className,
       )}
     >
@@ -155,32 +169,40 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
         <div className="mt-2 flex items-center gap-2 border-t border-line px-3 py-3 sm:px-4">
           <button
             type="button"
-            onClick={customise}
-            className="flex min-w-0 items-center gap-2 rounded-full py-1 pr-2.5 pl-1.5 text-left text-[12.5px] text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
+            onClick={() => customise()}
+            className="flex min-w-0 items-center gap-2 rounded-[14px] py-1 pr-2.5 pl-1.5 text-left text-[12.5px] leading-snug text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
             title="Change the team in the full composer"
           >
-            <span className="flex -space-x-1.5" aria-hidden>
+            {/* On a phone the words need the room more than the picture does. */}
+            <span className="hidden -space-x-1.5 sm:flex" aria-hidden>
               {Array.from({ length: Math.min(defaults.agents, 3) }, (_, i) => (
                 <span key={i} className="rounded-full border-2 border-surface">
                   <PlainOrb index={i} size={14} ring={false} />
                 </span>
               ))}
             </span>
-            <span className="truncate">
-              {team.map((part, i) => (
-                <span key={part} className={cn(i === 2 && 'hidden sm:inline')}>
-                  {i > 0 && ' · '}
-                  {part}
-                </span>
-              ))}
+            <span className="min-w-0">
+              <span className="block truncate">
+                {team.map((part, i) => (
+                  <span key={part} className={cn(i === 1 && 'hidden min-[360px]:inline', i === 2 && 'hidden sm:inline')}>
+                    {i > 0 && ' · '}
+                    {part}
+                  </span>
+                ))}
+              </span>
+              <span className="block truncate text-[11.5px] text-fg-faint tabular">
+                <span className="sr-only">. Estimated cost and time: </span>
+                {estimate.cost}
+                <span className="hidden min-[360px]:inline"> · {estimate.time}</span>
+              </span>
             </span>
           </button>
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <span className="sm:hidden">
-              <IconButton icon={SlidersHorizontal} label="Customise" size="sm" onClick={customise} />
+              <IconButton icon={SlidersHorizontal} label="Customise" size="sm" onClick={() => customise()} />
             </span>
             <span className="hidden sm:contents">
-              <Button variant="ghost" size="sm" iconRight={ArrowUpRight} onClick={customise}>
+              <Button variant="ghost" size="sm" iconRight={ArrowUpRight} onClick={() => customise()}>
                 Customise
               </Button>
             </span>

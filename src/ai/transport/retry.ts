@@ -8,6 +8,11 @@
 export const retryPolicy = {
   /** Total tries per request, the first one included. */
   maxAttempts: 4,
+  /**
+   * Total tries for a research request that can't get through at all. Nothing is billed for
+   * those, so a run waits out a couple of minutes without signal (a tunnel, a lift).
+   */
+  maxUnreachable: 8,
   baseDelayMs: 2_000,
   maxDelayMs: 30_000,
   /** Cap on how long we honour a retry-after header. */

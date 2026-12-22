@@ -169,6 +169,12 @@ export interface ResearchRequest {
   append?: { docId: ID };
 }
 
+/** Who does the work and how: everything about a request except what it is about. */
+export type ResearchTeam = Pick<
+  ResearchRequest,
+  'agents' | 'models' | 'effort' | 'webSearch' | 'webFetch' | 'searchesPerAgent' | 'factCheck'
+>;
+
 /* ───────────────────────────── Jobs ───────────────────────────── */
 
 export type JobStatus =
@@ -266,6 +272,8 @@ export interface Job {
   draft?: string;
   /** Document created (or appended to) by this job. */
   docId?: ID;
+  /** What a "go deeper" run added to its document. */
+  added?: { sections: number; words: number; sources: number };
   error?: string;
   log: JobLogEntry[];
   usage: UsageTotals;

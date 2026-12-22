@@ -3,6 +3,7 @@ import type { ID } from '@/types';
 import { Button, IconButton, Kbd, Menu, Skeleton } from '@/components/ui';
 import { DocCover } from '@/components/Brand';
 import { useDoc } from '@/db/hooks';
+import { useDebounced } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 import { useScrolled } from '../ui/hooks';
 import { FROSTED } from '../ui/surfaces';
@@ -86,16 +87,21 @@ export function ActionBar({
   starting: boolean;
   onStart: () => void;
 }) {
+  // The estimate changes with every step of a slider: read out once it settles.
+  const spoken = useDebounced(`Estimated cost ${cost}, estimated time ${time}`, 700);
   return (
     <div data-bottom-bar className="fixed inset-x-0 bottom-0 z-30 lg:left-[var(--sidebar-w)]">
       <div className="pointer-events-none h-8 bg-gradient-to-t from-bg/90 to-transparent" aria-hidden />
       <div className={cn(FROSTED, 'hairline-t pb-safe')}>
         <div className="mx-auto flex max-w-[760px] items-center gap-3 px-4 py-3 sm:px-6">
-          <div className="min-w-0 flex-1" aria-live="polite">
-            <p className="flex items-center gap-1.5 text-[16px] font-semibold text-fg tabular">
+          <p className="sr-only" role="status">
+            {spoken}
+          </p>
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-[16px] font-semibold whitespace-nowrap text-fg tabular">
               <Coins size={15} className="shrink-0 text-fg-subtle" aria-hidden />
               <span className="sr-only">Estimated cost: </span>
-              <span className="truncate">{cost}</span>
+              {cost}
             </p>
             <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-fg-subtle tabular">
               <Clock size={13} className="shrink-0" aria-hidden />
@@ -106,7 +112,9 @@ export function ActionBar({
             </p>
           </div>
           <Button variant="primary" size="lg" icon={Sparkles} loading={starting} onClick={onStart}>
-            {label}
+            {/* The narrowest phones need the room for the estimate. */}
+            <span className="min-[360px]:hidden">Start</span>
+            <span className="hidden min-[360px]:inline">{label}</span>
           </Button>
           <span className="hidden items-center gap-1 text-[12px] text-fg-faint xl:flex" aria-hidden>
             <Kbd>{MOD_KEY}</Kbd>

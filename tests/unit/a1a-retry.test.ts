@@ -237,6 +237,25 @@ describe('network failures, visibility and cancelling', () => {
     expect(retries).toHaveLength(1);
   });
 
+  it('keeps a research run going longer while nothing gets through at all', async () => {
+    const unreachable = () => {
+      throw networkError();
+    };
+    const run = useMock(unreachable);
+    await expect(callClaude(base({ jobId: 'job_1' }))).rejects.toThrow();
+    expect(run.messageRequests()).toHaveLength(8);
+    const oneOff = useMock(unreachable);
+    await expect(callClaude(base())).rejects.toThrow();
+    expect(oneOff.messageRequests()).toHaveLength(4);
+    // Other failures of a run are not retried any longer than before.
+    const failing = useMock(() => apiErrors.server());
+    await expect(callClaude(base({ jobId: 'job_1' }))).rejects.toThrow();
+    expect(failing.messageRequests()).toHaveLength(4);
+    const recovered = useMock(failThen(6, unreachable as () => ReturnType<MockHandler>));
+    expect((await callClaude(base({ jobId: 'job_1' }))).text).toBe('Recovered.');
+    expect(recovered.messageRequests()).toHaveLength(7);
+  });
+
   it('waits until the device is back online', async () => {
     const mock = useMock(
       failThen(1, () => {

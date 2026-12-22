@@ -8,8 +8,8 @@ import { callStructured } from '@/ai/call';
 import { db } from '@/db/db';
 import { mergeSources, snapshotVersion, updateDoc } from '@/db/repo';
 import { addUsage, capEffort, emptyUsage } from '@/lib/models';
-import { truncate } from '@/lib/utils';
-import type { Doc } from '@/types';
+import { countWords, truncate } from '@/lib/utils';
+import type { Doc, Job } from '@/types';
 import { removeCitations, rewriteCitations, stripUnknownCitations } from '../citations';
 import { attemptTwice, type JobContext } from '../context';
 import { isStop, toFriendly } from '../errors';
@@ -94,10 +94,10 @@ export async function deepenFinalizePhase(ctx: JobContext): Promise<void> {
   ctx.checkpoint();
   ctx.detail('Adding the new sections');
 
-  const append = async (): Promise<{ doc: Doc; sections: number; newSources: number } | null> => {
+  const append = async (): Promise<{ doc: Doc; added?: Job['added'] } | null> => {
     const doc = await db.docs.get(target.id);
     if (!doc || doc.deletedAt) return null;
-    if (doc.meta?.followUpJobIds?.includes(job.id)) return { doc, sections: 0, newSources: 0 };
+    if (doc.meta?.followUpJobIds?.includes(job.id)) return { doc };
     await snapshotVersion(doc.id, `Before follow-up research: ${truncate(request.topic, 100)}`);
     const { merged, renumber } = mergeSources(doc.sources, local.sources);
     const nowCited = new Set(renumber.values());
@@ -120,16 +120,18 @@ export async function deepenFinalizePhase(ctx: JobContext): Promise<void> {
       },
     };
     await updateDoc(doc.id, patch);
-    return { doc: { ...doc, ...patch }, sections: countSections(appended), newSources: sources.length - doc.sources.length };
+    const added = { sections: countSections(appended), words: countWords(appended), sources: sources.length - doc.sources.length };
+    return { doc: { ...doc, ...patch }, added };
   };
-  const outcome = await ctx.commit(append, ({ doc, sections, newSources }) => {
-    const added = [
-      sections ? `${sections} new ${sections === 1 ? 'section' : 'sections'}` : 'the new sections',
-      newSources ? `${newSources} new ${newSources === 1 ? 'source' : 'sources'}` : '',
+  const outcome = await ctx.commit(append, ({ doc, added }) => {
+    const what = [
+      added?.sections ? `${added.sections} new ${added.sections === 1 ? 'section' : 'sections'}` : 'the new sections',
+      added?.sources ? `${added.sources} new ${added.sources === 1 ? 'source' : 'sources'}` : '',
     ]
       .filter(Boolean)
       .join(' and ');
-    markDone(ctx, doc, `Added ${added} to “${doc.title}”`);
+    job.added = added;
+    markDone(ctx, doc, `Added ${what} to “${doc.title}”`);
   });
 
   if (!outcome) {

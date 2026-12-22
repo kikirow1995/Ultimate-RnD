@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROOT_ID } from '@/types';
+import { ROOT_ID, type JobPhase } from '@/types';
 import { DEFAULT_SETTINGS, type ResearchDefaults } from '@/stores/settings';
 import { getModelInfo } from '@/lib/models';
 import {
@@ -11,8 +11,11 @@ import {
   hasErrors,
   hasInstruction,
   initialComposerState,
+  modelInPhase,
+  prefillFromRequest,
   prefillFromState,
   stateFromDefaults,
+  swapModel,
   toggleInstruction,
   validateComposer,
   type ComposerState,
@@ -86,6 +89,27 @@ describe('prefill', () => {
     expect(back.topic).toBe('Batteries');
     expect(back.instructions).toBe('Focus on the UK.');
     expect(back.destination).toEqual(s.destination);
+  });
+
+  it('brings the team along, tuned values included', () => {
+    let s = withTopic('Batteries', { effort: 'max', webFetch: false });
+    s = composerReducer(s, { type: 'agents', value: 9 });
+    s = composerReducer(s, { type: 'model', role: 'writer', value: 'claude-sonnet-5-5' });
+    const back = applyPrefill(stateFromDefaults(defaults()), prefillFromState(s));
+    expect(back).toEqual({ ...s, appendToDocId: undefined });
+    // The hand-picked number of agents survives a change of depth, as it did before leaving.
+    expect(applyDepth(back, 'quick').agents).toBe(9);
+    expect(applyDepth(back, 'quick').searchesPerAgent).toBe(3);
+  });
+
+  it('opens an earlier run with its own words and team', () => {
+    const s = withTopic('Batteries', { instructions: 'Focus on the UK.', depth: 'deep', agents: 5, searchesPerAgent: 10, factCheck: true });
+    const request = buildResearchRequest(s, opus);
+    const back = applyPrefill(stateFromDefaults(defaults()), prefillFromRequest(request));
+    expect(buildResearchRequest(back, opus)).toEqual(request);
+    expect(back.custom).toEqual({ agents: true, searches: false, factCheck: false });
+    const deeper = applyPrefill(stateFromDefaults(defaults()), prefillFromRequest({ ...request, append: { docId: 'doc_1' } }));
+    expect(deeper.appendToDocId).toBe('doc_1');
   });
 
   it('is a no-op without a prefill', () => {
@@ -166,6 +190,27 @@ describe('building the request', () => {
     expect(d.agents).toBe(6);
     expect(d.autoFile).toBe(false);
     expect(defaultsFromState(withTopic('x')).autoFile).toBe(true);
+  });
+});
+
+describe('carrying on with another model', () => {
+  const models = { lead: 'claude-opus-5-6', research: 'claude-sonnet-5-5', writer: 'claude-opus-5-6', utility: 'claude-haiku-5-5' };
+  const run = (phase?: JobPhase) => ({ phase, request: { ...buildResearchRequest(withTopic('Heat pumps'), opus), models } });
+
+  it('knows which model a run stopped on', () => {
+    expect((['plan', 'research', 'write', 'review', 'finalize'] as const).map((p) => modelInPhase(run(p)))).toEqual([
+      'claude-opus-5-6',
+      'claude-sonnet-5-5',
+      'claude-opus-5-6',
+      'claude-opus-5-6',
+      'claude-haiku-5-5',
+    ]);
+    expect(modelInPhase(run())).toBe('claude-opus-5-6');
+  });
+
+  it('swaps that model everywhere it is used, and leaves the others alone', () => {
+    expect(swapModel(run('plan'), 'claude-opus-5-5')).toEqual({ ...models, lead: 'claude-opus-5-5', writer: 'claude-opus-5-5' });
+    expect(swapModel(run('research'), 'claude-opus-5-5')).toEqual({ ...models, research: 'claude-opus-5-5' });
   });
 });
 

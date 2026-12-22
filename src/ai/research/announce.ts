@@ -48,32 +48,41 @@ export function dismissResumeToast(jobId: string): void {
   resumed.drop(jobId);
 }
 
+/** The run's own page is open at the top, where the result has just appeared: a toast would only repeat it. */
+function resultInView(jobId: string): boolean {
+  return document.visibilityState === 'visible' && location.hash === `#${paths.job(jobId)}` && window.scrollY < 200;
+}
+
 export function announceDone(job: Job): void {
   dismissResumeToast(job.id);
   const docId = job.docId;
   if (!docId) return;
   const extended = job.kind === 'deepen' && job.request.append?.docId === docId;
   const title = extended ? 'New sections added' : 'Research ready';
-  finished.add(job.id, {
-    title,
-    description: job.title,
-    tone: 'success',
-    duration: 8000,
-    action: { label: 'Open', onClick: () => go(paths.doc(docId)) },
-  });
+  if (!resultInView(job.id)) {
+    finished.add(job.id, {
+      title,
+      description: job.title,
+      tone: 'success',
+      duration: 8000,
+      action: { label: 'Open', onClick: () => go(paths.doc(docId)) },
+    });
+  }
   if (getSettings().notifyOnComplete) void notify({ title, body: job.title, url: paths.doc(docId), tag: job.id });
 }
 
 export function announceError(job: Job, error: FriendlyError): void {
   dismissResumeToast(job.id);
   const title = `Couldn’t finish “${truncate(job.title, 48)}”`;
-  failed.add(job.id, {
-    title,
-    description: error.message,
-    tone: 'danger',
-    duration: 10_000,
-    action: { label: 'Details', onClick: () => go(paths.job(job.id)) },
-  });
+  if (!resultInView(job.id)) {
+    failed.add(job.id, {
+      title,
+      description: error.message,
+      tone: 'danger',
+      duration: 10_000,
+      action: { label: 'Details', onClick: () => go(paths.job(job.id)) },
+    });
+  }
   if (getSettings().notifyOnComplete) void notify({ title, body: error.message, url: paths.job(job.id), tag: job.id });
 }
 

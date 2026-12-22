@@ -7,8 +7,9 @@ import { cn, formatUsd, hashHue } from '@/lib/utils';
 import { useScrolled } from '../ui/hooks';
 import { FROSTED } from '../ui/surfaces';
 import { StatusPill } from '../ui/StatusPill';
-import { agentCounts, type JobTiming } from '../lib/progress';
+import { agentCounts, OFFLINE_DETAIL, spokenStatus, type JobTiming } from '../lib/progress';
 import { formatClock, formatRemaining, formatTook } from '../lib/estimate';
+import { KeepOpenNote } from './KeepOpenNote';
 import { PhaseStepper } from './PhaseStepper';
 
 /** Sticky bar: back, the run's title once scrolled, a contextual action and a menu. */
@@ -37,31 +38,39 @@ export function MissionTopBar({ job, onBack, action, menu }: { job: Job; onBack:
   );
 }
 
-function Stat({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
+/** `small`: four in a row on a phone, once the numbers have stopped moving. */
+function Stat({ icon: Icon, label, value, small }: { icon: LucideIcon; label: string; value: ReactNode; small: boolean }) {
   return (
-    <div className="min-w-0 rounded-[14px] bg-surface-2/70 px-3 py-2.5 ring-1 ring-line">
-      <dt className="flex items-center gap-1.5 text-[11.5px] font-medium text-fg-subtle">
-        <Icon size={13} aria-hidden />
+    <div className={cn('min-w-0 rounded-[14px] bg-surface-2/70 py-2.5 ring-1 ring-line sm:px-3', small ? 'px-2 max-sm:text-center' : 'px-3')}>
+      <dt className={cn('flex items-center gap-1.5 text-[11.5px] font-medium text-fg-subtle', small && 'max-sm:justify-center max-sm:text-[11px]')}>
+        <Icon size={13} className={cn(small && 'max-sm:hidden')} aria-hidden />
         {label}
       </dt>
-      <dd className="mt-0.5 truncate text-[16px] font-semibold text-fg tabular">{value}</dd>
+      <dd className={cn('mt-0.5 truncate font-semibold text-fg tabular sm:text-[16px]', small ? 'text-[14px]' : 'text-[16px]')}>{value}</dd>
     </div>
   );
 }
 
-/** Title, status, live numbers, overall progress and the stage stepper. */
+/**
+ * Title, status, live numbers, overall progress and the stage stepper. On a phone it gets out
+ * of the way once the run is over, so that the panel below it (what happened, what to do
+ * next) is on the screen too.
+ */
 export function MissionHero({
   job,
   timing,
   progress,
   detail,
   remaining,
+  offline,
 }: {
   job: Job;
   timing: JobTiming;
   progress: number;
   detail: string;
   remaining?: number;
+  /** The device is offline: the run waits for the connection to come back. */
+  offline: boolean;
 }) {
   const hue = hashHue(job.title);
   const counts = agentCounts(job);
@@ -97,27 +106,47 @@ export function MissionHero({
         </div>
       </div>
 
-      <dl className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat icon={Timer} label={live ? 'Elapsed' : job.status === 'done' ? 'Took' : 'Ran for'} value={live ? formatClock(timing.elapsed) : formatTook(timing.elapsed)} />
-        <Stat icon={Coins} label={live ? 'Cost so far' : 'Cost'} value={formatUsd(job.usage.costUsd)} />
-        <Stat icon={Users} label="Agents" value={counts.total ? `${counts.done} of ${counts.total} done` : '—'} />
-        <Stat icon={Globe} label="Sources" value={job.sources.length} />
+      <dl className={cn('mt-5 grid gap-1.5 sm:grid-cols-4 sm:gap-2', live ? 'grid-cols-2 max-sm:gap-2' : 'grid-cols-4', finished && 'max-sm:hidden')}>
+        <Stat small={!live} icon={Timer} label={live ? 'Elapsed' : finished ? 'Took' : 'Ran for'} value={live ? formatClock(timing.elapsed) : formatTook(timing.elapsed)} />
+        <Stat small={!live} icon={Coins} label={live ? 'Cost so far' : 'Cost'} value={formatUsd(job.usage.costUsd)} />
+        <Stat
+          small={!live}
+          icon={Users}
+          label="Agents"
+          value={
+            counts.total ? (
+              <>
+                {counts.done} of {counts.total}
+                <span className={cn(!live && 'max-sm:sr-only')}> done</span>
+              </>
+            ) : (
+              '—'
+            )
+          }
+        />
+        <Stat small={!live} icon={Globe} label="Sources" value={job.sources.length} />
       </dl>
 
+      <p className="sr-only" role="status">
+        {spokenStatus(job, offline)}
+      </p>
       {!finished && (
         <div className="mt-5">
           <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
-            <p className="min-w-0 truncate text-fg-muted" aria-live="polite">
-              {detail}
+            <p data-detail className={cn('min-w-0 truncate', offline ? 'font-medium text-warning' : 'text-fg-muted')}>
+              {offline ? OFFLINE_DETAIL : detail}
             </p>
             <p className="shrink-0 font-semibold text-fg tabular">{Math.round(progress * 100)}%</p>
           </div>
           <ProgressBar label="Research progress" value={progress} className="mt-2" />
-          {remaining !== undefined && <p className="mt-1.5 text-[12.5px] text-fg-subtle">{formatRemaining(remaining)}</p>}
+          {(offline || remaining !== undefined) && (
+            <p className="mt-1.5 text-[12.5px] text-fg-subtle">{offline ? 'It carries on by itself once you’re back online.' : formatRemaining(remaining!)}</p>
+          )}
+          {live && <KeepOpenNote />}
         </div>
       )}
 
-      <PhaseStepper job={job} className="mt-6" />
+      <PhaseStepper job={job} className={cn('mt-6', !live && 'max-sm:hidden')} />
     </section>
   );
 }

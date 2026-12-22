@@ -174,7 +174,9 @@ async function requestWithRetries(
     if (isAbortError(failure)) throw failure;
     if (opts.signal?.aborted) throw abortError();
     const info = describeError(failure);
-    if (!info.retryable || attempt >= retryPolicy.maxAttempts) throw failure;
+    const unreachable = info.kind === 'network' && !progress.snapshot;
+    const tries = unreachable && opts.jobId ? retryPolicy.maxUnreachable : retryPolicy.maxAttempts;
+    if (!info.retryable || attempt >= tries) throw failure;
     // A backgrounded PWA loses its connections: resume once visible and online again.
     if (info.kind === 'network' || info.kind === 'timeout') await waitUntilReachable(opts.signal);
     const wait = retryDelay(attempt, info.retryAfterMs);

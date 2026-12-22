@@ -246,7 +246,7 @@ await checks.step('quick research, sidebar running list and the Activity page (d
   await page.waitForURL(/#\/activity/);
   await page.getByRole('region', { name: 'Running now' }).waitFor();
   await sleep(500);
-  expect(JSON.stringify(await chipTexts(page)) === JSON.stringify(['All4', 'Running2', 'Done1', 'Failed1']), `filter chips: ${await chipTexts(page)}`);
+  expect(JSON.stringify(await chipTexts(page)) === JSON.stringify(['All4', 'Running1', 'Done1', 'Unfinished2']), `filter chips: ${await chipTexts(page)}`);
   expect(JSON.stringify(await regionNames(page)) === JSON.stringify(['Running now', 'Needs attention', 'This week']), `sections: ${await regionNames(page)}`);
   const running = page.getByRole('region', { name: 'Running now' });
   expect((await running.getByRole('link', { name: /^Air fryers.*: Researching, \d+%$/ }).count()) === 1, 'running card missing');
@@ -271,11 +271,11 @@ await checks.step('quick research, sidebar running list and the Activity page (d
   expect(JSON.stringify(await regionNames(page)) === JSON.stringify(['This week']), `Done filter shows ${await regionNames(page)}`);
   await chips.nth(3).click();
   await sleep(300);
-  expect(JSON.stringify(await regionNames(page)) === JSON.stringify(['Needs attention']), `Failed filter shows ${await regionNames(page)}`);
-  expect((await page.locator('main article').count()) === 1, 'Failed filter shows more than the failed run');
+  expect(JSON.stringify(await regionNames(page)) === JSON.stringify(['Needs attention']), `Unfinished filter shows ${await regionNames(page)}`);
+  expect((await page.locator('main article').count()) === 2, 'Unfinished filter does not show just the failed and the paused run');
   await chips.nth(1).click();
   await sleep(300);
-  expect(JSON.stringify(await regionNames(page)) === JSON.stringify(['Running now', 'Needs attention']), `Running filter shows ${await regionNames(page)}`);
+  expect(JSON.stringify(await regionNames(page)) === JSON.stringify(['Running now']), `Running filter shows ${await regionNames(page)}`);
   await chips.nth(0).click();
 
   // The run finishes while we watch: it moves to Today, marked new.

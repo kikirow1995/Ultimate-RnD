@@ -3,7 +3,19 @@
  * applying a prefill, depth presets that respect hand-tuned values, instruction chips,
  * validation and building the final ResearchRequest.
  */
-import { ROOT_ID, type Depth, type Destination, type Effort, type Folder, type ID, type ResearchRequest, type RoleModels } from '@/types';
+import {
+  ROOT_ID,
+  type Depth,
+  type Destination,
+  type Effort,
+  type Folder,
+  type ID,
+  type Job,
+  type JobPhase,
+  type ResearchRequest,
+  type ResearchTeam,
+  type RoleModels,
+} from '@/types';
 import { DEPTH_PRESETS, type ResearchDefaults } from '@/stores/settings';
 import type { ComposerPrefill } from '@/stores/ui';
 import { effortFor, type ModelInfo } from '@/lib/models';
@@ -34,27 +46,36 @@ export interface ComposerState {
   custom: { agents: boolean; searches: boolean; factCheck: boolean };
 }
 
+/** The team's part of the state. What differs from the depth's preset counts as tuned by hand. */
+function teamState(depth: Depth, team: ResearchTeam) {
+  const preset = DEPTH_PRESETS[depth];
+  const agents = clamp(Math.round(team.agents), MIN_AGENTS, MAX_AGENTS);
+  const searchesPerAgent = clamp(Math.round(team.searchesPerAgent), MIN_SEARCHES, MAX_SEARCHES);
+  return {
+    agents,
+    searchesPerAgent,
+    factCheck: team.factCheck,
+    models: { ...team.models },
+    effort: team.effort,
+    webSearch: team.webSearch,
+    webFetch: team.webFetch,
+    custom: {
+      agents: agents !== preset.agents,
+      searches: searchesPerAgent !== preset.searches,
+      factCheck: team.factCheck !== preset.factCheck,
+    },
+  } satisfies Partial<ComposerState>;
+}
+
 /** Composer state from the saved research defaults. */
 export function stateFromDefaults(d: ResearchDefaults): ComposerState {
-  const preset = DEPTH_PRESETS[d.depth];
   return {
     topic: '',
     instructions: '',
     templateId: getTemplate(d.templateId).id,
     depth: d.depth,
-    agents: clamp(Math.round(d.agents), MIN_AGENTS, MAX_AGENTS),
-    searchesPerAgent: clamp(Math.round(d.searchesPerAgent), MIN_SEARCHES, MAX_SEARCHES),
-    factCheck: d.factCheck,
-    models: { ...d.models },
-    effort: d.effort,
-    webSearch: d.webSearch,
-    webFetch: d.webFetch,
     destination: d.autoFile ? { mode: 'auto' } : { mode: 'folder', folderId: ROOT_ID },
-    custom: {
-      agents: d.agents !== preset.agents,
-      searches: d.searchesPerAgent !== preset.searches,
-      factCheck: d.factCheck !== preset.factCheck,
-    },
+    ...teamState(d.depth, d),
   };
 }
 
@@ -85,6 +106,7 @@ export function applyPrefill(state: ComposerState, prefill: ComposerPrefill | nu
     appendToDocId: prefill.appendToDocId,
   };
   if (prefill.depth && prefill.depth !== next.depth) next = applyDepth(next, prefill.depth);
+  if (prefill.team) next = { ...next, ...teamState(next.depth, prefill.team) };
   return next;
 }
 
@@ -197,7 +219,17 @@ export function defaultsFromState(state: ComposerState): ResearchDefaults {
   };
 }
 
-/** Hand the composer's "what" back as a prefill (e.g. before leaving to connect a key). */
+const teamOf = (t: ResearchTeam): ResearchTeam => ({
+  agents: t.agents,
+  models: { ...t.models },
+  effort: t.effort,
+  webSearch: t.webSearch,
+  webFetch: t.webFetch,
+  searchesPerAgent: t.searchesPerAgent,
+  factCheck: t.factCheck,
+});
+
+/** Hand everything in the composer back as a prefill (e.g. before leaving to connect a key). */
 export function prefillFromState(state: ComposerState): ComposerPrefill {
   return {
     topic: state.topic,
@@ -206,5 +238,35 @@ export function prefillFromState(state: ComposerState): ComposerPrefill {
     depth: state.depth,
     destination: state.destination,
     appendToDocId: state.appendToDocId,
+    team: teamOf(state),
   };
+}
+
+/** An earlier run's request as a prefill, to change something and run it again with the same team. */
+export function prefillFromRequest(r: ResearchRequest): ComposerPrefill {
+  return {
+    topic: r.topic,
+    instructions: r.instructions,
+    templateId: r.templateId,
+    depth: r.depth,
+    destination: r.destination,
+    appendToDocId: r.append?.docId,
+    team: teamOf(r),
+  };
+}
+
+/* ───────────── Which models a run needs ───────────── */
+
+/** Who does each part of a run. */
+const PHASE_ROLE: Record<JobPhase, keyof RoleModels> = { plan: 'lead', research: 'research', write: 'writer', review: 'writer', finalize: 'utility' };
+
+/** The model doing the work in the phase a run is in (or stopped in). */
+export const modelInPhase = (job: Pick<Job, 'phase' | 'request'>): string => job.request.models[PHASE_ROLE[job.phase ?? 'plan']];
+
+/** The run's models with every job of the model it stopped on given to `to`. */
+export function swapModel(job: Pick<Job, 'phase' | 'request'>, to: string): RoleModels {
+  const { models } = job.request;
+  const from = modelInPhase(job);
+  const swap = (id: string) => (id === from ? to : id);
+  return { lead: swap(models.lead), research: swap(models.research), writer: swap(models.writer), utility: swap(models.utility) };
 }
