@@ -87,7 +87,7 @@ export function ActionBar({
   onStart: () => void;
 }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 lg:left-[var(--sidebar-w)]">
+    <div data-bottom-bar className="fixed inset-x-0 bottom-0 z-30 lg:left-[var(--sidebar-w)]">
       <div className="pointer-events-none h-8 bg-gradient-to-t from-bg/90 to-transparent" aria-hidden />
       <div className={cn(FROSTED, 'hairline-t pb-safe')}>
         <div className="mx-auto flex max-w-[760px] items-center gap-3 px-4 py-3 sm:px-6">

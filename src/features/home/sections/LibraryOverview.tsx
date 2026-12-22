@@ -44,7 +44,7 @@ export function LibraryOverview({ folders, unfiled, step }: { folders: FolderSum
             <FolderPlus size={15} aria-hidden />
             New folder
           </button>
-          <SeeAll href={paths.library()} label="Open" />
+          <SeeAll href={paths.library()} label="Open Library" />
         </span>
       }
     >
@@ -66,8 +66,8 @@ export function LibraryOverview({ folders, unfiled, step }: { folders: FolderSum
               <Inbox size={19} aria-hidden />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-[14.5px] font-semibold text-fg">Unfiled</span>
-              <span className="block truncate text-[12px] text-fg-subtle tabular">{plural(unfiled, 'doc', 'docs')} at the top</span>
+              <span className="block truncate text-[14.5px] font-semibold text-fg">Not in a folder</span>
+              <span className="block truncate text-[12px] text-fg-subtle tabular">{plural(unfiled, 'document', 'documents')}</span>
             </span>
           </Link>
         )}

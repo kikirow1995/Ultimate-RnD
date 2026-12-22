@@ -150,7 +150,7 @@ export function DraftPreview({ job, active, showThinking }: { job: Job; active: 
           <h2 id="draft-heading" className="text-[15px] font-semibold text-fg">
             {draftHeading(job, active)}
           </h2>
-          <p className="text-[12.5px] text-fg-subtle tabular">{raw ? `About ${approxWords(raw.length).toLocaleString()} words` : 'Starting…'}</p>
+          <p className="text-[12.5px] text-fg-subtle tabular">{raw ? `About ${approxWords(raw.length).toLocaleString('en-GB')} words` : 'Starting…'}</p>
         </div>
         {active && (
           <Button variant={follow ? 'soft' : 'ghost'} size="sm" icon={ArrowDownToLine} aria-pressed={follow} onClick={() => setFollow((f) => !f)}>

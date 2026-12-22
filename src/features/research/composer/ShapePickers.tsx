@@ -1,12 +1,11 @@
-import { useRef } from 'react';
 import { Check } from 'lucide-react';
 import type { Depth } from '@/types';
-import { TEMPLATES } from '@/lib/templates';
+import { radioGroupKeys } from '@/lib/radioKeys';
+import { TEMPLATES, TEMPLATE_IDS } from '@/lib/templates';
 import { DEPTH_PRESETS } from '@/stores/settings';
 import { cn } from '@/lib/utils';
-import { SectionHeading, optionCard, radioKeyDown } from './parts';
+import { SectionHeading, optionCard } from './parts';
 
-const TEMPLATE_IDS = TEMPLATES.map((t) => t.id);
 
 function SelectedTick({ show }: { show: boolean }) {
   return (
@@ -24,15 +23,13 @@ function SelectedTick({ show }: { show: boolean }) {
 
 /** Horizontally scrollable template cards on phones, a grid on desktop. */
 export function TemplatePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
   return (
     <section className="animate-fade-up" style={{ animationDelay: '90ms' }}>
       <SectionHeading id="template-heading" title="Shape of the document" hint="Pick a template, or let the AI choose the structure." />
       <div
-        ref={ref}
         role="radiogroup"
         aria-labelledby="template-heading"
-        onKeyDown={radioKeyDown(TEMPLATE_IDS, value, onChange, ref)}
+        onKeyDown={radioGroupKeys(TEMPLATE_IDS, value, onChange)}
         className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto px-4 pt-1 pb-2 scrollbar-none sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0"
       >
         {TEMPLATES.map((t) => {
@@ -86,11 +83,10 @@ function DepthGlyph({ level, selected }: { level: number; selected: boolean }) {
 
 /** Quick brief / Standard / Deep dive, with what each means. */
 export function DepthPicker({ value, onChange }: { value: Depth; onChange: (d: Depth) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
   return (
     <section className="animate-fade-up" style={{ animationDelay: '120ms' }}>
       <SectionHeading id="depth-heading" title="How deep?" hint="Sets the team size and length. You can fine-tune both below." />
-      <div ref={ref} role="radiogroup" aria-labelledby="depth-heading" onKeyDown={radioKeyDown(DEPTHS, value, onChange, ref)} className="grid gap-2.5 sm:grid-cols-3">
+      <div role="radiogroup" aria-labelledby="depth-heading" onKeyDown={radioGroupKeys(DEPTHS, value, onChange)} className="grid gap-2.5 sm:grid-cols-3">
         {DEPTHS.map((d, i) => {
           const p = DEPTH_PRESETS[d];
           const selected = d === value;

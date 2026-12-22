@@ -2,7 +2,7 @@ import { timeAgo } from '@/lib/utils';
 
 /**
  * timeAgo for the middle of a sentence. timeAgo is written to stand alone ("Yesterday", "Mon",
- * "12 Dec"), which reads wrongly after a verb: "edited Yesterday", "moved to the Trash Mon".
+ * "12 Dec"), which reads wrongly after a verb: "edited Yesterday", "moved to the Bin Mon".
  * After a verb (the default): "3h ago", "yesterday", "on Mon", "on 12 Dec".
  * After "from" ({ on: false }): "3h ago", "yesterday", "Mon", "12 Dec".
  */

@@ -117,7 +117,7 @@ function LibraryView({ id, data }: { id: ID; data: LibraryData }) {
     ? folder.description || folderCountsLabel(statsFor(index, id))
     : libraryEmpty
       ? undefined
-      : `${allDocs.length.toLocaleString()} ${allDocs.length === 1 ? 'document' : 'documents'} in ${allFolders.length.toLocaleString()} ${allFolders.length === 1 ? 'folder' : 'folders'}`;
+      : `${allDocs.length.toLocaleString('en-GB')} ${allDocs.length === 1 ? 'document' : 'documents'} in ${allFolders.length.toLocaleString('en-GB')} ${allFolders.length === 1 ? 'folder' : 'folders'}`;
 
   return (
     <Page className={cn(selection.mode && 'pb-40 lg:pb-32')}>
@@ -134,7 +134,7 @@ function LibraryView({ id, data }: { id: ID; data: LibraryData }) {
               <Chip key={f.id} selected={filter === f.id} onClick={() => setFilter(f.id)}>
                 {f.label}
                 {f.id !== 'all' && counts[f.id] > 0 && (
-                  <span className={cn('tabular text-[12px]', filter === f.id ? 'text-bg/70' : 'text-fg-faint')}>{counts[f.id].toLocaleString()}</span>
+                  <span className={cn('tabular text-[12px]', filter === f.id ? 'text-bg/70' : 'text-fg-faint')}>{counts[f.id].toLocaleString('en-GB')}</span>
                 )}
               </Chip>
             ))}
@@ -250,13 +250,13 @@ function FolderMissing() {
           <FolderX size={28} strokeWidth={1.8} aria-hidden />
         </div>
         <h2 className="text-[17px] font-semibold text-fg">This folder isn’t here any more</h2>
-        <p className="mt-1.5 max-w-sm text-[14px] leading-relaxed text-fg-muted">It may have been moved to the Trash, or the link is out of date.</p>
+        <p className="mt-1.5 max-w-sm text-[14px] leading-relaxed text-fg-muted">It may have been moved to the Bin, or the link is out of date.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Button variant="primary" onClick={() => go(paths.library())}>
             Go to Library
           </Button>
           <Button variant="secondary" icon={Trash2} onClick={() => go(paths.trash)}>
-            Open Trash
+            Open the Bin
           </Button>
         </div>
       </div>

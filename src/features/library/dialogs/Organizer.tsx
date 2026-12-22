@@ -3,7 +3,7 @@
  * as a before/after tree, then apply it (with Undo).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, LibraryBig, Sparkles, Square } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, LibraryBig, Sparkles, Square } from 'lucide-react';
 import { go, paths } from '@/app/paths';
 import { Button, Sheet, Spinner } from '@/components/ui';
 import { applyOrganizePlan, normalizeOrganizePlan, previewOrganizePlan } from '@/db/organize';
@@ -91,13 +91,13 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
     if (hasSelection)
       out.push({ kind: 'selection', title: req.selectionLabel ?? `${selDocIds.length + selFolderIds.length} selected`, detail: describeItems(selDocIds.length, selFolderIds.length), icon: CheckCircle2 });
     if (folder) out.push({ kind: 'folder', title: folder.name, detail: folderCountsLabel(statsFor(data.index, folder.id)), folder });
-    out.push({ kind: 'library', title: 'Whole library', detail: `${plural(data.docs.length, 'doc')} · ${plural(data.folders.length, 'folder')}`, icon: LibraryBig });
+    out.push({ kind: 'library', title: 'Whole library', detail: `${plural(data.docs.length, 'document')} · ${plural(data.folders.length, 'folder')}`, icon: LibraryBig });
     return out;
   }, [data, hasSelection, folder, req.selectionLabel, selDocIds.length, selFolderIds.length]);
 
   const size = useMemo(() => (data ? scopeSize(data.index, scopeFolderId, deep) : { docs: 0, folders: 0 }), [data, scopeFolderId, deep]);
   const tooSmall = !!data && effectiveScope !== 'selection' && size.docs + size.folders < 2;
-  const where = effectiveScope === 'library' ? 'the top level of your Library' : `“${truncate(folder?.name ?? '', 30)}”`;
+  const where = effectiveScope === 'library' ? 'Library (top level)' : `“${truncate(folder?.name ?? '', 30)}”`;
   const scopeLabel =
     effectiveScope === 'selection'
       ? (req.selectionLabel ?? describeItems(selDocIds.length, selFolderIds.length))
@@ -282,7 +282,7 @@ function OrganizerDialog({ open, req }: { open: boolean; req: OrganizerRequest }
       </Button>
     ) : (
       <>
-        <Button variant="ghost" icon={ArrowLeft} onClick={() => setStep({ kind: 'setup' })} disabled={applying} className="mr-auto">
+        <Button variant="ghost" icon={ChevronLeft} onClick={() => setStep({ kind: 'setup' })} disabled={applying} className="mr-auto">
           Back
         </Button>
         {anyChanges ? (

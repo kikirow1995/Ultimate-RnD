@@ -3,6 +3,7 @@
  * incrementally from library snapshots (no IndexedDB here, so it is easy to test).
  */
 import MiniSearch, { type Query, type SearchOptions, type SearchResult } from 'minisearch';
+import { PATH_SEPARATOR } from '@/lib/utils';
 import { ROOT_ID, type Doc, type DocKind, type Folder, type FolderColor, type ID } from '@/types';
 import { SEPARATOR, foldPhrase, normalizeTerm, parseQuery, type QueryTerm } from './terms';
 import { excerpt, makeSnippet, matchRanges, matchedSet, type TextRange } from './snippet';
@@ -141,7 +142,7 @@ function folderPaths(folders: Folder[]): (id: ID) => string {
     if (!f || seen.has(id)) return '';
     seen.add(id);
     const parent = resolve(f.parentId, seen);
-    const label = parent ? `${parent} / ${f.name}` : f.name;
+    const label = parent ? `${parent}${PATH_SEPARATOR}${f.name}` : f.name;
     cache.set(id, label);
     return label;
   };

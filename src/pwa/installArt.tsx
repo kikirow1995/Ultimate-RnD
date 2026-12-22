@@ -34,10 +34,14 @@ export function ArtFrame({ children, className }: { children: ReactNode; classNa
   );
 }
 
-/** A control with a pulsing accent ring: "tap here". */
+/** A ring that spreads from a control and fades: "tap here". */
+const PULSE =
+  "relative after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:border-2 after:border-accent after:opacity-0 after:content-[''] motion-safe:after:animate-pulse-ring";
+
+/** A control to tap, with the pulsing ring. */
 function Target({ icon: Icon, size = 18, className }: { icon: LucideIcon; size?: number; className?: string }) {
   return (
-    <span className={cn('relative grid size-9 place-items-center rounded-full bg-accent text-on-accent motion-safe:animate-pulse-ring', className)}>
+    <span className={cn('grid size-9 place-items-center rounded-full bg-accent text-on-accent', PULSE, className)}>
       <Icon size={size} strokeWidth={2.2} />
     </span>
   );
@@ -121,7 +125,7 @@ export function AddConfirm({ webAppToggle }: { webAppToggle?: boolean }) {
       <div className="flex items-center justify-between border-b border-line bg-surface px-3.5 py-2 text-[13px]">
         <span className="text-accent-ink">Cancel</span>
         <span className="font-semibold text-fg">Add to Home Screen</span>
-        <span className="rounded-full bg-accent px-2.5 py-1 font-semibold text-on-accent motion-safe:animate-pulse-ring">Add</span>
+        <span className={cn('rounded-full bg-accent px-2.5 py-1 font-semibold text-on-accent', PULSE)}>Add</span>
       </div>
       <div className="flex items-center gap-3 px-3.5 py-3">
         <Logo size={40} />

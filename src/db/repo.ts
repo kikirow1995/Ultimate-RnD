@@ -5,7 +5,7 @@
  */
 import { db } from './db';
 import { ROOT_ID, type Doc, type DocVersion, type Folder, type FolderColor, type ID, type Source } from '@/types';
-import { countWords, hashHue, readingMinutes, uid } from '@/lib/utils';
+import { countWords, hashHue, PATH_SEPARATOR, readingMinutes, uid } from '@/lib/utils';
 import { FOLDER_PALETTE, pickFolderColor } from '@/features/library/logic/look';
 
 const MAX_VERSIONS_PER_DOC = 25;
@@ -100,7 +100,7 @@ export function folderPathLabel(id: ID, folders: Folder[]): string {
   if (id === ROOT_ID) return 'Library';
   return folderPath(id, folders)
     .map((f) => f.name)
-    .join(' / ');
+    .join(PATH_SEPARATOR);
 }
 
 /** Can `folderId` be moved under `newParentId` without creating a cycle? */

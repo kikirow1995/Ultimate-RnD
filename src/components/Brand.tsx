@@ -7,7 +7,7 @@ import type { AgentStatus, FolderColor } from '@/types';
 export function Logo({ size = 32, className, plain }: { size?: number; className?: string; plain?: boolean }) {
   return (
     <span
-      className={cn('relative inline-grid shrink-0 place-items-center overflow-hidden', !plain && 'bg-accent-gradient shadow-glow', className)}
+      className={cn('relative inline-grid shrink-0 place-items-center overflow-hidden', !plain && 'bg-accent-gradient shadow-glow forced-color-adjust-none', className)}
       style={{ width: size, height: size, borderRadius: size * 0.3 }}
       aria-hidden
     >

@@ -60,5 +60,5 @@ export function Stat({ value, label }: { value: ReactNode; label: string }) {
 
 /** "1 document" / "3 documents". */
 export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  return `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
 }

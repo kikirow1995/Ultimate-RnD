@@ -159,14 +159,14 @@ try {
     await page.getByRole('button', { name: 'Collapse sidebar' }).click();
     expect((await page.evaluate(() => document.documentElement.dataset.sidebar)) === 'collapsed', 'collapsed');
     await sleep(400);
-    const w = await page.locator('aside[aria-label="Main navigation"]').evaluate((el) => el.getBoundingClientRect().width);
+    const w = await page.locator('aside[aria-label="Sidebar"]').evaluate((el) => el.getBoundingClientRect().width);
     expect(w <= 80, `collapsed width ${w}`);
     await app.shotTo('nav-desktop-dark-collapsed');
     await page.reload();
     await page.waitForLoadState('domcontentloaded');
     expect((await page.evaluate(() => document.documentElement.dataset.sidebar)) === 'collapsed', 'collapsed from the first paint after reload');
     await homeReady(page);
-    for (const label of ['Home', 'Library', 'Activity', 'Favourites', 'Trash', 'Settings']) {
+    for (const label of ['Home', 'Library', 'Activity', 'Favourites', 'Bin', 'Settings']) {
       expect(await page.getByRole('link', { name: label, exact: true }).first().isVisible(), `collapsed rail keeps ${label}`);
     }
     await page.getByRole('button', { name: 'Expand sidebar' }).first().click();
@@ -175,8 +175,8 @@ try {
     // The Folders header stays put while the tree scrolls.
     for (let i = 0; i < 30; i++) await createFolderDirect(page, { name: `Project ${String(i + 1).padStart(2, '0')}` });
     await page.getByText('Project 30').first().waitFor({ timeout: 10_000 });
-    const tree = page.locator('aside[aria-label="Main navigation"] .overflow-y-auto').first();
-    const header = page.locator('aside[aria-label="Main navigation"]').getByText('Folders', { exact: true });
+    const tree = page.locator('aside[aria-label="Sidebar"] .overflow-y-auto').first();
+    const header = page.locator('aside[aria-label="Sidebar"]').getByText('Folders', { exact: true });
     const before = (await header.boundingBox()).y;
     const scrolled = await tree.evaluate((el) => {
       el.scrollTop = 400;
@@ -228,7 +228,7 @@ try {
     expect((await page.title()) === 'Page not found · Ultimate R&D', `404 title: ${await page.title()}`);
     expect(page.url().includes('#/no/such/page'), 'the address stays, so it can be corrected');
     await app.shotTo('nav-desktop-dark-404');
-    await page.getByRole('link', { name: 'Go to Home' }).click();
+    await page.getByRole('link', { name: 'Back to Home' }).click();
     await homeReady(page);
 
     // Back and forward.

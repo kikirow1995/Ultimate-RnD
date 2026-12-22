@@ -252,7 +252,7 @@ describe('SearchEngine', () => {
   it('finds documents by the folder they live in, and shows that path', async () => {
     const e = await engine();
     const hit = e.search('work solar').hits[0];
-    expect(hit).toMatchObject({ id: 'solar', path: 'Work / Clients' });
+    expect(hit).toMatchObject({ id: 'solar', path: 'Work › Clients' });
     expect(hit.pathRanges?.map(([a, b]) => hit.path!.slice(a, b))).toEqual(['Work']);
   });
 

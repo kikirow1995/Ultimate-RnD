@@ -30,7 +30,8 @@ import {
 
 const checks = new Checks('qa-s a11y');
 /** QA_ONLY=<words> runs only the steps whose name contains them. */
-const step = (name, fn) => (!process.env.QA_ONLY || name.includes(process.env.QA_ONLY) ? checks.step(name, fn) : undefined);
+const only = process.env.QA_ONLY?.split('|');
+const step = (name, fn) => (!only || only.some((o) => name.includes(o)) ? checks.step(name, fn) : undefined);
 const server = await devServer();
 const browser = await launch();
 const notes = [];
@@ -107,7 +108,7 @@ async function structure(page) {
 const HEADINGS_FROM_OTHERS = { '/settings/data': 'src/features/data' };
 
 /** Parts of the shell that other people's components fill (the sidebar's folders and running jobs). */
-const EMBEDDED = ['aside[aria-label="Main navigation"] .overflow-y-auto', 'section[aria-labelledby="sidebar-running"]'];
+const EMBEDDED = ['aside[aria-label="Sidebar"] .overflow-y-auto', 'section[aria-labelledby="sidebar-running"]'];
 
 /** Everything wrong with the route in front of us; `theirs` is what's wrong inside EMBEDDED. */
 async function audit(page) {
@@ -296,7 +297,7 @@ try {
     await settle(page);
 
     // The palette from the sidebar's search button.
-    const searchButton = page.locator('aside[aria-label="Main navigation"]').getByRole('button', { name: /^Search/ });
+    const searchButton = page.locator('aside[aria-label="Sidebar"]').getByRole('button', { name: /^Search/ });
     await searchButton.focus();
     await page.keyboard.press('Enter');
     const palette = page.getByRole('dialog', { name: 'Search and commands' });
@@ -614,6 +615,84 @@ try {
     expect(!small.length, `small targets:\n    ${small.join('\n    ')}`);
     expect(!overflow.length, `sideways scrolling at 320px:\n    ${overflow.join('\n    ')}`);
     expect(!app.errors.length, `errors: ${app.errors.join('\n')}`);
+    await app.close();
+  });
+
+  await step('keyboard focus is never hidden behind a fixed bar (200% zoom and phone width)', async () => {
+    // A 1440×900 window at 200% zoom is 720×450, where the tab bar takes a good part of the screen.
+    const hidden = [];
+    await Promise.all(
+      [
+        [{ width: 720, height: 450 }, ['/', '/library']],
+        [{ width: 720, height: 450 }, ['/activity', '/new']],
+        [{ width: 1280, height: 620 }, ['/new', '/settings/research']],
+      ].map(async ([viewport, paths]) => {
+        const app = await openDev(browser, server.url, { device: 'desktop', theme: 'dark', key: true, seed: true, viewport });
+        const { page } = app;
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.setViewportSize(viewport);
+        for (const path of paths) {
+          await nav(page, path);
+          await settle(page, { heading: false });
+          await page.evaluate(() => (scrollTo(0, 0), document.activeElement?.blur()));
+          for (let i = 0; i < 60; i++) {
+            await page.keyboard.press('Tab');
+            const covered = await page.evaluate(async () => {
+              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              const el = document.activeElement;
+              if (!el || el === document.body) return null;
+              const r = el.getBoundingClientRect();
+              if (!r.width || !r.height || r.height > innerHeight * 0.7) return null;
+              // Points across it, and what is drawn on top there: is it all under something fixed?
+              const pts = [0.1, 0.5, 0.9].flatMap((x) => [0.15, 0.5, 0.85].map((y) => [r.left + r.width * x, r.top + r.height * y]));
+              const inView = pts.filter(([x, y]) => x >= 0 && y >= 0 && x < innerWidth && y < innerHeight);
+              const fixed = (n) => {
+                for (let e = n; e && e !== document.body; e = e.parentElement) if (/fixed|sticky/.test(getComputedStyle(e).position)) return e;
+                return null;
+              };
+              const under = inView.filter(([x, y]) => {
+                const top = document.elementFromPoint(x, y);
+                const bar = top && !el.contains(top) && !top.contains(el) ? fixed(top) : null;
+                return bar && !bar.contains(el);
+              });
+              if (inView.length && under.length < inView.length) return null;
+              return `${(el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40)} (top ${Math.round(r.top)})`;
+            });
+            if (covered) hidden.push(`${viewport.width}px ${path}: ${covered}`);
+          }
+        }
+        await app.close();
+      }),
+    );
+    expect(!hidden.length, `focus hidden behind a bar:\n    ${hidden.join('\n    ')}`);
+  });
+
+  await step('contrast themes keep choices, switches and button edges visible (forced colours)', async () => {
+    const app = await openDev(browser, server.url, { device: 'desktop', theme: 'dark', key: true, seed: true });
+    const { page } = app;
+    await page.emulateMedia({ forcedColors: 'active' });
+    const look = () =>
+      page.evaluate(() => {
+        const of = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).map((e) => getComputedStyle(e));
+        return {
+          chosen: of('[role="radio"][aria-checked="true"]').map((c) => c.outlineStyle),
+          others: of('[role="radio"][aria-checked="false"]').map((c) => c.outlineStyle),
+          on: of('[role="switch"][aria-checked="true"]').map((c) => c.backgroundColor),
+          off: of('[role="switch"][aria-checked="false"]').map((c) => c.backgroundColor),
+          primary: of('button.bg-accent-gradient').map((c) => parseFloat(c.borderTopWidth)),
+          field: of('.bg-surface:has(> textarea), .bg-surface:has(#research-topic)').map((c) => parseFloat(c.borderTopWidth)),
+        };
+      });
+    for (const path of ['/new', '/settings/appearance', '/settings/research']) {
+      await nav(page, path);
+      await settle(page, { heading: false });
+      const l = await look();
+      expect(l.chosen.length && l.chosen.every((o) => o === 'solid') && l.others.every((o) => o === 'none'), `${path}: choices ${JSON.stringify(l.chosen)} / ${JSON.stringify(l.others)}`);
+      expect(!l.on.length || !l.off.length || !l.on.some((c) => l.off.includes(c)), `${path}: a switch looks the same on and off`);
+      expect(l.primary.every((w) => w >= 1), `${path}: main button has no edge`);
+      if (path === '/new') expect(l.field.length && l.field.every((w) => w >= 1), 'the topic field has no edge');
+    }
+    await app.shotTo('a11y-forced-colours');
     await app.close();
   });
 } finally {

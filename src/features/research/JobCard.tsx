@@ -25,7 +25,7 @@ function Overlay({ job, label }: { job: Job; label: string }) {
     <Link
       href={paths.job(job.id)}
       aria-label={label}
-      className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
     />
   );
 }
@@ -119,7 +119,7 @@ export function JobCard({
       </div>
       {live && (
         <div className="mt-3.5">
-          <ProgressBar value={progress} indeterminate={job.status === 'queued'} />
+          <ProgressBar label={`Progress of ${job.title}`} value={progress} indeterminate={job.status === 'queued'} />
         </div>
       )}
       <div className="mt-3.5 flex items-center gap-3">

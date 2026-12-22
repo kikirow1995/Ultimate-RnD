@@ -30,14 +30,25 @@ export function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
+/** The app is in British English, so dates and numbers are too, whatever the device is set to. */
+export const LOCALE = 'en-GB';
+
+/** 12345 → "12,345". */
+export function formatNumber(n: number): string {
+  return n.toLocaleString(LOCALE);
+}
+
+/** Between folder names in a path: "Work › Clients". */
+export const PATH_SEPARATOR = ' › ';
+
 export function truncate(s: string, max: number): string {
   if (s.length <= max) return s;
   return s.slice(0, Math.max(0, max - 1)).trimEnd() + '…';
 }
 
-/** Rough word count of markdown (code fences and JSON blocks excluded). */
+/** Rough word count of markdown (code fences and JSON blocks excluded, even one still being written). */
 export function countWords(markdown: string): number {
-  const prose = markdown.replace(/```[\s\S]*?```/g, ' ').replace(/[#>*_`|[\]()-]/g, ' ');
+  const prose = markdown.replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/[#>*_`|[\]()-]/g, ' ');
   const words = prose.match(/[\p{L}\p{N}'’]+/gu);
   return words ? words.length : 0;
 }
@@ -59,14 +70,14 @@ export function timeAgo(ts: number, now = Date.now()): string {
   const n = new Date(now);
   const yesterday = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1);
   if (d >= yesterday && d < new Date(n.getFullYear(), n.getMonth(), n.getDate())) return 'Yesterday';
-  if (diff < 6 * day) return d.toLocaleDateString(undefined, { weekday: 'short' });
-  if (d.getFullYear() === n.getFullYear()) return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  if (diff < 6 * day) return d.toLocaleDateString('en-GB', { weekday: 'short' });
+  if (d.getFullYear() === n.getFullYear()) return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function formatDate(ts: number, withTime = false): string {
   const d = new Date(ts);
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -76,7 +87,7 @@ export function formatDate(ts: number, withTime = false): string {
 
 /** 1234 -> "1.2K", 1234567 -> "1.2M". */
 export function compactNumber(n: number): string {
-  return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+  return new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 }
 
 /** Dollars, with sensible precision for tiny API costs. */
@@ -85,7 +96,7 @@ export function formatUsd(n: number): string {
   if (n === 0) return '$0.00';
   if (n < 0.01) return '<$0.01';
   if (n < 1000) return `$${n.toFixed(2)}`;
-  return `$${Math.round(n).toLocaleString()}`;
+  return `$${Math.round(n).toLocaleString('en-GB')}`;
 }
 
 export function formatDuration(ms: number): string {

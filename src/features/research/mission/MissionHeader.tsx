@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft, Coins, Globe, MoreHorizontal, Timer, Users, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, Coins, Globe, MoreHorizontal, Timer, Users, type LucideIcon } from 'lucide-react';
 import type { Job } from '@/types';
 import { Badge, IconButton, Menu, ProgressBar, type MenuItem } from '@/components/ui';
 import { DocCover } from '@/components/Brand';
@@ -18,7 +18,7 @@ export function MissionTopBar({ job, onBack, action, menu }: { job: Job; onBack:
   return (
     <header className={cn('sticky top-0 z-30 pt-safe transition-[background,box-shadow] duration-200', scrolled && `${FROSTED} hairline-b`)}>
       <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-2 px-2 sm:px-4 lg:px-8">
-        <IconButton icon={ArrowLeft} label="Back" onClick={onBack} />
+        <IconButton icon={ChevronLeft} label="Back" onClick={onBack} />
         <div className={cn('flex min-w-0 flex-1 items-center gap-2 transition-[opacity,transform] duration-200', showTitle ? 'opacity-100' : 'pointer-events-none translate-y-1 opacity-0')} aria-hidden={!showTitle}>
           <span className="text-[17px] leading-none" aria-hidden>
             {job.emoji ?? '🔭'}
@@ -112,7 +112,7 @@ export function MissionHero({
             </p>
             <p className="shrink-0 font-semibold text-fg tabular">{Math.round(progress * 100)}%</p>
           </div>
-          <ProgressBar value={progress} className="mt-2" />
+          <ProgressBar label="Research progress" value={progress} className="mt-2" />
           {remaining !== undefined && <p className="mt-1.5 text-[12.5px] text-fg-subtle">{formatRemaining(remaining)}</p>}
         </div>
       )}

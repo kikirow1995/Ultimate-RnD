@@ -76,18 +76,18 @@ export function TrashPage() {
   const empty = async () => {
     if (!trash) return;
     const ok = await confirmDialog({
-      title: 'Empty the Trash?',
+      title: 'Empty the Bin?',
       message: `${describeItems(trash.docs.length, trash.folders.length)} will be deleted for good. This can’t be undone.`,
-      confirmLabel: 'Empty Trash',
+      confirmLabel: 'Empty Bin',
       danger: true,
     });
     if (!ok) return;
     setEmptying(true);
     try {
       await emptyTrash();
-      toast({ title: 'Trash emptied' });
+      toast({ title: 'Bin emptied' });
     } catch (err) {
-      fail('Couldn’t empty the Trash', err);
+      fail('Couldn’t empty the Bin', err);
     } finally {
       setEmptying(false);
     }
@@ -99,14 +99,14 @@ export function TrashPage() {
   return (
     <Page width="reading">
       <PageHeader
-        title="Trash"
+        title="Bin"
         subtitle={
           !trash ? undefined : total ? `${describeItems(trash.docs.length, trash.folders.length)}. Restore anything you still need.` : undefined
         }
         actions={
           total > 0 && (
             <Button variant="danger" size="sm" icon={Trash2} onClick={() => void empty()} loading={emptying}>
-              Empty Trash
+              Empty Bin
             </Button>
           )
         }
@@ -318,7 +318,7 @@ function EmptyTrash() {
         <div className="absolute inset-0 rounded-[26px] bg-accent-gradient opacity-[0.07]" />
         <Trash2 size={32} strokeWidth={1.6} className="text-fg-subtle" aria-hidden />
       </div>
-      <h2 className="text-[18px] font-semibold text-fg">The Trash is empty</h2>
+      <h2 className="text-[18px] font-semibold text-fg">The Bin is empty</h2>
       <p className="mt-1.5 max-w-sm text-[14px] leading-relaxed text-fg-muted">Deleted documents and folders wait here, so you can bring them back if you change your mind.</p>
       <Button variant="secondary" className="mt-6" onClick={() => go(paths.library())}>
         Go to Library

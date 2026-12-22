@@ -133,7 +133,16 @@ Focus: never hard-code `outline-accent` / `ring-accent` for focus. Use the globa
 `:focus-visible` style (`--focus-ring`, ≥ 3:1 in both themes) or
 `outline-[var(--focus-ring)]` / `ring-[var(--focus-ring)]`; don't clip it with
 `overflow-hidden` on the focused element (use `outline-offset` inside, or a ring on an
-inner element).
+inner element). Edges of controls that are only an outline (off switches, sliders) use
+`--control-edge`, which stays ≥ 3:1. In contrast themes (`forced-colors`) backgrounds vanish,
+so a state shown by colour alone also needs a rule in `index.css`.
+
+Groups of options (`role="radiogroup"`) are one Tab stop with arrow keys: use `Segmented`, or
+`radioGroupKeys` and `radioTabIndex` from `@/lib/radioKeys`. `ProgressBar` needs a `label`.
+Bars fixed to the bottom of the screen carry `data-bottom-bar`, so keyboard focus scrolls clear
+of them. F8 moves focus to the newest notification.
+
+`tests/unit/copy.test.ts` checks these wording rules over the whole source.
 
 ## Checking your work
 
@@ -174,7 +183,7 @@ surfaces), `text-on-accent` (text on accent backgrounds), `bg-accent-soft`, `suc
 `--folder-<color>` (see `FOLDER_COLORS`).
 
 **Utilities**: `card` (surface + hairline border + radius + shadow), `glass` (blurred
-translucent bar), `bg-accent-gradient`, `text-gradient`, `text-gradient-animated`, `skeleton`,
+translucent bar), `bg-accent-gradient`, `text-gradient`, `skeleton`,
 `tabular` (tabular numbers), `pt-safe`/`pb-safe`/`pl-safe`/`pr-safe` (safe areas), `pb-tabbar`
 (clears the phone tab bar), `hairline-b`/`hairline-t`, `scrollbar-none`, `no-select`,
 `touch-callout-none`. Animations: `animate-fade-up` (stagger with `style={{animationDelay}}`),

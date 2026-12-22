@@ -4,7 +4,7 @@ import { Download, MoreHorizontal } from 'lucide-react';
 import { go, paths } from '@/app/paths';
 import { FolderGlyph, folderColorVar } from '@/components/Brand';
 import type { MenuItem } from '@/components/ui';
-import { cn, timeAgo } from '@/lib/utils';
+import { cn, formatNumber, timeAgo } from '@/lib/utils';
 import type { Folder } from '@/types';
 import { folderMenuItems } from '../actions';
 import { openImporter } from '../sheets';
@@ -34,8 +34,8 @@ export interface FolderCardProps {
 
 export function folderCountsLabel(stats: Pick<FolderStats, 'totalDocs' | 'subfolderCount'>): string {
   const parts: string[] = [];
-  if (stats.totalDocs) parts.push(`${stats.totalDocs.toLocaleString()} ${stats.totalDocs === 1 ? 'doc' : 'docs'}`);
-  if (stats.subfolderCount) parts.push(`${stats.subfolderCount.toLocaleString()} ${stats.subfolderCount === 1 ? 'folder' : 'folders'}`);
+  if (stats.totalDocs) parts.push(`${formatNumber(stats.totalDocs)} ${stats.totalDocs === 1 ? 'document' : 'documents'}`);
+  if (stats.subfolderCount) parts.push(`${formatNumber(stats.subfolderCount)} ${stats.subfolderCount === 1 ? 'folder' : 'folders'}`);
   return parts.join(' · ') || 'Empty';
 }
 
@@ -113,7 +113,7 @@ function FolderCardImpl({
     </Link>
   );
   const focusRing =
-    'has-[[data-grid-item]:focus-visible]:outline-2 has-[[data-grid-item]:focus-visible]:outline-offset-2 has-[[data-grid-item]:focus-visible]:outline-accent';
+    'has-[[data-grid-item]:focus-visible]:outline-2 has-[[data-grid-item]:focus-visible]:outline-offset-2 has-[[data-grid-item]:focus-visible]:outline-[var(--focus-ring)]';
 
   if (variant === 'row') {
     return (

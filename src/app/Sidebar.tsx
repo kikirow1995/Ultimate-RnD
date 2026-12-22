@@ -7,9 +7,9 @@ import {
   LibraryBig,
   PanelLeftClose,
   PanelLeftOpen,
-  Plus,
   Search,
   Settings2,
+  Sparkles,
   Star,
   Trash2,
   type LucideIcon,
@@ -77,7 +77,7 @@ export function Sidebar() {
   return (
     <aside
       className="fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-w)] flex-col border-r border-line bg-bg-elev/85 backdrop-blur-xl transition-[width] duration-200 lg:flex"
-      aria-label="Main navigation"
+      aria-label="Sidebar"
     >
       <div className={cn('flex h-16 shrink-0 items-center', collapsed ? 'justify-center px-2' : 'justify-between pr-2 pl-4')}>
         {collapsed ? (
@@ -103,7 +103,7 @@ export function Sidebar() {
             collapsed ? 'justify-center' : 'px-3',
           )}
         >
-          <Plus size={18} strokeWidth={2.4} />
+          <Sparkles size={17} strokeWidth={2.2} aria-hidden />
           {!collapsed && <span className="flex-1">New research</span>}
           {!collapsed && <Kbd className="border-white/25 bg-white/15 text-on-accent/90">N</Kbd>}
         </Link>
@@ -116,13 +116,13 @@ export function Sidebar() {
             collapsed ? 'justify-center' : 'px-2.5',
           )}
         >
-          <Search size={16} />
+          <Search size={16} aria-hidden />
           {!collapsed && <span className="flex-1 text-left">Search…</span>}
           {!collapsed && <Kbd>{isMac ? '⌘K' : 'Ctrl K'}</Kbd>}
         </button>
       </div>
 
-      <nav className={cn('flex flex-col gap-0.5', collapsed ? 'px-2' : 'px-3')}>
+      <nav aria-label="Main" className={cn('flex flex-col gap-0.5', collapsed ? 'px-2' : 'px-3')}>
         <NavItem href={paths.home} icon={House} label="Home" navKey="home" collapsed={collapsed} />
         <NavItem href={paths.library()} icon={LibraryBig} label="Library" navKey="library" collapsed={collapsed} />
         <NavItem
@@ -144,7 +144,7 @@ export function Sidebar() {
           }
         />
         <NavItem href={paths.favorites} icon={Star} label="Favourites" navKey="favorites" collapsed={collapsed} />
-        <NavItem href={paths.trash} icon={Trash2} label="Trash" navKey="trash" collapsed={collapsed} />
+        <NavItem href={paths.trash} icon={Trash2} label="Bin" navKey="trash" collapsed={collapsed} />
       </nav>
 
       <div className="mt-4 flex min-h-0 flex-1 flex-col">

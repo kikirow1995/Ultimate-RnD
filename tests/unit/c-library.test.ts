@@ -210,9 +210,9 @@ describe('library index and tree', () => {
     expect(ancestorIds('acme', index.byId)).toEqual(['work', 'clients']);
     expect(ancestorIds('work', index.byId)).toEqual([]);
     expect([...descendantsOf('work', index.children)].sort()).toEqual(['acme', 'archive', 'clients']);
-    expect(pathLabel('acme', index.byId)).toBe('Work / Clients / Acme Corp');
+    expect(pathLabel('acme', index.byId)).toBe('Work › Clients › Acme Corp');
     expect(pathLabel(ROOT_ID, index.byId)).toBe('Library');
-    expect(folderOptions(index).map((o) => o.label)).toEqual(['Personal', 'Work', 'Work / Archive', 'Work / Clients', 'Work / Clients / Acme Corp']);
+    expect(folderOptions(index).map((o) => o.label)).toEqual(['Personal', 'Work', 'Work › Archive', 'Work › Clients', 'Work › Clients › Acme Corp']);
   });
 
   it('flattens visible rows by expansion, and shows search matches with their parents', () => {

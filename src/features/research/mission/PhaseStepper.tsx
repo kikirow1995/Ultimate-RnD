@@ -31,7 +31,7 @@ export function PhaseStepper({ job, className }: { job: Pick<Job, 'status' | 'ph
               />
             )}
             <span className="relative grid size-9 place-items-center">
-              {state === 'current' && <span className="absolute inset-0 animate-pulse-ring rounded-full" aria-hidden />}
+              {state === 'current' && <span className="absolute inset-0 animate-pulse-ring rounded-full border-2 border-accent/60" aria-hidden />}
               <span
                 className={cn(
                   'relative grid size-9 place-items-center rounded-full border-2 transition-[background,border-color,color] duration-300',

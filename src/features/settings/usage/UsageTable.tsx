@@ -6,11 +6,11 @@ import type { UsageGroup } from './aggregate';
 import { formatMoney } from '../format';
 
 const COLUMNS: { label: string; value: (t: UsageTotals) => string }[] = [
-  { label: 'Requests', value: (t) => t.requests.toLocaleString() },
+  { label: 'Requests', value: (t) => t.requests.toLocaleString('en-GB') },
   { label: 'Input', value: (t) => compactNumber(t.inputTokens) },
   { label: 'Output', value: (t) => compactNumber(t.outputTokens) },
   { label: 'Cache', value: (t) => compactNumber(t.cacheReadTokens + t.cacheWriteTokens) },
-  { label: 'Searches', value: (t) => t.webSearches.toLocaleString() },
+  { label: 'Searches', value: (t) => t.webSearches.toLocaleString('en-GB') },
   { label: 'Cost', value: (t) => formatMoney(t.costUsd) },
 ];
 

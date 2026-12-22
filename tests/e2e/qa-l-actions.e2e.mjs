@@ -111,13 +111,13 @@ async function menuOn(page, locator, item) {
   });
 
   await checks.step('desktop: trashing a folder asks first, takes its contents, and Undo restores', async () => {
-    await menuOn(page, folderCard(page, 'fc'), 'Move to Trash');
-    const confirm = page.getByRole('alertdialog').or(page.getByRole('dialog', { name: /Trash/ })).first();
+    await menuOn(page, folderCard(page, 'fc'), 'Move to Bin');
+    const confirm = page.getByRole('alertdialog').or(page.getByRole('dialog', { name: /Bin/ })).first();
     await confirm.waitFor();
-    await confirm.getByRole('button', { name: 'Move to Trash' }).click();
-    await waitToast(page, /Moved “Archive” to the Trash/);
+    await confirm.getByRole('button', { name: 'Move to Bin' }).click();
+    await waitToast(page, /Moved “Archive” to the Bin/);
     expect((await get(app, 'folders', 'fc')).deletedAt && (await get(app, 'docs', 'd5')).deletedAt, 'folder or its doc not trashed');
-    await clickToastAction(page, /Moved “Archive” to the Trash/);
+    await clickToastAction(page, /Moved “Archive” to the Bin/);
     await sleep(500);
     expect(!(await get(app, 'folders', 'fc')).deletedAt && !(await get(app, 'docs', 'd5')).deletedAt, 'Undo did not restore');
   });
@@ -151,9 +151,9 @@ async function menuOn(page, locator, item) {
     await docCard(page, 'd1').click({ modifiers: ['Control'] });
     await docCard(page, 'd2').click({ modifiers: ['Control'] });
     await page.keyboard.press('Delete');
-    await waitToast(page, /Moved 2 documents to the Trash/);
+    await waitToast(page, /Moved 2 documents to the Bin/);
     expect((await get(app, 'docs', 'd2')).deletedAt, 'Delete key did not trash');
-    await clickToastAction(page, /Moved 2 documents to the Trash/);
+    await clickToastAction(page, /Moved 2 documents to the Bin/);
     await sleep(400);
     expect(!(await get(app, 'docs', 'd2')).deletedAt, 'trash Undo');
     await page.keyboard.press('Escape');

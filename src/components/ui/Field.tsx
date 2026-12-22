@@ -1,6 +1,7 @@
 import {
   forwardRef,
   useEffect,
+  useId,
   useImperativeHandle,
   useRef,
   type InputHTMLAttributes,
@@ -10,10 +11,11 @@ import {
 } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { ChevronDown, Minus, Plus } from 'lucide-react';
+import { radioGroupKeys, radioTabIndex } from '@/lib/radioKeys';
 import { cn } from '@/lib/utils';
 
 const control =
-  'w-full rounded-[14px] border border-line bg-surface-2 text-fg placeholder:text-fg-subtle transition-[border-color,box-shadow,background] outline-none dark:focus:border-accent/60 light:focus:border-accent-ink focus:bg-surface focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_16%,transparent)] disabled:opacity-60';
+  'w-full rounded-[14px] border border-line bg-surface-2 text-fg placeholder:text-fg-subtle transition-[border-color,box-shadow,background] outline-none focus:border-[var(--focus-ring)] focus:bg-surface focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_16%,transparent)] disabled:opacity-60';
 
 export function Field({
   label,
@@ -130,17 +132,21 @@ export function Switch({
   className?: string;
   id?: string;
 }) {
+  // Named by its title only; the explanation is a description, so it isn't read out on every press.
+  const ownId = useId();
   const sw = (
     <button
       id={id}
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-labelledby={label ? `${ownId}-t` : undefined}
+      aria-describedby={label && description ? `${ownId}-d` : undefined}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
         'relative inline-flex h-[30px] w-[50px] shrink-0 items-center rounded-full border transition-colors duration-200 disabled:opacity-50',
-        checked ? 'border-transparent bg-accent-gradient' : 'border-line-strong bg-surface-3',
+        checked ? 'border-transparent bg-accent-gradient' : 'border-[var(--control-edge)] bg-surface-3',
       )}
     >
       <span
@@ -155,8 +161,14 @@ export function Switch({
   return (
     <label className={cn('flex cursor-pointer items-center justify-between gap-4', disabled && 'cursor-not-allowed', className)}>
       <span className="min-w-0">
-        <span className="block text-[14.5px] font-medium text-fg">{label}</span>
-        {description && <span className="mt-0.5 block text-[13px] leading-snug text-fg-subtle">{description}</span>}
+        <span id={`${ownId}-t`} className="block text-[14.5px] font-medium text-fg">
+          {label}
+        </span>
+        {description && (
+          <span id={`${ownId}-d`} className="mt-0.5 block text-[13px] leading-snug text-fg-subtle">
+            {description}
+          </span>
+        )}
       </span>
       {sw}
     </label>
@@ -187,10 +199,12 @@ export function Segmented<T extends string>({
   fullWidth?: boolean;
   ariaLabel?: string;
 }) {
+  const values = options.map((o) => o.value);
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
+      onKeyDown={radioGroupKeys(values, value, onChange)}
       className={cn('inline-flex gap-1 rounded-[14px] border border-line bg-surface-2 p-1', fullWidth && 'flex w-full', className)}
     >
       {options.map((o) => {
@@ -202,6 +216,7 @@ export function Segmented<T extends string>({
             type="button"
             role="radio"
             aria-checked={active}
+            tabIndex={radioTabIndex(values, value, o.value)}
             title={o.title}
             onClick={() => onChange(o.value)}
             className={cn(
@@ -292,9 +307,9 @@ export function Slider({
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
       className={cn(
-        'h-2 w-full cursor-pointer appearance-none rounded-full bg-surface-3 outline-none',
-        '[&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_2px_8px_rgba(0,0,0,0.35)]',
-        '[&::-moz-range-thumb]:size-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white',
+        'h-2 w-full cursor-pointer appearance-none rounded-full bg-surface-3 focus-visible:outline-offset-[10px]',
+        '[&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-[var(--control-edge)] [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_2px_8px_rgba(0,0,0,0.35)]',
+        '[&::-moz-range-thumb]:size-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-[var(--control-edge)] [&::-moz-range-thumb]:bg-white',
         className,
       )}
       style={{ background: `linear-gradient(90deg, var(--accent) 0%, var(--accent-2) ${pct}%, var(--surface-3) ${pct}%)` }}

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'wouter';
-import { Activity, House, LibraryBig, Plus, Settings2, type LucideIcon } from 'lucide-react';
+import { Activity, House, LibraryBig, Sparkles, Settings2, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useActiveJobs } from '@/db/hooks';
 import { haptic } from '@/pwa/system';
@@ -67,7 +67,7 @@ export function TabBar() {
             aria-label="New research"
             className="bg-accent-gradient grid size-[50px] -translate-y-1.5 place-items-center rounded-[18px] text-on-accent shadow-glow transition-transform active:scale-95"
           >
-            <Plus size={26} strokeWidth={2.5} />
+            <Sparkles size={24} strokeWidth={2.1} aria-hidden />
           </Link>
         </div>
         <Tab href={paths.activity} icon={Activity} label="Activity" navKey="activity" badge={running} badgeLabel={`${running} running`} />

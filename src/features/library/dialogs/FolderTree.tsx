@@ -134,7 +134,7 @@ export function FolderTreePicker({ rows, query, selected, onSelect, onToggle, ro
         }}
         className={cn(
           'group relative flex h-12 cursor-pointer items-center gap-2 rounded-[12px] pr-3 outline-none transition-colors sm:h-11',
-          'focus-visible:ring-2 focus-visible:ring-accent/70',
+          'focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
           isSel ? 'bg-accent-soft' : 'hover:bg-surface-2',
           st.disabled && 'cursor-not-allowed opacity-40 hover:bg-transparent',
         )}

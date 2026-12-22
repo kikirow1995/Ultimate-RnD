@@ -34,7 +34,7 @@ export function NotFoundPage() {
             )}
           >
             <House size={18} aria-hidden />
-            Go to Home
+            Back to Home
           </Link>
           <Link href={paths.search} className={cn(linkBase, 'border border-line bg-surface-2 text-fg hover:bg-surface-3')}>
             <Search size={18} aria-hidden />

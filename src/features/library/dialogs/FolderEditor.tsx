@@ -6,6 +6,7 @@ import { FOLDER_COLORS, FolderGlyph, folderColorVar } from '@/components/Brand';
 import { Button, Field, Input, Sheet, Textarea } from '@/components/ui';
 import { createFolder, updateFolder } from '@/db/repo';
 import { toast } from '@/stores/ui';
+import { radioGroupKeys, radioTabIndex } from '@/lib/radioKeys';
 import { cn, truncate } from '@/lib/utils';
 import { ROOT_ID, type Folder, type FolderColor } from '@/types';
 import { useFolderIndex } from '../hooks/useLibraryData';
@@ -47,7 +48,7 @@ function EditorDialog({ open, req, folder, index }: { open: boolean; req: Folder
   const glyph = emojiChosen ? emoji : suggestEmoji(name);
   const trimmed = name.trim();
   const duplicate = !!trimmed && siblings.some((f) => f.id !== folder?.id && f.name.trim().toLowerCase() === trimmed.toLowerCase());
-  const where = parentId === ROOT_ID || !index.byId.has(parentId) ? 'At the top of your Library' : `Inside ${pathLabel(parentId, index.byId)}`;
+  const where = parentId === ROOT_ID || !index.byId.has(parentId) ? 'In Library (top level)' : `Inside ${pathLabel(parentId, index.byId)}`;
   const tint = folderColorVar(color);
 
   const chooseEmoji = (value: string) => {
@@ -133,7 +134,7 @@ function EditorDialog({ open, req, folder, index }: { open: boolean; req: Folder
             data-autofocus
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Market research"
+            placeholder="For example: Market research"
             maxLength={80}
             autoComplete="off"
             enterKeyHint="done"
@@ -141,7 +142,12 @@ function EditorDialog({ open, req, folder, index }: { open: boolean; req: Folder
         </Field>
 
         <Field label="Colour">
-          <div role="radiogroup" aria-label="Folder colour" className="grid grid-cols-[repeat(6,32px)] justify-between gap-y-2.5 sm:flex sm:flex-wrap sm:gap-2.5">
+          <div
+            role="radiogroup"
+            aria-label="Folder colour"
+            onKeyDown={radioGroupKeys(FOLDER_COLORS, color, setColor)}
+            className="grid grid-cols-[repeat(6,32px)] justify-between gap-y-2.5 sm:flex sm:flex-wrap sm:gap-2.5"
+          >
             {FOLDER_COLORS.map((c) => {
               const on = c === color;
               return (
@@ -150,10 +156,11 @@ function EditorDialog({ open, req, folder, index }: { open: boolean; req: Folder
                   type="button"
                   role="radio"
                   aria-checked={on}
+                  tabIndex={radioTabIndex(FOLDER_COLORS, color, c)}
                   aria-label={capitalise(c)}
                   title={capitalise(c)}
                   onClick={() => setColor(c)}
-                  className="grid size-8 place-items-center rounded-full text-white transition-transform duration-150 hover:scale-110 active:scale-95"
+                  className="grid size-8 place-items-center rounded-full text-white forced-color-adjust-none transition-transform duration-150 hover:scale-110 active:scale-95"
                   style={{
                     background: folderColorVar(c),
                     boxShadow: on ? `0 0 0 2px var(--surface), 0 0 0 4px ${folderColorVar(c)}` : 'inset 0 0 0 1px rgba(255,255,255,0.12)',

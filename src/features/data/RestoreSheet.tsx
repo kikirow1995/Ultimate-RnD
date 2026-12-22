@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { GitMerge, Replace, type LucideIcon } from 'lucide-react';
 import { Button, Sheet } from '@/components/ui';
+import { radioGroupKeys, radioTabIndex } from '@/lib/radioKeys';
 import { cn, formatDate } from '@/lib/utils';
 import { confirmDialog, toast } from '@/stores/ui';
 import { applyBackup, type InspectedBackup } from './backup';
@@ -24,6 +25,8 @@ const MODES: { id: Mode; icon: LucideIcon; title: string; body: string }[] = [
     body: 'Deletes everything on this device first, then restores the backup exactly, settings included.',
   },
 ];
+
+const MODE_IDS = MODES.map((m) => m.id);
 
 function summaryLine(s: InspectedBackup['summary']): string {
   const parts = [plural(s.docs, 'document'), plural(s.folders, 'folder')];
@@ -101,7 +104,7 @@ export function RestoreSheet({ backup, fileName, onClose }: { backup: InspectedB
             </p>
             <p className="mt-0.5 text-[14.5px] font-medium text-fg">{summaryLine(backup.summary)}</p>
           </div>
-          <div role="radiogroup" aria-label="How to restore" className="flex flex-col gap-2.5">
+          <div role="radiogroup" aria-label="How to restore" onKeyDown={radioGroupKeys(MODE_IDS, mode, setMode)} className="flex flex-col gap-2.5">
             {MODES.map(({ id, icon: Icon, title, body }) => {
               const selected = mode === id;
               return (
@@ -110,6 +113,7 @@ export function RestoreSheet({ backup, fileName, onClose }: { backup: InspectedB
                   type="button"
                   role="radio"
                   aria-checked={selected}
+                  tabIndex={radioTabIndex(MODE_IDS, mode, id)}
                   onClick={() => setMode(id)}
                   disabled={busy}
                   className={cn(

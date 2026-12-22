@@ -63,8 +63,8 @@ export function ConnectStep({ onNext, onExploreSample }: { onNext: () => void; o
           </Button>
         ) : (
           <>
-            <Button variant="secondary" size="lg" icon={BookOpen} onClick={onExploreSample} className="max-sm:px-4 max-sm:text-[14px] sm:order-2">
-              Skip for now — explore the sample first
+            <Button variant="secondary" size="lg" icon={BookOpen} onClick={onExploreSample} className="sm:order-2">
+              Explore the sample first
             </Button>
             <Button variant="ghost" size="md" onClick={onNext} className="sm:order-1">
               Continue without a key

@@ -79,7 +79,7 @@ export function Working({ message, scopeLabel }: { message: string; scopeLabel: 
         </AnimatePresence>
       </div>
       <div className="mt-5 flex w-full max-w-[320px] items-center gap-3">
-        <ProgressBar value={0} indeterminate className="flex-1" />
+        <ProgressBar label="Organising" value={0} indeterminate className="flex-1" />
         <span className="w-10 shrink-0 text-right text-[12.5px] text-fg-subtle tabular">{elapsed}</span>
       </div>
       <p key={tip} className="mt-6 max-w-[340px] text-[13px] leading-relaxed text-fg-subtle animate-fade-up">

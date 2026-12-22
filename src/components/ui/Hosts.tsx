@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, Info, Sparkles, X, XCircle } from 'lucide-react';
 import { useUI, type ToastTone } from '@/stores/ui';
+import { useHotkeys } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
@@ -45,8 +46,19 @@ export function Toaster() {
       if (!active || active === document.body || card?.contains(active)) document.getElementById('main')?.focus({ preventScroll: true });
     });
   };
+  // F8 (the usual key for this) jumps to the latest notification and its buttons.
+  const list = useRef<HTMLDivElement>(null);
+  useHotkeys({
+    f8: () => {
+      const cards = list.current?.querySelectorAll<HTMLElement>('[role="status"]');
+      cards?.[cards.length - 1]?.querySelector<HTMLElement>('button')?.focus();
+    },
+  });
   return (
     <div
+      ref={list}
+      role="region"
+      aria-label="Notifications"
       aria-live="polite"
       className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+10px)] z-[100] flex flex-col items-center gap-2 px-3 lg:top-auto lg:right-6 lg:bottom-6 lg:left-auto lg:items-end"
     >

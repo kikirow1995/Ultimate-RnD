@@ -2,7 +2,7 @@
  * Library QA: Trash, tags and favourites. Trashed documents and folders (with their
  * contents) disappear from search, Home, the sidebar tree, tag and favourites pages; restore
  * puts them back where they were (or at the top level when the parent is gone); delete forever
- * and Empty Trash ask first.
+ * and Empty Bin ask first.
  *
  *   node tests/e2e/qa-l-trash.e2e.mjs
  */
@@ -55,8 +55,8 @@ for (const [device, theme] of [
   await page.getByRole('heading', { name: 'Library', level: 1 }).waitFor();
 
   await checks.step(`${tag}: a trashed document leaves search, Home, tags and favourites`, async () => {
-    await menuOn(page, docCard(page, 'l1'), 'Move to Trash');
-    await waitToast(page, /Moved “Loose idea zebra” to the Trash/);
+    await menuOn(page, docCard(page, 'l1'), 'Move to Bin');
+    await waitToast(page, /Moved “Loose idea zebra” to the Bin/);
     for (const path of ['/favorites', '/tags/idea', '/']) {
       await app.go(path);
       // Home shows only the few latest documents: wait for any of them.
@@ -74,9 +74,9 @@ for (const [device, theme] of [
 
   await checks.step(`${tag}: a trashed folder takes its contents and leaves the tree and search`, async () => {
     await app.go('/library');
-    await menuOn(page, folderCard(page, 'T'), 'Move to Trash');
-    await confirm(page, 'Move to Trash');
-    await waitToast(page, /Moved “Taxes” to the Trash/);
+    await menuOn(page, folderCard(page, 'T'), 'Move to Bin');
+    await confirm(page, 'Move to Bin');
+    await waitToast(page, /Moved “Taxes” to the Bin/);
     const gone = await app.db((db) => Promise.all(['T', 'T1'].map((i) => db.folders.get(i)).concat(['t1', 't2'].map((i) => db.docs.get(i)))));
     expect(gone.every((x) => x.deletedAt), 'folder contents not trashed');
     if (device === 'desktop') {
@@ -104,12 +104,12 @@ for (const [device, theme] of [
   await checks.step(`${tag}: a folder whose parent was deleted forever comes back at the top level`, async () => {
     await app.go('/library/P');
     await page.getByRole('heading', { name: /Parents/, level: 1 }).waitFor();
-    await menuOn(page, folderCard(page, 'C'), 'Move to Trash');
-    await confirm(page, 'Move to Trash');
-    await waitToast(page, /Moved “Children” to the Trash/);
+    await menuOn(page, folderCard(page, 'C'), 'Move to Bin');
+    await confirm(page, 'Move to Bin');
+    await waitToast(page, /Moved “Children” to the Bin/);
     await app.go('/library');
-    await menuOn(page, folderCard(page, 'P'), 'Move to Trash');
-    await waitToast(page, /Moved “Parents” to the Trash/);
+    await menuOn(page, folderCard(page, 'P'), 'Move to Bin');
+    await waitToast(page, /Moved “Parents” to the Bin/);
     await app.go('/trash');
     await page.getByRole('button', { name: 'Delete “Parents” forever' }).click();
     await confirm(page, 'Delete forever');
@@ -123,19 +123,19 @@ for (const [device, theme] of [
     expect(c1 && !c1.deletedAt && c1.folderId === 'C', 'its document did not come back with it');
   });
 
-  await checks.step(`${tag}: delete forever and Empty Trash ask first`, async () => {
+  await checks.step(`${tag}: delete forever and Empty Bin ask first`, async () => {
     await page.getByRole('button', { name: 'Delete “Loose idea zebra” forever' }).click();
     await confirm(page, 'Delete forever');
     await waitToast(page, /Deleted forever/);
     expect(!(await get(app, 'docs', 'l1')), 'doc not deleted');
     await app.go('/library');
-    await menuOn(page, docCard(page, 'l2'), 'Move to Trash');
-    await waitToast(page, /Moved “Keeper” to the Trash/);
+    await menuOn(page, docCard(page, 'l2'), 'Move to Bin');
+    await waitToast(page, /Moved “Keeper” to the Bin/);
     await app.go('/trash');
-    await page.getByRole('button', { name: 'Empty Trash' }).first().click();
-    await confirm(page, 'Empty Trash');
-    await waitToast(page, /Trash emptied/);
-    expect(!(await get(app, 'docs', 'l2')), 'Empty Trash left the doc');
+    await page.getByRole('button', { name: 'Empty Bin' }).first().click();
+    await confirm(page, 'Empty Bin');
+    await waitToast(page, /Bin emptied/);
+    expect(!(await get(app, 'docs', 'l2')), 'Empty Bin left the doc');
     await sleep(300);
     await app.shotTo(`trash-empty-${tag}`);
   });

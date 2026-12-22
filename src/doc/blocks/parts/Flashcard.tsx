@@ -72,7 +72,7 @@ export function Flashcard({ front, back, flipped, cardKey, dir, below, calm, coa
           aria-roledescription="flashcard"
           aria-label={label}
           className={cn(
-            'grid rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+            'grid rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
             !calm && 'transition-transform duration-500 ease-[cubic-bezier(0.2,0.75,0.25,1)] [transform-style:preserve-3d]',
             flipped && !calm && '[transform:rotateY(180deg)]',
           )}

@@ -53,7 +53,7 @@ function metadataDescription(m: ReviewProps['metadata']): string {
 function Stat({ n, label }: { n: number; label: string }) {
   return (
     <div className={cn('rounded-[16px] border border-line bg-surface-2/50 px-3.5 py-3', !n && 'opacity-55')}>
-      <div className="font-display text-[26px] leading-none text-fg tabular">{n.toLocaleString()}</div>
+      <div className="font-display text-[26px] leading-none text-fg tabular">{n.toLocaleString('en-GB')}</div>
       <div className="mt-1.5 text-[12.5px] leading-tight text-fg-subtle">{label}</div>
     </div>
   );

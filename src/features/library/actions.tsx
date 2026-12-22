@@ -33,7 +33,7 @@ export interface DocMenuContext {
   onOpen?: () => void;
   /** Leave out "Open" (e.g. on the document page itself). */
   hideOpen?: boolean;
-  /** Called after the document went to the Trash (e.g. to leave its page). */
+  /** Called after the document went to the Bin (e.g. to leave its page). */
   onTrashed?: () => void;
 }
 
@@ -61,7 +61,7 @@ export function docMenuItems(doc: Doc, ctx: DocMenuContext): MenuItem[] {
   items.push(
     { type: 'separator' },
     {
-      label: 'Move to Trash',
+      label: 'Move to Bin',
       icon: Trash2,
       danger: true,
       onSelect: () => void trashItems({ docIds: [doc.id], folderIds: [] }).then((ok) => ok && ctx.onTrashed?.()),
@@ -74,7 +74,7 @@ export interface FolderMenuContext {
   navigate: (to: string) => void;
   /** Leave out "Open" (e.g. in the folder's own page header). */
   hideOpen?: boolean;
-  /** Called after the folder went to the Trash (e.g. to leave its page). */
+  /** Called after the folder went to the Bin (e.g. to leave its page). */
   onTrashed?: () => void;
 }
 
@@ -91,7 +91,7 @@ export function folderMenuItems(folder: Folder, ctx: FolderMenuContext): MenuIte
     { label: 'Import files here', icon: Upload, onSelect: () => openImporter({ folderId: folder.id }) },
     { type: 'separator' },
     {
-      label: 'Move to Trash',
+      label: 'Move to Bin',
       icon: Trash2,
       danger: true,
       onSelect: () => void trashItems({ docIds: [], folderIds: [folder.id] }).then((ok) => ok && ctx.onTrashed?.()),

@@ -30,7 +30,7 @@ export function TopBar() {
 /** Greeting, what's happening right now, and the research box, over a slow aurora. */
 export function Hero({ active, unseen }: { active: Job[]; unseen: Job[] }) {
   const now = useNow(60_000);
-  const date = new Date(now).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = new Date(now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <section aria-label="Start research" className="relative isolate pt-3 sm:pt-6 lg:pt-12">

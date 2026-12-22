@@ -148,7 +148,7 @@ export function BudgetCard({ spent }: { spent: number | undefined }) {
   const amount = spent ?? 0;
   const level = budgetLevel(amount, budget);
   const projected = projectMonthEnd(amount);
-  const month = new Date().toLocaleDateString(undefined, { month: 'long' });
+  const month = new Date().toLocaleDateString('en-GB', { month: 'long' });
   const status = level === 'off' ? null : STATUS[level];
   const ratio = budget > 0 ? amount / budget : 0;
 

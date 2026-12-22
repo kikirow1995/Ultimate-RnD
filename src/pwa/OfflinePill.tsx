@@ -1,6 +1,6 @@
 /**
- * A small glass pill at the top of the screen while the device is offline: reading works,
- * research needs a connection. Shows "Back online" briefly when the connection returns.
+ * A small glass pill while the device is offline (at the top on phones, at the bottom on larger
+ * screens, clear of each page's own buttons): reading works, research needs a connection. Shows "Back online" briefly when the connection returns.
  * After a few seconds it shrinks to "Offline" so it never sits on top of page controls for long
  * (tap, or hover with a mouse, to read the details again).
  */
@@ -43,8 +43,11 @@ export function OfflinePill({ forceOffline }: { forceOffline?: boolean } = {}) {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-4 lg:left-[var(--sidebar-w,0px)]"
-      style={{ top: 'calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 10px)' }}
+      className={cn(
+        'pointer-events-none fixed inset-x-0 z-[60] flex justify-center px-4 lg:top-auto lg:bottom-6 lg:left-[var(--sidebar-w,0px)]',
+        // Phones and tablets: under the top bar while it spells things out, between the bar's buttons once it is small.
+        showText ? 'top-[calc(var(--safe-top)+60px)]' : 'top-[calc(var(--safe-top)+10px)]',
+      )}
       role="status"
       aria-live="polite"
     >

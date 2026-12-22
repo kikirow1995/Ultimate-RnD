@@ -5,7 +5,8 @@ import { go, paths } from '@/app/paths';
 import { getApiKey } from '@/stores/apiKey';
 import { getSettings, useSettings } from '@/stores/settings';
 import { useUI } from '@/stores/ui';
-import { TEMPLATES } from '@/lib/templates';
+import { radioGroupKeys, radioTabIndex } from '@/lib/radioKeys';
+import { TEMPLATES, TEMPLATE_IDS } from '@/lib/templates';
 import { useModelInfo } from '@/lib/modelsLive';
 import { cn } from '@/lib/utils';
 import { haptic } from '@/pwa/system';
@@ -88,7 +89,7 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
         className,
       )}
     >
-      <div className="rounded-[25px] bg-surface">
+      <div className="rounded-[25px] bg-surface forced-colors:border">
         <div className="relative">
           <label htmlFor="quick-research" className="sr-only">
             What do you want to research?
@@ -126,6 +127,7 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
           className="mt-2 flex gap-1.5 overflow-x-auto px-4 pr-10 pb-1 scrollbar-none [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)] sm:px-5 sm:pr-12"
           role="radiogroup"
           aria-label="Template"
+          onKeyDown={radioGroupKeys(TEMPLATE_IDS, templateId, setTemplateId)}
         >
           {TEMPLATES.map((t) => {
             const on = t.id === templateId;
@@ -135,6 +137,7 @@ export function QuickResearchBox({ autoFocus, className }: { autoFocus?: boolean
                 type="button"
                 role="radio"
                 aria-checked={on}
+                tabIndex={radioTabIndex(TEMPLATE_IDS, templateId, t.id)}
                 onClick={() => setTemplateId(t.id)}
                 title={t.tagline}
                 className={cn(

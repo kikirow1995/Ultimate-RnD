@@ -55,17 +55,18 @@ export function ProgressRing({
   );
 }
 
-export function ProgressBar({ value, className, indeterminate }: { value: number; className?: string; indeterminate?: boolean }) {
+export function ProgressBar({ value, label, className, indeterminate }: { value: number; /** What is progressing, for screen readers. */ label: string; className?: string; indeterminate?: boolean }) {
   return (
     <div
       className={cn('relative h-1.5 w-full overflow-hidden rounded-full bg-surface-3', className)}
       role="progressbar"
+      aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : Math.round(value * 100)}
     >
       <div
-        className={cn('absolute inset-y-0 left-0 rounded-full bg-accent-gradient', indeterminate && 'animate-shimmer')}
+        className={cn('absolute inset-y-0 left-0 rounded-full bg-accent-gradient', indeterminate && 'animate-indeterminate')}
         style={{
           width: indeterminate ? '40%' : `${Math.max(2, Math.min(100, value * 100))}%`,
           transition: 'width 600ms cubic-bezier(0.16,1,0.3,1)',

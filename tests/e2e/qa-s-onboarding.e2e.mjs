@@ -134,7 +134,7 @@ try {
     await page.getByRole('button', { name: 'Get started' }).click();
     await heading(page, 'Connect Claude');
     await app.shotTo('onboarding-desktop-light-2-connect');
-    await page.getByRole('button', { name: /explore the sample first/ }).click();
+    await page.getByRole('button', { name: 'Explore the sample first' }).click();
     await page.waitForFunction(() => location.hash.startsWith('#/doc/'), null, { timeout: 15_000 });
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('urnd-settings')).state.onboarded === true), 'sample path completes onboarding');
     expect(!app.errors.length, `errors: ${app.errors.join('\n')}`);

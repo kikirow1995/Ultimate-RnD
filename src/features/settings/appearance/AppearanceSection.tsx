@@ -38,7 +38,7 @@ function AccentPicker({ value, onChange }: { value: AccentId; onChange: (id: Acc
             className="group flex flex-col items-center gap-2 rounded-xl py-1"
           >
             <span
-              className="grid size-11 place-items-center rounded-full transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
+              className="grid size-11 place-items-center rounded-full forced-color-adjust-none transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
               style={{
                 background: `linear-gradient(135deg, ${a.from}, ${a.to})`,
                 boxShadow: selected ? `0 0 0 3px var(--surface), 0 0 0 5px ${a.from}, 0 8px 22px -8px ${a.to}` : `0 4px 14px -8px ${a.to}`,

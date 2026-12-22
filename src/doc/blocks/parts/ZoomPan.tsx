@@ -229,7 +229,7 @@ export const ZoomPan = forwardRef<ZoomPanHandle, Props>(function ZoomPan({ svg, 
       className={cn(
         // Position (and so size) comes from `className`, e.g. "absolute inset-0".
         'cursor-grab touch-none overflow-hidden outline-none select-none data-[dragging]:cursor-grabbing',
-        'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
+        'focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-inset',
         className,
       )}
     >

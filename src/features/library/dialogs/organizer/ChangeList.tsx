@@ -38,13 +38,13 @@ function Group({ group, onToggle, onGroup }: { group: PlanChoiceGroup; onToggle:
         <h4 id={headingId} className="text-[12px] font-semibold tracking-wide text-fg-subtle uppercase">
           {group.title}{' '}
           <span className="font-normal tabular">
-            {on === group.items.length ? group.items.length.toLocaleString() : `${on.toLocaleString()} of ${group.items.length.toLocaleString()}`}
+            {on === group.items.length ? group.items.length.toLocaleString('en-GB') : `${on.toLocaleString('en-GB')} of ${group.items.length.toLocaleString('en-GB')}`}
           </span>
         </h4>
         <button
           type="button"
           onClick={() => onGroup(group, allOn)}
-          className="rounded-md px-1.5 py-0.5 text-[12.5px] font-medium text-accent-ink outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent"
+          className="rounded-md px-1.5 py-0.5 text-[12.5px] font-medium text-accent-ink outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
         >
           {allOn ? 'Untick all' : 'Tick all'}
           <span className="sr-only"> {group.title.toLowerCase()}</span>
@@ -57,7 +57,7 @@ function Group({ group, onToggle, onGroup }: { group: PlanChoiceGroup; onToggle:
       </div>
       {group.items.length > ROW_CAP && !showAll && (
         <button type="button" onClick={() => setShowAll(true)} className="px-2.5 py-1.5 text-[12.5px] font-medium text-accent-ink hover:underline">
-          Show {(group.items.length - ROW_CAP).toLocaleString()} more
+          Show {(group.items.length - ROW_CAP).toLocaleString('en-GB')} more
         </button>
       )}
     </section>
@@ -74,7 +74,7 @@ function Row({ item, onToggle }: { item: PlanChoice; onToggle: (key: string) => 
       disabled={blocked}
       onClick={() => onToggle(item.key)}
       className={cn(
-        'flex min-h-12 w-full items-center gap-3 rounded-[12px] px-2.5 py-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent',
+        'flex min-h-12 w-full items-center gap-3 rounded-[12px] px-2.5 py-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
         blocked ? 'cursor-not-allowed opacity-60' : 'hover:bg-surface-2',
       )}
     >

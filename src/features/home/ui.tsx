@@ -36,7 +36,8 @@ export function Section({
   );
 }
 
-export function SeeAll({ href, label = 'See all' }: { href: string; label?: string }) {
+/** "Open Library ›": where a section carries on. The label says where, so it makes sense on its own. */
+export function SeeAll({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}

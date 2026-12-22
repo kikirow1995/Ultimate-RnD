@@ -67,7 +67,7 @@ function Tile({ icon: Icon, label, value, note, href, children }: { icon: Lucide
 const FILL = { none: 'bg-accent', ok: 'bg-accent', warn: 'bg-warning', over: 'bg-danger' } as const;
 
 /** Money for the tiles: cents below $1,000 ("$14.80"), whole budgets without them ("$20"). */
-const money = (n: number) => (n >= 1000 ? `$${Math.round(n).toLocaleString()}` : Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
+const money = (n: number) => (n >= 1000 ? `$${Math.round(n).toLocaleString('en-GB')}` : Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`);
 const spent = (n: number) => (n >= 1000 ? money(n) : `$${n.toFixed(2)}`);
 
 function SpendTile({ spend, budget }: { spend: number | undefined; budget: number }) {

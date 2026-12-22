@@ -48,7 +48,7 @@ function EraseSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
 
   const items = [
     counts
-      ? `${plural(counts.docs, 'document')} and ${plural(counts.folders, 'folder')}${counts.trashed ? `, plus ${plural(counts.trashed, 'document')} in the trash` : ''}`
+      ? `${plural(counts.docs, 'document')} and ${plural(counts.folders, 'folder')}${counts.trashed ? `, plus ${plural(counts.trashed, 'document')} in the Bin` : ''}`
       : 'All documents and folders',
     'Versions, chats and research history',
     'Usage history and settings',

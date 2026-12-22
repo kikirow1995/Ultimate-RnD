@@ -42,7 +42,7 @@ export function DocRail({ kind, docs, pathOf, step }: { kind: 'pinned' | 'favour
       icon={pinned ? Pin : Star}
       step={step}
       action={
-        pinned ? <ExpandToggle count={docs.length} expanded={expanded} onToggle={() => setExpanded(!expanded)} /> : <SeeAll href={paths.favorites} />
+        pinned ? <ExpandToggle count={docs.length} expanded={expanded} onToggle={() => setExpanded(!expanded)} /> : <SeeAll href={paths.favorites} label="See all favourites" />
       }
     >
       <Rail expanded={expanded}>
@@ -77,7 +77,7 @@ export function RecentDocuments({ docs, pathOf, small, step }: { docs: Doc[]; pa
   const columns = columnsFor(width);
   if (!docs.length) return null;
   return (
-    <Section title={small ? 'Your documents' : 'Recent documents'} icon={Clock3} step={step} action={<SeeAll href={paths.library()} label="Library" />}>
+    <Section title={small ? 'Your documents' : 'Recent documents'} icon={Clock3} step={step} action={<SeeAll href={paths.library()} label="Open Library" />}>
       {wide ? (
         <div ref={ref} className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {docs.slice(0, fullRows(docs.length, columns)).map((doc, i) => (

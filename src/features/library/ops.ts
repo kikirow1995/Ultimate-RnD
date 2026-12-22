@@ -117,10 +117,10 @@ export async function moveItems(items: Items, targetId: ID): Promise<boolean> {
   }
 }
 
-/* ───────────── Trash ───────────── */
+/* ───────────── Bin ───────────── */
 
 /**
- * Move items to the Trash with an Undo toast. Folders that still contain something ask
+ * Move items to the Bin with an Undo toast. Folders that still contain something ask
  * for confirmation first. Resolves true when items were trashed.
  */
 export async function trashItems(items: Items, opts: { confirm?: boolean } = {}): Promise<boolean> {
@@ -146,9 +146,9 @@ export async function trashItems(items: Items, opts: { confirm?: boolean } = {})
         const one = folderIds.length === 1 && !docs.length;
         const name = one ? quoted(all.find((f) => f.id === folderIds[0])?.name ?? 'this folder') : 'these items';
         const ok = await confirmDialog({
-          title: `Move ${name} to the Trash?`,
-          message: `${one ? 'It contains' : 'They contain'} ${describeItems(inside, subfolders)}. Everything inside goes to the Trash too, and you can restore it from there.`,
-          confirmLabel: 'Move to Trash',
+          title: `Move ${name} to the Bin?`,
+          message: `${one ? 'It contains' : 'They contain'} ${describeItems(inside, subfolders)}. Everything inside goes to the Bin too, and you can restore it from there.`,
+          confirmLabel: 'Move to Bin',
           danger: true,
         });
         if (!ok) return false;
@@ -162,7 +162,7 @@ export async function trashItems(items: Items, opts: { confirm?: boolean } = {})
     const what =
       count === 1 ? quoted(docs[0]?.title ?? all.find((f) => f.id === folderIds[0])?.name ?? '') : describeItems(docs.length, folderIds.length);
     toast({
-      title: `Moved ${what} to the Trash`,
+      title: `Moved ${what} to the Bin`,
       action: {
         label: 'Undo',
         onClick: () =>
@@ -173,7 +173,7 @@ export async function trashItems(items: Items, opts: { confirm?: boolean } = {})
     });
     return true;
   } catch (err) {
-    fail('Couldn’t move to the Trash', err);
+    fail('Couldn’t move to the Bin', err);
     return false;
   }
 }
@@ -291,7 +291,7 @@ export async function addTag(docIds: ID[]): Promise<boolean> {
     title: many ? `Tag ${docIds.length} documents` : 'Add a tag',
     message: 'Tags group related documents across folders.',
     label: 'Tag',
-    placeholder: 'e.g. climate',
+    placeholder: 'For example: climate',
     confirmLabel: 'Add tag',
   });
   const tag = normalizeTag(raw ?? '');

@@ -4,7 +4,7 @@ import { AlertCircle, Clock3, FileDown, Link2, MoreHorizontal, NotebookPen, Pin,
 import { go, paths } from '@/app/paths';
 import { DocCover } from '@/components/Brand';
 import type { MenuItem } from '@/components/ui';
-import { cn, timeAgo } from '@/lib/utils';
+import { cn, PATH_SEPARATOR, timeAgo } from '@/lib/utils';
 import type { Doc } from '@/types';
 import { docMenuItems } from './actions';
 import { setFavorite } from './ops';
@@ -204,7 +204,7 @@ function DocCardImpl({
   );
   const root = cn(
     'group/card relative no-select touch-callout-none animate-fade-up',
-    'has-[[data-grid-item]:focus-visible]:outline-2 has-[[data-grid-item]:focus-visible]:outline-offset-2 has-[[data-grid-item]:focus-visible]:outline-accent',
+    'has-[[data-grid-item]:focus-visible]:outline-2 has-[[data-grid-item]:focus-visible]:outline-offset-2 has-[[data-grid-item]:focus-visible]:outline-[var(--focus-ring)]',
     drag.dragging && 'opacity-45',
   );
   const menuEl = <LazyMenu menu={menu} onClose={closeMenu} title={doc.title} />;
@@ -353,7 +353,7 @@ function DocCardImpl({
             {folderLabel && (
               // Cards are narrow: name the folder itself and keep the full path for the tooltip.
               <span className="max-w-[55%] shrink-0 truncate text-fg-muted" title={folderLabel}>
-                {folderLabel.split(' / ').pop()}
+                {folderLabel.split(PATH_SEPARATOR).pop()}
               </span>
             )}
             <GridMeta doc={doc} brief={!!folderLabel} />

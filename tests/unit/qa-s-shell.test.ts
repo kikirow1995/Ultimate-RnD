@@ -82,7 +82,7 @@ describe('document titles', () => {
     expect(documentTitle('/search')).toBe(`Search · ${APP_NAME}`);
     expect(documentTitle('/new')).toBe(`New research · ${APP_NAME}`);
     expect(documentTitle('/favorites')).toBe(`Favourites · ${APP_NAME}`);
-    expect(documentTitle('/trash')).toBe(`Trash · ${APP_NAME}`);
+    expect(documentTitle('/trash')).toBe(`Bin · ${APP_NAME}`);
     expect(documentTitle('/welcome')).toBe(`Welcome · ${APP_NAME}`);
     expect(documentTitle('/settings')).toBe(`Settings · ${APP_NAME}`);
     expect(documentTitle('/settings/usage')).toBe(`Usage & spending · Settings · ${APP_NAME}`);

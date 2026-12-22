@@ -98,7 +98,7 @@ const zipTime = (ts: number) => new Date(Math.min(Math.max(ts, Date.UTC(1980, 0,
 
 function readme(exportedAt: Date): string {
   return [
-    `Ultimate R&D backup — ${exportedAt.toLocaleString()}`,
+    `Ultimate R&D backup — ${exportedAt.toLocaleString('en-GB')}`,
     '',
     'library.json   Everything needed to restore: documents, folders, versions, chats,',
     '               research history and settings. Restore it in Ultimate R&D under',

@@ -5,9 +5,10 @@ import { Input } from '@/components/ui';
 import { FolderGlyph } from '@/components/Brand';
 import { useFolders } from '@/db/hooks';
 import { folderPathLabel } from '@/db/repo';
+import { radioGroupKeys } from '@/lib/radioKeys';
 import { cn } from '@/lib/utils';
 import { FolderPickerSheet } from './FolderPickerSheet';
-import { SectionHeading, optionCard, radioKeyDown } from './parts';
+import { SectionHeading, optionCard } from './parts';
 
 type Mode = Destination['mode'];
 
@@ -52,7 +53,6 @@ function FolderButton({ folderId, caption, onClick }: { folderId: ID; caption: s
 
 /** Where the finished document goes: auto-filed, an existing folder, or a new one. */
 export function DestinationPicker({ value, onChange, error }: { value: Destination; onChange: (d: Destination) => void; error?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
   const [picker, setPicker] = useState<'folder' | 'parent' | null>(null);
   const lastFolder = useRef<ID>(value.mode === 'folder' ? value.folderId : ROOT_ID);
   const lastNew = useRef<{ parentId: ID; name: string }>(value.mode === 'new-folder' ? value : { parentId: ROOT_ID, name: '' });
@@ -79,7 +79,7 @@ export function DestinationPicker({ value, onChange, error }: { value: Destinati
   return (
     <section id="destination" className="animate-fade-up scroll-mt-24" style={{ animationDelay: '180ms' }}>
       <SectionHeading id="destination-heading" title="Where should it go?" />
-      <div ref={ref} role="radiogroup" aria-labelledby="destination-heading" onKeyDown={radioKeyDown(MODES, value.mode, setMode, ref)} className="grid grid-cols-3 gap-2">
+      <div role="radiogroup" aria-labelledby="destination-heading" onKeyDown={radioGroupKeys(MODES, value.mode, setMode)} className="grid grid-cols-3 gap-2">
         {OPTIONS.map(({ mode, label, icon: Icon }) => {
           const selected = value.mode === mode;
           return (

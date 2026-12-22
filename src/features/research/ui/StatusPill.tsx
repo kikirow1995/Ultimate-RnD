@@ -46,11 +46,8 @@ export function StatusPill({ status, size = 'md', className }: { status: JobStat
     >
       {live && (
         <span
-          className="pointer-events-none absolute inset-0 animate-shimmer bg-no-repeat opacity-70"
-          style={{
-            backgroundImage: 'linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent) 22%, transparent), transparent)',
-            backgroundSize: '120px 100%',
-          }}
+          className="pointer-events-none absolute inset-0 animate-shimmer opacity-70"
+          style={{ backgroundImage: 'linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent) 22%, transparent), transparent)' }}
           aria-hidden
         />
       )}

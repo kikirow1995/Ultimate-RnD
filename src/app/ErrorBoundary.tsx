@@ -42,8 +42,8 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.props.inline) {
       return (
         <div className="my-4 flex items-center gap-3 rounded-xl border border-line bg-danger-soft px-4 py-3 text-[13px] text-fg-muted">
-          <TriangleAlert size={16} className="shrink-0 text-danger" />
-          <span className="min-w-0 flex-1">This part could not be displayed.</span>
+          <TriangleAlert size={16} className="shrink-0 text-danger" aria-hidden />
+          <span className="min-w-0 flex-1">This part couldn’t be displayed.</span>
           <button type="button" className="font-medium text-fg underline-offset-2 hover:underline" onClick={() => this.setState({ error: null })}>
             Retry
           </button>
@@ -53,7 +53,7 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <div className="mx-auto flex min-h-[70dvh] max-w-md flex-col items-center justify-center px-6 text-center">
         <div className="mb-5 grid size-14 place-items-center rounded-2xl bg-danger-soft text-danger">
-          <TriangleAlert size={26} />
+          <TriangleAlert size={26} aria-hidden />
         </div>
         <h1 className="font-display text-2xl font-medium text-fg">
           {offline ? 'You’re offline' : chunkError ? 'An update is ready' : 'Something went wrong'}
@@ -66,9 +66,12 @@ export class ErrorBoundary extends Component<Props, State> {
               : 'This screen hit an unexpected error. Your library is safe.'}
         </p>
         {!chunkError && (
-          <pre className="mt-4 max-h-32 w-full overflow-auto rounded-lg bg-surface-2 p-3 text-left font-mono text-[11px] text-fg-subtle">
-            {error.message}
-          </pre>
+          <details className="mt-4 w-full text-left">
+            <summary className="mx-auto w-fit cursor-pointer rounded-md px-2 py-1 text-[13px] text-fg-subtle hover:text-fg">Technical details</summary>
+            <pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap text-fg-subtle">
+              {`${error.name}: ${error.message}`}
+            </pre>
+          </details>
         )}
         <div className="mt-6 flex gap-2">
           {!chunkError && (

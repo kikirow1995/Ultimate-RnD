@@ -57,7 +57,7 @@ export function pageTitle(location: string, names: TitleNames = {}): string | nu
       if (!second) return 'Settings';
       return second in SETTINGS_TITLES ? `${SETTINGS_TITLES[second as SettingsSection]} · Settings` : 'Settings';
     case 'trash':
-      return second ? null : 'Trash';
+      return second ? null : 'Bin';
     case 'favorites':
       return second ? null : 'Favourites';
     case 'tags':

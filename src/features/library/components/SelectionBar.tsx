@@ -74,6 +74,7 @@ export function SelectionBar({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.98 }}
           transition={{ type: 'spring', damping: 30, stiffness: 420 }}
+          data-bottom-bar
           className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+12px)] z-50 flex justify-center px-3 lg:bottom-6 lg:left-[var(--sidebar-w)]"
         >
           <div
@@ -121,7 +122,7 @@ export function SelectionBar({
               </>
             )}
             {canOrganize && <Action icon={Sparkles} label="Organise" onClick={onOrganize} disabled={count < 2} />}
-            <Action icon={Trash2} label="Trash" onClick={onTrash} disabled={!count} danger />
+            <Action icon={Trash2} label="Bin" onClick={onTrash} disabled={!count} danger />
           </div>
         </motion.div>
       )}

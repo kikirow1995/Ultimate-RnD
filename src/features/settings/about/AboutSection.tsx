@@ -46,6 +46,7 @@ export function shortcutGroups(): { title: string; footer?: string; items: Short
         { label: 'New research', keys: ['N'] },
         { label: 'Research what you typed in search, straight away', keys: [mod, '↵'] },
         { label: 'Close a sheet or dialog', keys: ['Esc'] },
+        { label: 'Go to the latest notification', keys: ['F8'] },
       ],
     },
     {
@@ -65,7 +66,7 @@ export function shortcutGroups(): { title: string; footer?: string; items: Short
       title: 'In the library',
       items: [
         { label: 'Select everything shown', keys: [mod, 'A'] },
-        { label: 'Move the selection to Trash', keys: ['Delete'] },
+        { label: 'Move the selection to the Bin', keys: ['Delete'] },
         { label: 'Leave selection', keys: ['Esc'] },
       ],
     },

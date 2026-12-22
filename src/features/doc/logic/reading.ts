@@ -36,6 +36,6 @@ export function shouldSaveProgress(previous: number | undefined, next: number): 
 export function formatWordDelta(before: number, after: number): string {
   const d = after - before;
   if (d === 0) return 'Same length';
-  const n = Math.abs(d).toLocaleString('en-US');
+  const n = Math.abs(d).toLocaleString('en-GB');
   return `${d > 0 ? '+' : '−'}${n} ${Math.abs(d) === 1 ? 'word' : 'words'}`;
 }

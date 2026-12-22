@@ -53,7 +53,7 @@ function ProgressDots({ step, reached, onSelect }: { step: number; reached: numb
               aria-current={i === step ? 'step' : undefined}
               aria-label={`Step ${i + 1} of ${STEP_LABELS.length}: ${label}`}
               onClick={() => onSelect(i)}
-              className="grid h-8 place-items-center px-[3px] disabled:cursor-default"
+              className="grid h-11 min-w-6 place-items-center px-[3px] disabled:cursor-default"
             >
               <span
                 className={cn(

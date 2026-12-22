@@ -79,7 +79,7 @@ function DocLayout({ doc }: { doc: Doc }) {
   );
 }
 
-/** A document that exists and is not in the Trash. */
+/** A document that exists and is not in the Bin. */
 export function DocScreen({ doc }: { doc: Doc }) {
   // A brand-new empty note opens straight into the editor.
   const [startInEditor] = useState(() => doc.kind === 'note' && !doc.content.trim() && Date.now() - doc.createdAt < 60_000);

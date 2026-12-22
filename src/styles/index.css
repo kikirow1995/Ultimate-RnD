@@ -58,9 +58,9 @@
   --animate-breathe: breathe 2.4s ease-in-out infinite;
   --animate-spin-slow: spin 9s linear infinite;
   --animate-pulse-ring: pulse-ring 1.8s ease-out infinite;
-  --animate-gradient-pan: gradient-pan 3s linear infinite;
   --animate-float: float 6s ease-in-out infinite;
-  --animate-blink: blink 1s steps(2, start) infinite;
+  --animate-blink: blink 1s step-end infinite;
+  --animate-indeterminate: indeterminate 1.5s ease-in-out infinite;
 
   @keyframes fade-up {
     from { opacity: 0; transform: translateY(10px); }
@@ -70,26 +70,28 @@
     from { opacity: 0; }
     to { opacity: 1; }
   }
+  /* Looping animations only move or fade (transform, opacity): those run on the GPU, so a
+     long research run doesn't keep the processor busy just to look alive. */
   @keyframes shimmer {
-    from { background-position: -480px 0; }
-    to { background-position: 480px 0; }
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
   }
   @keyframes breathe {
     50% { transform: scale(1.06); opacity: 0.82; }
   }
   @keyframes pulse-ring {
-    0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 50%, transparent); }
-    100% { box-shadow: 0 0 0 14px transparent; }
+    from { transform: scale(1); opacity: 0.75; }
+    to { transform: scale(1.7); opacity: 0; }
   }
-  @keyframes gradient-pan {
-    from { background-position: 0% 50%; }
-    to { background-position: 200% 50%; }
+  @keyframes indeterminate {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
   }
   @keyframes float {
     50% { transform: translateY(-8px); }
   }
   @keyframes blink {
-    to { visibility: hidden; }
+    50% { opacity: 0; }
   }
 }
 
@@ -104,6 +106,8 @@
   --surface-3: #23272f;
   --line: rgba(255, 255, 255, 0.075);
   --line-strong: rgba(255, 255, 255, 0.14);
+  /* The edge of a control that has nothing else to show where it is (a switch that is off): 3:1. */
+  --control-edge: #737a88;
   --fg: #eef0f3;
   --fg-muted: #a7adb9;
   --fg-subtle: #878e9c;
@@ -148,6 +152,7 @@
   --surface-3: #e8e6e0;
   --line: rgba(24, 20, 12, 0.085);
   --line-strong: rgba(24, 20, 12, 0.15);
+  --control-edge: #7d828b;
   --fg: #15171c;
   --fg-muted: #535864;
   --fg-subtle: #62676f;
@@ -255,6 +260,11 @@
     -webkit-tap-highlight-color: transparent;
     background: var(--bg);
     scroll-padding-top: calc(var(--safe-top) + 72px);
+    /* What gets keyboard focus must not end up behind the tab bar or a bar fixed at the bottom. */
+    scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px);
+  }
+  html:has([data-bottom-bar]) {
+    scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 124px);
   }
   body {
     margin: 0;
@@ -375,21 +385,19 @@
   background-clip: text;
   color: transparent;
 }
-@utility text-gradient-animated {
-  background-image: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent));
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: var(--animate-gradient-pan);
-}
 @utility skeleton {
+  position: relative;
+  overflow: hidden;
   background-color: var(--surface-2);
-  background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--fg) 6%, transparent), transparent);
-  background-size: 480px 100%;
-  background-repeat: no-repeat;
-  animation: var(--animate-shimmer);
   border-radius: 10px;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--fg) 6%, transparent), transparent);
+    transform: translateX(-100%);
+    animation: var(--animate-shimmer);
+  }
 }
 @utility scrollbar-none {
   scrollbar-width: none;
@@ -450,6 +458,49 @@
   animation-duration: 0.001ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
+}
+
+/* Windows contrast themes drop backgrounds and shadows, which is where most states are shown. */
+@media (forced-colors: active) {
+  [role='radio'][aria-checked='true'],
+  [aria-pressed='true'] {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+  nav [aria-current='page'],
+  nav [aria-current='step'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  [role='switch'] {
+    forced-color-adjust: none;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  [role='switch'][aria-checked='true'] {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  [role='switch'] > span {
+    background: CanvasText;
+    box-shadow: none;
+  }
+  [role='switch'][aria-checked='true'] > span {
+    background: HighlightText;
+  }
+  input[type='range'] {
+    appearance: auto;
+  }
+  button.bg-accent-gradient,
+  a.bg-accent-gradient {
+    border: 1px solid ButtonText;
+  }
+  [role='progressbar'] {
+    border: 1px solid CanvasText;
+  }
+  [role='progressbar'] > div {
+    background: Highlight;
+  }
 }
 
 @media print {

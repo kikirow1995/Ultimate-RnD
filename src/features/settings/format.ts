@@ -5,7 +5,7 @@ export function formatMoney(n: number): string {
   if (!Number.isFinite(n) || n <= 0) return '$0.00';
   if (n < 0.01) return '<$0.01';
   if (n < 1000) return `$${n.toFixed(2)}`;
-  return `$${Math.round(n).toLocaleString('en-US')}`;
+  return `$${Math.round(n).toLocaleString('en-GB')}`;
 }
 
 /** "$0.62–$1.80" for a cost estimate range. */

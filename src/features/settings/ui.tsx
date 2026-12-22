@@ -1,9 +1,8 @@
 /**
  * Building blocks shared by every settings section (and the onboarding flow):
- * grouped cards with hairline rows, switch rows, icon tiles, notes and
- * keyboard support for custom radio groups.
+ * grouped cards with hairline rows, switch rows, icon tiles and notes.
  */
-import { createContext, useContext, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, useContext, type CSSProperties, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Switch } from '@/components/ui';
 import { cn } from '@/lib/utils';
@@ -163,37 +162,4 @@ export function Note({
   );
 }
 
-/** Next index for arrow-key navigation in a radio group, or null when the key is not a navigation key. */
-export function nextRadioIndex(key: string, index: number, count: number): number | null {
-  if (count <= 0) return null;
-  const i = Math.min(Math.max(index, 0), count - 1);
-  switch (key) {
-    case 'ArrowRight':
-    case 'ArrowDown':
-      return (i + 1) % count;
-    case 'ArrowLeft':
-    case 'ArrowUp':
-      return (i - 1 + count) % count;
-    case 'Home':
-      return 0;
-    case 'End':
-      return count - 1;
-    default:
-      return null;
-  }
-}
-
-/**
- * Keyboard handler for a custom `role="radiogroup"`: arrows / Home / End select and focus
- * the neighbouring radio (each radio should use `tabIndex={selected ? 0 : -1}`).
- */
-export function radioGroupKeys<T>(values: readonly T[], current: T, select: (value: T) => void) {
-  return (e: KeyboardEvent<HTMLElement>) => {
-    const next = nextRadioIndex(e.key, values.indexOf(current), values.length);
-    if (next === null) return;
-    e.preventDefault();
-    select(values[next]);
-    const radios = e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]');
-    radios[next]?.focus();
-  };
-}
+export { nextRadioIndex, radioGroupKeys } from '@/lib/radioKeys';

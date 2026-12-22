@@ -8,7 +8,7 @@ export const QUICK_FILTERS: { id: QuickFilter; label: string }[] = [
   { id: 'favorites', label: 'Favourites' },
   { id: 'notes', label: 'Notes' },
   { id: 'imported', label: 'Imported' },
-  { id: 'unfiled', label: 'Unfiled' },
+  { id: 'unfiled', label: 'Not in a folder' },
 ];
 
 /** A document is unfiled when it sits at the top level, or its folder no longer exists. */

@@ -53,7 +53,7 @@ export function restrictPlan(plan: OrganizePlan, selection: { docIds: readonly I
   };
 }
 
-const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n: number, word: string) => `${n.toLocaleString('en-GB')} ${word}${n === 1 ? '' : 's'}`;
 
 /** "14 documents moved · 3 new folders · 1 renamed" */
 export function describePlanStats(s: PlanStats): string {

@@ -96,7 +96,7 @@ export function paletteActions({ theme, installed }: ActionContext): PaletteActi
     { id: 'go-library', label: 'Library', icon: LibraryBig, section: 'go', keywords: 'folders documents all files', run: () => go(paths.library()) },
     { id: 'go-activity', label: 'Activity', icon: Activity, section: 'go', keywords: 'jobs runs running research progress', run: () => go(paths.activity) },
     { id: 'go-favorites', label: 'Favourites', icon: Star, section: 'go', keywords: 'favorites starred stars', run: () => go(paths.favorites) },
-    { id: 'go-trash', label: 'Trash', icon: Trash2, section: 'go', keywords: 'deleted bin restore recycle', run: () => go(paths.trash) },
+    { id: 'go-trash', label: 'Bin', icon: Trash2, section: 'go', keywords: 'deleted trash restore recycle', run: () => go(paths.trash) },
     { id: 'go-settings', label: 'Settings', icon: Settings2, section: 'go', keywords: 'preferences options', run: () => go(paths.settings()) },
     { id: 'go-account', label: 'Claude account and API key', icon: KeyRound, section: 'go', keywords: 'connect key login models', searchOnly: true, run: () => go(paths.settings('account')) },
     { id: 'go-usage', label: 'Usage and costs', icon: WalletCards, section: 'go', keywords: 'spend money budget tokens billing', searchOnly: true, run: () => go(paths.settings('usage')) },

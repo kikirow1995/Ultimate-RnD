@@ -34,7 +34,7 @@ function VersionRow({ version, current, onOpen }: { version: DocVersion; current
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14.5px] font-medium text-fg">{version.reason || 'Saved version'}</span>
           <span className="mt-0.5 block text-[12.5px] text-fg-subtle" title={formatDate(version.createdAt, true)}>
-            {timeAgo(version.createdAt)} · {countWords(version.content).toLocaleString()} words
+            {timeAgo(version.createdAt)} · {countWords(version.content).toLocaleString('en-GB')} words
             {version.content === current.content && ' · same as now'}
           </span>
         </span>

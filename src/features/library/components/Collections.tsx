@@ -118,7 +118,7 @@ export function Section({ title, count, action, children, className }: { title: 
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="flex items-baseline gap-2 text-[15px] font-semibold tracking-tight text-fg">
           {title}
-          {count != null && <span className="text-[13px] font-medium text-fg-faint tabular">{count.toLocaleString()}</span>}
+          {count != null && <span className="text-[13px] font-medium text-fg-faint tabular">{count.toLocaleString('en-GB')}</span>}
         </h2>
         {action}
       </div>

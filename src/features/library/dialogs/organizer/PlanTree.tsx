@@ -88,7 +88,7 @@ function Level({ node, depth, ...p }: PlanTreeProps & { node: PreviewNode; depth
           className="self-start rounded-lg py-1.5 pr-2 text-[12.5px] font-medium text-accent-ink hover:underline"
           style={{ paddingLeft: 8 + treeIndent(depth, INDENT) + 21 }}
         >
-          Show {(docs.length - DOC_CAP).toLocaleString()} more
+          Show {(docs.length - DOC_CAP).toLocaleString('en-GB')} more
         </button>
       )}
     </>

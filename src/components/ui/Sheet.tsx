@@ -15,6 +15,14 @@ const desktopWidths: Record<SheetSize, string> = {
   full: 'sm:max-w-[min(1200px,94vw)]',
 };
 
+const TABBABLE =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex], [contenteditable="true"]';
+
+/** Whether an element takes up space (test environments without layout count everything as shown). */
+function isRendered(el: HTMLElement): boolean {
+  return typeof el.checkVisibility === 'function' ? el.checkVisibility() : true;
+}
+
 let openCount = 0;
 
 export interface SheetProps {
@@ -89,9 +97,8 @@ export function Sheet({
         latest.current.onClose();
       }
       if (e.key === 'Tab' && panelRef.current) {
-        const focusables = panelRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        );
+        // Only what Tab can really reach: not the unchosen options of a group, nor anything hidden.
+        const focusables = [...panelRef.current.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => el.tabIndex >= 0 && isRendered(el));
         if (!focusables.length) return;
         const first = focusables[0];
         const last = focusables[focusables.length - 1];

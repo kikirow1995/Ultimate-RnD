@@ -1,7 +1,7 @@
 /**
  * Document states: the "still being written" banner only says so while its run is running (a
  * paused or failed run says what happened instead), and relative times read correctly in the
- * middle of a sentence ("edited yesterday", "moved to the Trash on 9 Dec").
+ * middle of a sentence ("edited yesterday", "moved to the Bin on 9 Dec").
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { act, type ReactNode } from 'react';
@@ -121,10 +121,10 @@ describe('timeAgoInline', () => {
     expect(timeAgoInline(now - 5 * 60_000, { now, on: false })).toBe('5m ago');
   });
 
-  it('is used by the Trash state', async () => {
+  it('is used by the Bin state', async () => {
     const el = await mount(<DocTrashed doc={doc({ status: 'ready', deletedAt: Date.now() - 10 * DAY })} />);
-    expect(el.textContent).toMatch(/Heat pumps was moved to the Trash on [^.]+\. Restore it to read and edit it again\./);
+    expect(el.textContent).toMatch(/Heat pumps was moved to the Bin on [^.]+\. Restore it to read and edit it again\./);
     const yesterday = await mount(<DocTrashed doc={doc({ status: 'ready', deletedAt: new Date(new Date().setHours(0, 0, 0, 0)).getTime() - 3_600_000 })} />);
-    expect(yesterday.textContent).toContain('was moved to the Trash yesterday.');
+    expect(yesterday.textContent).toContain('was moved to the Bin yesterday.');
   });
 });

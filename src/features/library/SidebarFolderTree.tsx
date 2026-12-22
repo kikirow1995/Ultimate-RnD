@@ -269,7 +269,7 @@ const TreeItem = memo(function TreeItem({
           draggable={false}
           tabIndex={tabbable ? 0 : -1}
           onFocus={() => onFocusRow(folder.id)}
-          className="flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-[10px] pr-1.5 pl-0.5 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="flex min-w-0 flex-1 items-center gap-2 self-stretch rounded-[10px] pr-1.5 pl-0.5 outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
         >
           <FolderGlyph color={folder.color} emoji={folder.emoji} size={22} className={cn('transition-transform duration-200', accepting && 'scale-115 -rotate-6')} />
           <span className="min-w-0 flex-1 truncate">{folder.name}</span>

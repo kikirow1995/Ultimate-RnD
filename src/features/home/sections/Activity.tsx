@@ -16,7 +16,7 @@ export function InProgress({ jobs, step, stacked }: { jobs: Job[]; step: number;
       }
       icon={ActivityIcon}
       step={step}
-      action={<SeeAll href={paths.activity} label="Activity" />}
+      action={<SeeAll href={paths.activity} label="Open Activity" />}
     >
       {stacked ? (
         <div className="space-y-2.5">
@@ -38,7 +38,7 @@ export function InProgress({ jobs, step, stacked }: { jobs: Job[]; step: number;
 /** The last few finished runs (desktop side column). */
 export function RecentRuns({ jobs, step }: { jobs: Job[]; step: number }) {
   return (
-    <Section title="Recent runs" icon={History} step={step} action={jobs.length ? <SeeAll href={paths.activity} /> : undefined}>
+    <Section title="Recent runs" icon={History} step={step} action={jobs.length ? <SeeAll href={paths.activity} label="See all runs" /> : undefined}>
       {jobs.length ? (
         <div className="-mx-2.5 space-y-0.5">
           {jobs.map((job) => (

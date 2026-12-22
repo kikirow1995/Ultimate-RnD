@@ -6,6 +6,7 @@ import { FolderGlyph } from '@/components/Brand';
 import { Button, Chip, Switch, Textarea } from '@/components/ui';
 import { useOrganizeSnapshots } from '@/db/organize';
 import { confirmDialog } from '@/stores/ui';
+import { radioGroupKeys, radioTabIndex } from '@/lib/radioKeys';
 import { cn, timeAgo } from '@/lib/utils';
 import type { Folder, OrganizeSnapshot } from '@/types';
 import { ORGANISE_PRESETS, hasSentence, toggleSentence } from '../../logic/instructions';
@@ -40,6 +41,7 @@ interface SetupProps {
 }
 
 export function Setup(p: SetupProps) {
+  const scopes = p.options.map((o) => o.kind);
   return (
     <div className="flex flex-col gap-6 pt-1">
       <div className="flex items-start gap-3.5 rounded-[20px] border border-line bg-[linear-gradient(135deg,color-mix(in_oklab,var(--accent)_15%,transparent),transparent_72%)] p-4">
@@ -82,9 +84,14 @@ export function Setup(p: SetupProps) {
 
       <section>
         <h3 className="mb-2.5 text-[13px] font-medium text-fg-muted">What to organise</h3>
-        <div role="radiogroup" aria-label="What to organise" className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2">
+        <div
+          role="radiogroup"
+          aria-label="What to organise"
+          onKeyDown={radioGroupKeys(scopes, p.scope, p.onScope)}
+          className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-2"
+        >
           {p.options.map((o) => (
-            <ScopeCard key={o.kind} option={o} selected={o.kind === p.scope} onSelect={() => p.onScope(o.kind)} />
+            <ScopeCard key={o.kind} option={o} selected={o.kind === p.scope} tabIndex={radioTabIndex(scopes, p.scope, o.kind)} onSelect={() => p.onScope(o.kind)} />
           ))}
         </div>
         {p.showDeep && <Switch className="mt-4" checked={p.deep} onChange={p.onDeep} label="Include subfolders" description={p.deepHint} />}
@@ -122,13 +129,14 @@ export function Setup(p: SetupProps) {
   );
 }
 
-function ScopeCard({ option, selected, onSelect }: { option: ScopeOption; selected: boolean; onSelect: () => void }) {
+function ScopeCard({ option, selected, tabIndex, onSelect }: { option: ScopeOption; selected: boolean; tabIndex: number; onSelect: () => void }) {
   const Icon = option.icon;
   return (
     <button
       type="button"
       role="radio"
       aria-checked={selected}
+      tabIndex={tabIndex}
       onClick={onSelect}
       className={cn(
         'flex min-h-[64px] items-center gap-3 rounded-[16px] border p-3 text-left transition-[border-color,background-color,box-shadow] duration-150',

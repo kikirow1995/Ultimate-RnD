@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode, RefObject } from 'react';
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -31,25 +31,6 @@ export function IconTile({ icon: Icon, tone = 'neutral', className }: { icon: Lu
       <Icon size={18} strokeWidth={1.9} />
     </span>
   );
-}
-
-/**
- * Arrow-key handling for a radiogroup of buttons (role="radio"): moves the selection and
- * focus, wrapping at the ends.
- */
-export function radioKeyDown<T>(values: T[], current: T, onChange: (v: T) => void, groupRef: RefObject<HTMLElement | null>) {
-  return (e: KeyboardEvent) => {
-    const i = values.indexOf(current);
-    let next = -1;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % values.length;
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + values.length) % values.length;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = values.length - 1;
-    if (next < 0) return;
-    e.preventDefault();
-    onChange(values[next]);
-    requestAnimationFrame(() => groupRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
-  };
 }
 
 /** Shared look for selectable option cards. */

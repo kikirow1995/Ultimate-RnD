@@ -112,7 +112,7 @@ export function GoDeeperSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocI
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void start();
             }}
-            placeholder="e.g. How do these findings apply to small businesses in Europe?"
+            placeholder="For example: how do these findings apply to small businesses in Europe?"
             className="mt-1.5 min-h-[92px] text-base sm:text-[14.5px]"
           />
         </div>

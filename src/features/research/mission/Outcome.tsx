@@ -121,7 +121,7 @@ export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elaps
         {deepen ? 'New sections added' : 'Your document is ready'}
       </h2>
       {missing ? (
-        <p className="mt-1.5 text-[14px] text-fg-muted">The document has since been deleted. Look in the trash if you want it back.</p>
+        <p className="mt-1.5 text-[14px] text-fg-muted">The document has since been deleted. Look in the Bin if you want it back.</p>
       ) : (
         <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-1.5 text-[14px] text-fg-muted">
           <FolderOpen size={15} className="text-fg-subtle" aria-hidden />
@@ -137,7 +137,7 @@ export function DonePanel({ job, elapsed, celebrate, onOpen }: { job: Job; elaps
       )}
       <dl className="mx-auto mt-5 grid max-w-[560px] grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat icon={Globe} label="Sources" value={job.sources.length} />
-        <Stat icon={FileText} label="Words" value={words ? words.toLocaleString() : '—'} />
+        <Stat icon={FileText} label="Words" value={words ? words.toLocaleString('en-GB') : '—'} />
         <Stat icon={Timer} label="Took" value={formatTook(elapsed)} />
         <Stat icon={Coins} label="Cost" value={formatUsd(job.usage.costUsd)} />
       </dl>

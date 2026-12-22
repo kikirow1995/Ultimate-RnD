@@ -220,7 +220,7 @@ export function ManualEditor({ doc, restore = false, onClose }: { doc: Doc; rest
           <IconButton icon={X} label="Close editor" onClick={() => void close()} className="rounded-full" />
           <p className="hidden min-w-0 flex-1 truncate text-[13px] text-fg-subtle sm:block" aria-live="polite">
             {saving ? 'Saving…' : conflict ? 'Not saved: choose which text to keep' : dirty ? 'Unsaved changes' : 'All changes saved'}
-            <span> · {words.toLocaleString()} words</span>
+            <span> · {words.toLocaleString('en-GB')} words</span>
           </p>
           {!isDesktop && (
             <div className="flex min-w-0 flex-1 justify-center sm:flex-none">

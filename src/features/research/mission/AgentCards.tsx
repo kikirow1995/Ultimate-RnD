@@ -68,7 +68,7 @@ const AgentCard = memo(function AgentCard({
       <button
         type="button"
         onClick={() => onOpen(state.id)}
-        className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="absolute inset-0 z-10 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
         aria-label={`${name}: ${meta.label}. Open details`}
       />
       <div className="flex items-start gap-3">
@@ -129,7 +129,7 @@ const AgentCard = memo(function AgentCard({
       </div>
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-line/40">
         <span
-          className={cn('block h-full transition-[width] duration-700', status === 'done' ? 'bg-success/70' : status === 'error' || status === 'declined' ? 'bg-danger/60' : 'bg-accent-gradient')}
+          className={cn('block h-full transition-[width] duration-700 forced-colors:bg-[Highlight]', status === 'done' ? 'bg-success/70' : status === 'error' || status === 'declined' ? 'bg-danger/60' : 'bg-accent-gradient')}
           style={{ width: `${Math.round(progress * 100)}%` }}
         />
       </span>

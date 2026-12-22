@@ -51,7 +51,7 @@ function ModelOption({ m, selected, onPick }: { m: PickerModel; selected: boolea
       className={cn(
         'flex w-full items-start gap-3 rounded-[14px] px-3 py-3 text-left outline-none transition-colors',
         selected ? 'bg-accent-soft' : 'hover:bg-surface-2 focus-visible:bg-surface-2',
-        'focus-visible:ring-2 focus-visible:ring-accent/60',
+        'focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
         unavailable && 'cursor-not-allowed opacity-55 hover:bg-transparent',
       )}
     >
@@ -239,9 +239,6 @@ function EffortMeter({ level, selected }: { level: number; selected: boolean }) 
   );
 }
 
-/** Tile labels that fit five across on a phone (screen readers get the full name). */
-const COMPACT_EFFORT: Record<Effort, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'X-high', max: 'Max' };
-
 /** Effort levels supported by `modelId` (segmented control with descriptions). */
 export function EffortPicker({
   value,
@@ -300,20 +297,17 @@ export function EffortPicker({
               aria-checked={selected}
               tabIndex={selected ? 0 : -1}
               title={EFFORT_INFO[e].help}
-              aria-label={EFFORT_INFO[e].label}
               onClick={() => onChange(e)}
               className={cn(
-                'flex h-[58px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] border px-1 transition-[border-color,background,color,box-shadow]',
+                'flex min-h-[60px] min-w-0 flex-col items-center gap-1.5 rounded-[12px] border px-1 pt-2.5 pb-2 transition-[border-color,background,color,box-shadow]',
                 selected
                   ? 'border-accent/55 bg-accent-soft text-fg shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_10%,transparent)]'
                   : 'border-line bg-surface-2 text-fg-subtle hover:border-line-strong hover:text-fg-muted',
               )}
             >
               <EffortMeter level={EFFORT_ORDER.indexOf(e)} selected={selected} />
-              <span className="max-w-full truncate text-[11px] font-semibold sm:text-[12px]">
-                <span className="sm:hidden">{COMPACT_EFFORT[e]}</span>
-                <span className="hidden sm:inline">{EFFORT_INFO[e].label}</span>
-              </span>
+              {/* "Extra high" takes two lines where five tiles share a phone's width. */}
+              <span className="max-w-full text-center text-[11px] leading-[1.15] font-semibold sm:text-[12px]">{EFFORT_INFO[e].label}</span>
             </button>
           );
         })}
@@ -323,7 +317,7 @@ export function EffortPicker({
       </p>
       {effective !== value && (
         <p className="mt-1 text-[12.5px] text-warning">
-          {info.name} does not offer {EFFORT_INFO[value].label.toLowerCase()} effort, so {EFFORT_INFO[effective].label.toLowerCase()} is used.
+          {info.name} doesn’t offer {EFFORT_INFO[value].label.toLowerCase()} effort, so {EFFORT_INFO[effective].label.toLowerCase()} is used.
         </p>
       )}
     </div>

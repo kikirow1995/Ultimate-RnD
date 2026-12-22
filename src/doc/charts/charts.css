@@ -69,6 +69,8 @@
     width: 10px;
     height: 10px;
     border-radius: 3px;
+    /* The key is the colour: contrast themes must not repaint it. */
+    forced-color-adjust: none;
   }
   .chart-legend-key[data-shape='line'] {
     width: 14px;

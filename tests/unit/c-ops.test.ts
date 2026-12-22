@@ -62,14 +62,14 @@ describe('trashItems', () => {
     const pending = trashItems({ docIds: [loose.id, inner.id], folderIds: [work.id] });
     await settle();
     const confirm = useUI.getState().confirm;
-    expect(confirm?.title).toBe('Move these items to the Trash?');
+    expect(confirm?.title).toBe('Move these items to the Bin?');
     confirm?.resolve(true);
     expect(await pending).toBe(true);
 
     expect((await db.folders.get(work.id))?.deletedAt).toBeTruthy();
     expect((await db.docs.get(inner.id))?.deletedAt).toBeTruthy();
     expect((await db.docs.get(loose.id))?.deletedAt).toBeTruthy();
-    expect(lastToast()?.title).toBe('Moved 1 folder and 1 document to the Trash');
+    expect(lastToast()?.title).toBe('Moved 1 folder and 1 document to the Bin');
 
     await undo();
     expect((await db.folders.get(work.id))?.deletedAt).toBeFalsy();

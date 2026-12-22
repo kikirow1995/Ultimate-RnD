@@ -54,7 +54,7 @@ export function DocMeta({ doc, onSources }: { doc: Doc; onSources: () => void })
         </Item>
       )}
       {!writer && doc.wordCount ? (
-        <Item icon={BookOpenText}>{doc.wordCount.toLocaleString('en-US')} words</Item>
+        <Item icon={BookOpenText}>{doc.wordCount.toLocaleString('en-GB')} words</Item>
       ) : null}
     </ul>
   );

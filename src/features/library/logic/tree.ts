@@ -3,6 +3,7 @@
  * children, latest activity, paths). Iterative and cycle-safe, so unlimited nesting and
  * thousands of documents stay fast.
  */
+import { PATH_SEPARATOR } from '@/lib/utils';
 import { ROOT_ID, type Doc, type Folder, type ID } from '@/types';
 import { compareNames } from './sort';
 
@@ -162,7 +163,7 @@ export function descendantsOf(id: ID, children: ReadonlyMap<ID, Folder[]>): Set<
 /** "Work / Clients / Acme" (or "Library" for the top level). */
 export function pathLabel(id: ID, byId: ReadonlyMap<ID, Folder>): string {
   if (id === ROOT_ID || !byId.has(id)) return 'Library';
-  return [...ancestorIds(id, byId), id].map((x) => byId.get(x)?.name ?? '').join(' / ');
+  return [...ancestorIds(id, byId), id].map((x) => byId.get(x)?.name ?? '').join(PATH_SEPARATOR);
 }
 
 /* ───────────── Folder picker rows (move sheet, importer) ───────────── */
@@ -227,7 +228,7 @@ export function visibleTreeRows(index: Pick<LibraryIndex, 'children'>, expanded:
   return rows;
 }
 
-/** Folders as indented options ("Work / Clients"), sorted by path, for simple pickers. */
+/** Folders as indented options ("Work › Clients"), sorted by path, for simple pickers. */
 export function folderOptions(index: Pick<LibraryIndex, 'children'>): { id: ID; label: string; depth: number }[] {
   const out: { id: ID; label: string; depth: number }[] = [];
   const seen = new Set<ID>();
@@ -235,7 +236,7 @@ export function folderOptions(index: Pick<LibraryIndex, 'children'>): { id: ID; 
     for (const f of index.children.get(parentId) ?? []) {
       if (seen.has(f.id)) continue;
       seen.add(f.id);
-      const label = prefix ? `${prefix} / ${f.name}` : f.name;
+      const label = prefix ? `${prefix}${PATH_SEPARATOR}${f.name}` : f.name;
       out.push({ id: f.id, label, depth });
       walk(f.id, depth + 1, label);
     }

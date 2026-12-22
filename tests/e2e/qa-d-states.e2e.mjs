@@ -1,7 +1,7 @@
 /**
  * Document journey, part 10: states and performance. A document still being written (the
  * banner names the phase and links to the run; half-written blocks show a calm placeholder),
- * a failed run, a "Go deeper" run (running and paused), a document in the Trash (restore it),
+ * a failed run, a "Go deeper" run (running and paused), a document in the Bin (restore it),
  * a missing document, and a very long document (30 sections, 25 blocks) that must scroll
  * smoothly and whose blocks must not re-render when unrelated state changes.
  *
@@ -248,26 +248,26 @@ const measureScroll = (page, step = 60) =>
     await page.evaluate(() => window.__urnd.db.jobs.delete('qa_deepen'));
   });
 
-  await checks.step('desktop: a document in the Trash can be restored with the keyboard', async () => {
-    const id = await createDocDirect(page, { title: 'QA binned report', content: '## Kept safe\n\nStill here after a trip to the Trash.' });
+  await checks.step('desktop: a document in the Bin can be restored with the keyboard', async () => {
+    const id = await createDocDirect(page, { title: 'QA binned report', content: '## Kept safe\n\nStill here after a trip to the Bin.' });
     await patchDoc(page, id, { deletedAt: Date.now() - 3_600_000 });
     await app.go(`/doc/${id}`);
-    await page.getByRole('heading', { name: 'This document is in the Trash' }).waitFor();
+    await page.getByRole('heading', { name: 'This document is in the Bin' }).waitFor();
     const text = await page.locator('main, #root').first().innerText();
-    const said = text.replace(/\s+/g, ' ').match(/QA binned report was moved to the Trash (.+?)\. Restore it to read and edit it again\./)?.[1];
+    const said = text.replace(/\s+/g, ' ').match(/QA binned report was moved to the Bin (.+?)\. Restore it to read and edit it again\./)?.[1];
     expect(!!said && /^(\d+[mh] ago|yesterday|on .+)$/.test(said), `names the document and when it was binned, mid-sentence: "${said}"`);
     await sleep(800); // let the page fade in (and menus fade out)
     await app.shotTo('states-desktop-trashed');
     const restore = page.getByRole('button', { name: 'Restore' });
     await restore.focus();
     await page.keyboard.press('Enter');
-    await page.getByText('Restored from the Trash').waitFor();
+    await page.getByText('Restored from the Bin').waitFor();
     await page.locator('#doc-title').waitFor();
-    await page.getByText('Still here after a trip to the Trash.').waitFor();
+    await page.getByText('Still here after a trip to the Bin.').waitFor();
     expect((await page.evaluate((id) => window.__urnd.db.docs.get(id), id)).deletedAt == null, 'restored in the database');
-    // "Open the Trash" goes to the Trash.
+    // "Open the Trash" goes to the Bin.
     await patchDoc(page, id, { deletedAt: Date.now() });
-    await page.getByRole('button', { name: 'Open the Trash' }).click();
+    await page.getByRole('button', { name: 'Open the Bin' }).click();
     await page.waitForFunction(() => location.hash.includes('/trash'));
   });
 
@@ -423,16 +423,16 @@ const measureScroll = (page, step = 60) =>
     await page.waitForFunction(() => location.hash.includes('/job/job_error'));
   });
 
-  await checks.step('phone: Trash and missing states', async () => {
+  await checks.step('phone: Bin and missing states', async () => {
     const id = await createDocDirect(page, { title: 'QA binned on a phone', content: 'Body.' });
     await patchDoc(page, id, { deletedAt: Date.now() - 86_400_000 * 2 });
     await app.go(`/doc/${id}`);
-    await page.getByRole('heading', { name: 'This document is in the Trash' }).waitFor();
+    await page.getByRole('heading', { name: 'This document is in the Bin' }).waitFor();
     await sleep(400);
     await app.shotTo('states-phone-trashed');
     expect((await horizontalOverflow(page)).length === 0, `no sideways overflow: ${await horizontalOverflow(page)}`);
     await page.getByRole('button', { name: 'Restore' }).click();
-    await page.getByText('Restored from the Trash').waitFor();
+    await page.getByText('Restored from the Bin').waitFor();
     await page.locator('#doc-title').waitFor();
     await app.go('/doc/d_missing_on_phone');
     await page.getByRole('heading', { name: "This document isn’t here" }).waitFor();

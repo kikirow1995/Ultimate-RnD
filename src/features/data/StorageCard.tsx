@@ -122,12 +122,12 @@ export function StorageCard() {
           </div>
         </div>
 
-        {estimate && estimate.quota > 0 && <ProgressBar value={ratio} className="mt-4" />}
+        {estimate && estimate.quota > 0 && <ProgressBar label="Storage used" value={ratio} className="mt-4" />}
 
         <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-2.5">
-          <Stat value={counts ? counts.docs.toLocaleString() : '–'} label={counts?.docs === 1 ? 'Document' : 'Documents'} />
-          <Stat value={counts ? counts.folders.toLocaleString() : '–'} label={counts?.folders === 1 ? 'Folder' : 'Folders'} />
-          <Stat value={counts ? counts.versions.toLocaleString() : '–'} label={counts?.versions === 1 ? 'Version' : 'Versions'} />
+          <Stat value={counts ? counts.docs.toLocaleString('en-GB') : '–'} label={counts?.docs === 1 ? 'Document' : 'Documents'} />
+          <Stat value={counts ? counts.folders.toLocaleString('en-GB') : '–'} label={counts?.folders === 1 ? 'Folder' : 'Folders'} />
+          <Stat value={counts ? counts.versions.toLocaleString('en-GB') : '–'} label={counts?.versions === 1 ? 'Version' : 'Versions'} />
         </div>
 
         {estimate && !persisted && (

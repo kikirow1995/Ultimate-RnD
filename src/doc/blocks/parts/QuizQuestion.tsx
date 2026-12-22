@@ -107,7 +107,7 @@ export function QuizQuestion({ question, choice, onChoose, headingRef, sources, 
               onKeyDown={(e) => onKeyDown(e, i)}
               className={cn(
                 'group flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left text-[15px] leading-snug transition-[background-color,border-color,color,opacity] duration-200 outline-none',
-                'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+                'focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
                 optionClass[state],
               )}
             >

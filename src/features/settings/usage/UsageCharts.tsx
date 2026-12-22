@@ -26,9 +26,9 @@ export function KpiRow({ totals, days }: { totals: UsageTotals; days: number }) 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Kpi label="Spend" value={formatMoney(totals.costUsd)} hint={`About ${formatMoney(perDay)} a day`} />
-      <Kpi label="Requests" value={totals.requests.toLocaleString()} hint={`${compactNumber(totals.requests / Math.max(1, days))} a day`} />
+      <Kpi label="Requests" value={totals.requests.toLocaleString('en-GB')} hint={`${compactNumber(totals.requests / Math.max(1, days))} a day`} />
       <Kpi label="Tokens" value={compactNumber(prompt + totals.outputTokens)} hint={`${compactNumber(totals.outputTokens)} written`} />
-      <Kpi label="Web searches" value={totals.webSearches.toLocaleString()} hint={`${formatMoney(totals.webSearches * WEB_SEARCH_PRICE)} in search fees`} />
+      <Kpi label="Web searches" value={totals.webSearches.toLocaleString('en-GB')} hint={`${formatMoney(totals.webSearches * WEB_SEARCH_PRICE)} in search fees`} />
     </div>
   );
 }

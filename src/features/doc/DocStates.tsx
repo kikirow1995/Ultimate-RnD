@@ -1,4 +1,4 @@
-/** Loading, not-found and in-the-Trash states of the document page. */
+/** Loading, not-found and in-the-Bin states of the document page. */
 import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { ArchiveRestore, ChevronLeft, FileClock, FileQuestion, Library, Trash2 } from 'lucide-react';
@@ -121,7 +121,7 @@ export function DocTrashed({ doc }: { doc: Doc }) {
     setBusy(true);
     try {
       await restoreDocs([doc.id]);
-      toast({ title: 'Restored from the Trash', description: doc.title, tone: 'success' });
+      toast({ title: 'Restored from the Bin', description: doc.title, tone: 'success' });
     } catch (err) {
       console.error('[doc] restore failed', err);
       toast({ title: 'Couldn’t restore the document', description: 'Please try again.', tone: 'danger' });
@@ -142,11 +142,11 @@ export function DocTrashed({ doc }: { doc: Doc }) {
             </span>
           </div>
         }
-        title="This document is in the Trash"
+        title="This document is in the Bin"
         description={
           <>
             <span className="font-medium text-fg">{doc.title}</span>
-            {doc.deletedAt ? <> was moved to the Trash {timeAgoInline(doc.deletedAt)}.</> : null} Restore it to read and edit it again.
+            {doc.deletedAt ? <> was moved to the Bin {timeAgoInline(doc.deletedAt)}.</> : null} Restore it to read and edit it again.
             {draft && draft.content !== doc.content ? ' Your unsaved edits are kept and come back with it.' : ''}
           </>
         }
@@ -156,7 +156,7 @@ export function DocTrashed({ doc }: { doc: Doc }) {
               Restore
             </Button>
             <Button variant="secondary" icon={Trash2} onClick={() => navigate(paths.trash)}>
-              Open the Trash
+              Open the Bin
             </Button>
           </>
         }

@@ -32,8 +32,8 @@ function Miniature({ mode, className }: { mode: 'dark' | 'light'; className?: st
 }
 
 const OPTIONS: { value: ThemeMode; label: string; icon: LucideIcon }[] = [
-  { value: 'dark', label: 'Dark', icon: Moon },
   { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
   { value: 'system', label: 'System', icon: SunMoon },
 ];
 

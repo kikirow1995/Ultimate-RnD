@@ -43,7 +43,7 @@ export function TopicField({
           'focus-within:shadow-[0_18px_50px_-22px_color-mix(in_oklab,var(--accent)_70%,transparent)]',
         )}
       >
-        <div className="relative rounded-[23px] bg-surface">
+        <div className="relative rounded-[23px] bg-surface forced-colors:border">
           <textarea
             id="research-topic"
             ref={inputRef}
@@ -95,7 +95,7 @@ export function InstructionsField({ value, onChange }: { value: string; onChange
         rows={2}
         maxLength={2000}
         placeholder="Sections, angle, audience or format. Leave it empty and the AI decides."
-        className="block w-full resize-none rounded-[18px] border border-line bg-surface px-4 py-3.5 text-[15px] leading-relaxed text-fg transition-[border-color,box-shadow] outline-none placeholder:text-fg-faint focus:border-accent/60 focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_14%,transparent)]"
+        className="block w-full resize-none rounded-[18px] border border-line bg-surface px-4 py-3.5 text-[15px] leading-relaxed text-fg transition-[border-color,box-shadow] outline-none placeholder:text-fg-faint focus:border-[var(--focus-ring)] focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--accent)_14%,transparent)]"
       />
       <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="group" aria-label="Quick additions">
         {INSTRUCTION_CHIPS.map((c) => {

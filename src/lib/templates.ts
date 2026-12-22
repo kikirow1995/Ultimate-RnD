@@ -117,5 +117,7 @@ export const TEMPLATES: ResearchTemplate[] = [
   },
 ];
 
+export const TEMPLATE_IDS: string[] = TEMPLATES.map((t) => t.id);
+
 export const getTemplate = (id: string | undefined): ResearchTemplate =>
   TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0];

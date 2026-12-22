@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Activity, BookOpenText, CircleCheck, Play, Plus, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
+import { Activity, BookOpenText, CircleCheck, Play, RotateCcw, Sparkles, Trash2, type LucideIcon } from 'lucide-react';
 import type { Job } from '@/types';
 import { Button, Chip, EmptyState, IconButton, Page, PageHeader, Skeleton } from '@/components/ui';
 import { useJobs } from '@/db/hooks';
@@ -83,7 +83,7 @@ export function ActivityPage() {
   };
 
   const newResearch = (
-    <Button variant="primary" size="sm" icon={Plus} onClick={() => go(paths.newResearch)}>
+    <Button variant="primary" size="sm" icon={Sparkles} onClick={() => go(paths.newResearch)}>
       New research
     </Button>
   );

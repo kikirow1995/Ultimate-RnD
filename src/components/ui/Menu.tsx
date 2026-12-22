@@ -163,7 +163,8 @@ export function MenuPopover({
           onMouseEnter={() => setActive(i)}
           onClick={() => {
             onClose();
-            if (!sheet && ref.current?.contains(document.activeElement)) focusBack();
+            // Back to what opened the menu first: a dialog this opens hands focus back to there, not to an item that has gone.
+            focusBack();
             it.onSelect();
           }}
           className={cn(

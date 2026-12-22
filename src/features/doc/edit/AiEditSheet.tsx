@@ -225,7 +225,7 @@ export function AiEditSheet({ doc, toc, open, onClose }: { doc: Doc; toc: TocIte
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void run();
               }}
-              placeholder="e.g. Tighten the introduction and add a comparison table of the main options"
+              placeholder="For example: Tighten the introduction and add a comparison table of the main options"
               className="mt-1.5 min-h-[92px] text-base sm:text-[14.5px]"
             />
           </div>

@@ -123,7 +123,7 @@ export function NotesPanel({ doc, onCitation, autoFocus }: { doc: Doc; onCitatio
               onBlur={() => saver.flush()}
               autoFocus={autoFocus}
               placeholder={'Jot down thoughts, questions and next steps.\n\nMarkdown works: **bold**, - lists, ## headings.'}
-              className="block h-full min-h-[280px] w-full resize-none rounded-[16px] border border-line bg-bg-elev px-4 py-3.5 font-sans text-base leading-[1.6] text-fg outline-none placeholder:text-fg-faint focus:border-accent/60 sm:text-[14.5px]"
+              className="block h-full min-h-[280px] w-full resize-none rounded-[16px] border border-line bg-bg-elev px-4 py-3.5 font-sans text-base leading-[1.6] text-fg outline-none placeholder:text-fg-faint focus:border-[var(--focus-ring)] sm:text-[14.5px]"
             />
           </>
         ) : text.trim() ? (
