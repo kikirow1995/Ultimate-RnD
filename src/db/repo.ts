@@ -454,12 +454,18 @@ export async function saveDocText(id: ID, base: DocText, next: DocText, keep?: s
   });
 }
 
-/** Merge a second source list into a first, renumbering the new ones. Returns the merged
- *  list and a map from old->new numbers for the incoming list. */
-export function mergeSources(existing: Source[], incoming: Source[]): { merged: Source[]; renumber: Map<number, number> } {
+/**
+ * Merge a second source list into a first, renumbering the new ones. Returns the merged list
+ * and a map from old to new numbers for the incoming list. `taken` is the highest number the
+ * text has in brackets: an imported paper has references of its own, and a source of ours with
+ * the same number would send the reader to the wrong page.
+ */
+export function mergeSources(existing: Source[], incoming: Source[], taken = 0): { merged: Source[]; renumber: Map<number, number> } {
   const merged = existing.map((s) => ({ ...s }));
   const byUrl = new Map(merged.map((s) => [normaliseUrl(s.url), s]));
-  let next = merged.reduce((m, s) => Math.max(m, s.n), 0) + 1;
+  const highest = merged.reduce((m, s) => Math.max(m, s.n), 0);
+  // Citations have at most three digits.
+  let next = (taken + incoming.length < 1000 ? Math.max(highest, taken) : highest) + 1;
   const renumber = new Map<number, number>();
   for (const s of incoming) {
     const key = normaliseUrl(s.url);

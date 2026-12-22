@@ -11,7 +11,7 @@ import { mergeSources, snapshotVersion, updateDoc } from '@/db/repo';
 import { addUsage, capEffort, emptyUsage } from '@/lib/models';
 import { countWords, truncate } from '@/lib/utils';
 import type { Doc, Job } from '@/types';
-import { removeCitations, rewriteCitations, stripUnknownCitations } from '../citations';
+import { highestCitation, removeCitations, rewriteCitations, stripUnknownCitations } from '../citations';
 import { attemptTwice, type JobContext } from '../context';
 import { isStop, toFriendly } from '../errors';
 import { findAppendTarget } from '../existing';
@@ -106,7 +106,7 @@ export async function deepenFinalizePhase(ctx: JobContext): Promise<void> {
     if (!doc || doc.deletedAt) return null;
     if (doc.meta?.followUpJobIds?.includes(job.id)) return { doc };
     await snapshotVersion(doc.id, `Before follow-up research: ${truncate(request.topic, 100)}`);
-    const { merged, renumber } = mergeSources(doc.sources, local.sources);
+    const { merged, renumber } = mergeSources(doc.sources, local.sources, highestCitation(doc.content));
     const nowCited = new Set(renumber.values());
     const sources = merged.map((s) => (nowCited.has(s.n) && !s.cited ? { ...s, cited: true } : s));
     const appended = rewriteCitations(local.content, renumber).trim();

@@ -96,6 +96,9 @@ export function scanCitations(markdown: string): number[] {
   return order;
 }
 
+/** The highest number in brackets, whether it is one of the app's sources or not. */
+export const highestCitation = (markdown: string): number => scanCitations(markdown).reduce((max, n) => Math.max(max, n), 0);
+
 /** Renumber markers with `map` (old → new); numbers missing from the map are dropped. */
 export function rewriteCitations(markdown: string, map: ReadonlyMap<number, number>): string {
   return transformCitable(markdown, (text) =>

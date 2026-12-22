@@ -273,3 +273,22 @@ describe('when to offer it', () => {
     expect(baseRequest().append).toBeUndefined();
   });
 });
+
+describe('documents with references of their own', () => {
+  it('get follow-up sources numbered after them, so none of theirs changes meaning', async () => {
+    const paper = await oldDoc({
+      kind: 'imported',
+      content: '## Results\n\nLosses fell by half [1], as others found [2, 14].\n\n## References\n\n[1] Smith 2019\n[2] Jones 2021\n[14] Lee 2022\n',
+      sources: [],
+    });
+    writer = (opts) => `## What is new\n\nCosts fell by a third [${sourceNumbers(opts).get(PAGES.outlook.url)}].\n`;
+    const { defaults } = getSettings();
+    const request = { ...buildUpdateRequest(paper, '', defaults, getModelInfo(defaults.models.research), !rewriteBlocker(paper)), agents: 2 };
+    const job = await finished(await startDeepen(paper.id, request));
+    expect(job.status).toBe('done');
+    const now = (await db.docs.get(paper.id))!;
+    expect(now.content.startsWith(paper.content.trimEnd())).toBe(true);
+    expect(now.content).toContain('Costs fell by a third [15].');
+    expect(now.sources.map((s) => [s.n, s.url])).toEqual([[15, PAGES.outlook.url]]);
+  });
+});
