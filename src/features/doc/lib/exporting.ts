@@ -139,15 +139,19 @@ async function drawn(): Promise<void> {
   for (let i = 0; i < 60 && document.querySelector('.urnd-prose [aria-busy="true"]'); i++) await wait(100);
 }
 
+let backToScreen = 0;
+
 /** Print / Save as PDF: always light, with every chart, diagram and table row (see `paper.ts`). */
 export async function printDoc(): Promise<void> {
+  // Printing again straight away: the last print's timer must not take the paper look away from this one.
+  window.clearTimeout(backToScreen);
   toPaper();
   // Let the menu or sheet that asked finish closing, too.
   await wait(250);
   await drawn();
   window.print();
   // `afterprint` brings the reader's theme back; browsers where it doesn't come get it a little later.
-  window.setTimeout(() => {
+  backToScreen = window.setTimeout(() => {
     if (document.hasFocus()) toScreen();
   }, 1500);
 }

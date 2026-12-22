@@ -1,6 +1,6 @@
-/** Sharing a document: which file goes to the share sheet, and what happens when it won't open. */
+/** Sharing a document: which file goes to the share sheet, and what happens when it won't open. And printing it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { shareDoc } from '@/features/doc/lib/exporting';
+import { printDoc, shareDoc } from '@/features/doc/lib/exporting';
 import { useUI } from '@/stores/ui';
 import type { Doc } from '@/types';
 
@@ -80,5 +80,37 @@ describe('shareDoc', () => {
     await shareDoc(doc());
     expect(copied).toHaveBeenCalledTimes(2);
     expect(copied.mock.calls[1][0]).toContain('# Heat pumps');
+  });
+});
+
+describe('printDoc', () => {
+  it('prints on light paper every time, also straight after another print', async () => {
+    vi.useFakeTimers();
+    const root = document.documentElement;
+    root.dataset.theme = 'dark';
+    const printed: (string | undefined)[] = [];
+    vi.stubGlobal('print', () => void printed.push(root.dataset.theme));
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    try {
+      const first = printDoc();
+      await vi.advanceTimersByTimeAsync(300);
+      await first;
+      window.dispatchEvent(new Event('afterprint'));
+      expect(root.dataset.theme).toBe('dark');
+      // Again, so that the first print's timer runs out while this one gets ready.
+      await vi.advanceTimersByTimeAsync(1350);
+      const second = printDoc();
+      await vi.advanceTimersByTimeAsync(300);
+      await second;
+      expect(printed).toEqual(['light', 'light']);
+      // No `afterprint` this time: the reader's theme comes back by itself.
+      await vi.advanceTimersByTimeAsync(1600);
+      expect(root.dataset.theme).toBe('dark');
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      delete root.dataset.theme;
+    }
   });
 });
