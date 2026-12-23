@@ -166,6 +166,25 @@ On an iPhone's Home Screen the app runs behind the status bar, whose text is alw
   (`installStartsEmpty`, `mayBeCleared`); when to suggest a backup, in `src/features/data/safety.ts`.
 - `vite.config.ts` keeps libraries and icons in chunks of their own, so an update downloads little.
 
+## The version inside Claude (`src/hosted`)
+
+`npm run build:claude` (Vite mode `claude`) builds the app to run as an artifact on claude.ai, on
+the viewer's own plan. `HOSTED` in `src/lib/hosted.ts` is true only there. Around a dynamic
+`import()`, write `import.meta.env.MODE === 'claude'` out, or the ordinary build keeps the file.
+
+- **Asking Claude:** `ai/transport/plan.ts` sits behind the same `callClaude`. Text only, no system
+  prompt, about two requests at once, and nothing is ever sent again by itself. Use
+  `isConnected()` / `useConnected()` and `CONNECT_COPY` (`stores/connection.ts`), never
+  `getApiKey()`, to decide whether AI features work.
+- **Addresses:** only plain names reach the outer address, so paths are spelled `#p--doc--abc`
+  (`app/location.ts`). Go through `go()` or `navigateTo()`, and read with `currentPath()`.
+- **Library:** IndexedDB as usual (in memory where the frame has none), copied to the person's
+  private storage by `hosted/sync.ts`. A new table that should follow people needs a line there.
+  Absence in the account never means deleted; the API key and usage never go there.
+- **Not available in the frame:** service worker, printing, `<a download>` (use `downloadBlob`),
+  Web Share, notifications, opening other sites with `fetch`.
+- **Test:** `tests/e2e/claude.e2e.mjs`, in a sandboxed frame with a stand-in for `window.claude`.
+
 ## Checking your work
 
 ```bash

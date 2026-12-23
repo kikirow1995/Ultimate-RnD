@@ -250,10 +250,13 @@ try {
     await page.getByText('Scroll filler 24').first().waitFor({ timeout: 10_000 });
     await page.evaluate(() => window.scrollTo({ top: 900, behavior: 'instant' }));
     await sleep(300);
-    const y = await page.evaluate(() => window.scrollY);
-    expect(y > 500, `library scrolls (${y})`);
+    expect((await page.evaluate(() => window.scrollY)) > 500, 'library scrolls');
+    // Clicking may scroll the card into view first, so what counts is the position at the click.
+    await page.evaluate(() => addEventListener('click', () => (window.__clickY = scrollY), { capture: true, once: true }));
     await page.getByText('Scroll filler 3', { exact: true }).first().click();
     await page.waitForFunction(() => location.hash.startsWith('#/doc/'));
+    const y = await page.evaluate(() => window.__clickY);
+    expect(y > 500, `position at the click (${y})`);
     await sleep(400);
     expect((await page.evaluate(() => window.scrollY)) < 5, 'a new page opens at the top');
     await page.goBack();

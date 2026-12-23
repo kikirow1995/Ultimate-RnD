@@ -72,11 +72,14 @@ function insideClaude(): Plugin {
           .replace('/src/main.tsx', '/src/hosted/main.ts'),
     },
     generateBundle(_, bundle) {
-      // Every browser that runs the app reads woff2, so KaTeX's older font formats stay out.
+      // Every browser that runs the app reads woff2, so KaTeX's older font formats stay out. Other
+      // scripts than Latin use the device's own fonts.
       for (const [name, file] of Object.entries(bundle)) {
-        if (/\.(?:ttf|woff)$/.test(name)) delete bundle[name];
+        if (/\.(?:ttf|woff)$/.test(name) || /-(?:cyrillic|greek|vietnamese)(?:-ext)?-/.test(name)) delete bundle[name];
         else if (file.type === 'asset' && name.endsWith('.css')) {
-          file.source = String(file.source).replace(/,\s*url\([^)]*\.(?:ttf|woff)\)\s*format\([^)]*\)/g, '');
+          file.source = String(file.source)
+            .replace(/@font-face\s*\{[^}]*-(?:cyrillic|greek|vietnamese)(?:-ext)?-[^}]*\}/g, '')
+            .replace(/,\s*url\([^)]*\.(?:ttf|woff)\)\s*format\([^)]*\)/g, '');
         }
       }
     },
@@ -209,6 +212,9 @@ export default defineConfig(({ mode }) => ({
       output: {
         // (Chunks grouped by use have the names of everything that uses them.)
         chunkFileNames: (chunk) => `assets/${chunk.name.split('~')[0]}-[hash].js`,
+        // Inside Claude every file is uploaded by name, so many small ones are put together there.
+        // (That can load a module before what it needs, unless their order is kept.)
+        ...(mode === 'claude' ? { strictExecutionOrder: true } : {}),
         codeSplitting: {
           // Libraries change far less often than the app. In chunks of their own, their file names stay
           // the same between versions, and an update downloads about a quarter of what it otherwise would.
@@ -218,6 +224,8 @@ export default defineConfig(({ mode }) => ({
             { name: 'claude-sdk', test: inPackages('@anthropic-ai'), priority: 2 },
             // Over a hundred icons of a few hundred bytes: a few files instead of one request each.
             { name: 'icons', test: inPackages('lucide-react'), priority: 1, entriesAware: true, entriesAwareMergeThreshold: 12 * 1024 },
+            // The diagram library (well over a hundred files) loads with the first diagram, in one piece.
+            ...(mode === 'claude' ? [{ name: 'mermaid', test: inPackages('mermaid', '@mermaid-js[\\\\/][^\\\\/]+', '@chevrotain[\\\\/][^\\\\/]+', 'chevrotain[^\\\\/]*', 'langium', 'vscode-[^\\\\/]+', 'cytoscape[^\\\\/]*', 'd3(?:-[^\\\\/]+)?', 'dagre[^\\\\/]*', 'khroma', 'roughjs', 'lodash-es', 'stylis', 'marked'), priority: 1 }] : []),
           ],
         },
       },

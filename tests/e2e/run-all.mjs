@@ -19,6 +19,7 @@ const filters = process.argv.slice(2);
 const suites = readdirSync(HERE)
   .filter((f) => f.endsWith('.e2e.mjs') && !f.includes('explore'))
   .filter((f) => f !== 'smoke.e2e.mjs' || existsSync(join(ROOT, 'dist/index.html')))
+  .filter((f) => f !== 'claude.e2e.mjs' || existsSync(join(ROOT, 'dist-claude/index.html')))
   .filter((f) => !filters.length || filters.some((s) => f.includes(s)))
   .sort((a, b) => (a === 'smoke.e2e.mjs' ? -1 : b === 'smoke.e2e.mjs' ? 1 : a.localeCompare(b)));
 

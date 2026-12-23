@@ -174,12 +174,20 @@ try {
       const docHash = await page.evaluate(() => location.hash);
 
       // Offline from here on: reload and everything comes from the service worker.
+      // (The page from before the reload may still be fetching ahead when the connection goes. That
+      // page was opened before the service worker took over, so only what fails afterwards counts.)
       const failed = [];
+      const early = [];
+      let reloaded = false;
+      page.on('framenavigated', (f) => {
+        if (f === page.mainFrame()) reloaded = true;
+      });
       page.on('requestfailed', (r) => {
-        if (r.url().startsWith(base)) failed.push(`${new URL(r.url()).pathname} ${r.failure()?.errorText}`);
+        if (r.url().startsWith(base)) (reloaded ? failed : early).push(`${new URL(r.url()).pathname} ${r.failure()?.errorText}`);
       });
       await setOffline(true);
       await page.reload();
+      if (early.length) note(`cut off before the reload: ${early.join(', ')}`);
       await page.getByRole('heading', { level: 1, name: SAMPLE }).waitFor({ timeout: 20_000 });
       await page.locator('.chart-canvas svg').first().waitFor({ timeout: 20_000 });
       expect(!(await page.locator('.chart-failed').count()), 'charts render offline');

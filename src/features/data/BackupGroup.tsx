@@ -108,7 +108,8 @@ export function BackupGroup() {
     }
   };
 
-  const overdue = !!counts?.docs && lastBackup !== undefined && persisted !== undefined && backupDue(lastBackup, persisted);
+  // (Inside Claude the account already holds a copy; SyncNotice speaks up when it doesn't.)
+  const overdue = !HOSTED && !!counts?.docs && lastBackup !== undefined && persisted !== undefined && backupDue(lastBackup, persisted);
   const lastText =
     lastBackup === undefined ? '' : lastBackup ? `Last backup on this device: ${timeAgo(lastBackup)}.` : 'You haven’t backed up on this device yet.';
 

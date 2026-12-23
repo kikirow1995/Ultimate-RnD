@@ -241,6 +241,10 @@ try {
     expect(!found.length, found.join('\n'));
     expect(/Saved in your Claude account/.test((await a.go('/settings/data'), await a.page.waitForTimeout(300), await a.text())), 'says that the library is saved');
   });
+  await checks.step('the chosen theme stays when the viewer sets another', async () => {
+    await a.app.evaluate(() => (document.documentElement.dataset.theme = 'light'));
+    await until('the dark theme again', () => a.app.evaluate(() => document.documentElement.dataset.theme === 'dark'), 3000);
+  });
   await checks.step('no errors on the first device', async () => expect(!a.errors.length, a.errors.join('\n')));
 
   // (Each has a browser window of its own, so they can run side by side.)
@@ -295,6 +299,15 @@ try {
     await d.app.getByRole('button', { name: /^(continue|get started|next)/i }).first().click();
     await until('the reason', async () => /isn’t available here/i.test(await d.text()));
     await d.shot('outside');
+    // Reading works all the same, down to diagrams and formulas.
+    await d.app.getByRole('button', { name: /explore the sample/i }).first().click();
+    await d.app.locator('.urnd-prose').first().waitFor({ timeout: 20_000 });
+    await until('every block drawn', async () => {
+      await d.page.mouse.move(700, 500);
+      await d.page.mouse.wheel(0, 1200);
+      return d.app.evaluate(() => scrollY + innerHeight > document.documentElement.scrollHeight - 5);
+    }, 25_000);
+    await d.shot('sample-end');
     expect(!d.errors.length, d.errors.join('\n'));
     await d.close();
   }));

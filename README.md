@@ -29,6 +29,7 @@ straight to Claude with your own key.
 - [Documents](#documents)
 - [Library](#library)
 - [Privacy and security](#privacy-and-security)
+- [Run it on your own Claude plan](#run-it-on-your-own-claude-plan)
 - [Costs](#costs)
 - [Development](#development)
 - [Deploying your own copy](#deploying-your-own-copy)
@@ -67,6 +68,10 @@ delete what a site stored once you haven't visited it for a week. Installed apps
 limit.
 
 ### 3. Connect Claude
+
+> **Prefer to use your Claude plan (Pro, Max, …) instead of an API key?** See
+> [Run it on your own Claude plan](#run-it-on-your-own-claude-plan). The steps below are for the
+> website and the installed app.
 
 The app uses a **Claude Console API key**. The Console is Anthropic's site for developers. It is
 separate from a claude.ai chat subscription, and you pay for API usage there as you go.
@@ -245,6 +250,35 @@ Documents are written in Research Markdown: normal Markdown plus live blocks.
   Security Policy.
 
 ---
+
+## Run it on your own Claude plan
+
+Anthropic doesn't let other websites sign in with a Claude plan, so the app on its own web address
+needs an API key. Pages that run *inside* Claude are different: they may ask Claude on the plan of
+whoever is looking at them. So there is a second build of the same app, made to be published as a
+private artifact on claude.ai:
+
+```bash
+npm run build:claude   # → dist-claude/
+```
+
+Publish the contents of `dist-claude/` as an artifact (Claude Code can do this) and give it the
+capabilities `sample` with web search, `db`, `user`, `downloads` and `ui`. One upload
+takes 256 files; the build stays under that.
+
+What is different there:
+
+| | Website or installed app | Inside Claude |
+| --- | --- | --- |
+| Paid with | Your API key | Your plan's usage limits |
+| Agents at once | Up to 12 | 2 (bigger teams take turns) |
+| Effort | Low to max | Low to high |
+| Web research | Search, and opening whole pages | Search |
+| Library | On this device | On this device, and privately in your Claude account, so it follows you between devices |
+| Import PDFs, print, Share, notifications, work offline | Yes | No |
+
+The two versions have separate libraries. Move documents between them with **Settings → Data →
+Back up now** and **Restore**.
 
 ## Costs
 

@@ -1,4 +1,5 @@
 /** One-tap choices of who does the research: one model for every role. Offered in onboarding and in the composer. */
+import { HOSTED } from '@/lib/hosted';
 import type { RoleModels } from '@/types';
 
 export type TeamPresetId = 'best' | 'recommended' | 'faster' | 'budget';
@@ -12,9 +13,9 @@ export interface TeamPreset {
 
 export const TEAM_PRESETS: TeamPreset[] = [
   { id: 'best', label: 'Best quality', model: 'claude-fable-5-2', blurb: 'The deepest reasoning, for hard or high-stakes topics.' },
-  { id: 'recommended', label: 'Recommended', model: 'claude-opus-5-6', blurb: 'Careful research and excellent writing at a sensible cost.' },
+  { id: 'recommended', label: 'Recommended', model: 'claude-opus-5-6', blurb: HOSTED ? 'Careful research and excellent writing. Right for most topics.' : 'Careful research and excellent writing at a sensible cost.' },
   { id: 'faster', label: 'Faster', model: 'claude-sonnet-5-6', blurb: 'Quick, smart reports for everyday questions.' },
-  { id: 'budget', label: 'Budget', model: 'claude-haiku-5-5', blurb: 'The lowest cost, for quick briefs and simple topics.' },
+  { id: 'budget', label: HOSTED ? 'Light' : 'Budget', model: 'claude-haiku-5-5', blurb: HOSTED ? 'Lightest on your plan, for quick briefs and simple topics.' : 'The lowest cost, for quick briefs and simple topics.' },
 ];
 
 export function getPreset(id: TeamPresetId): TeamPreset {
